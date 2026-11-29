@@ -179,6 +179,19 @@ export const WRITE_TOOL_SPECS: readonly PtcToolSpec[] = [
 ];
 
 /**
+ * The project's own compiler in no-emit mode (D-230). validate() proves the framework contract,
+ * not that the code compiles; this is the one read-only call that runs the compiler, and it
+ * exists only when the host can spawn it (the kernel-backed IDE).
+ */
+export const TYPECHECK_TOOL_SPECS: readonly PtcToolSpec[] = [
+  spec(
+    "typecheck",
+    "typecheck()",
+    "Run TypeScript in no-emit mode over the project: { ok, errors: [{ file, line, code, message }], truncated } (first 50, secrets redacted), or { available: false, reason } when it cannot run. It cannot run scripts, tests or the network.",
+  ),
+];
+
+/**
  * The specs to advertise: the base tools plus the families whose runtime seam exists. Kept here
  * so the router stays under the 300-line limit and the prompt receives exactly the tools the
  * handlers can dispatch.
@@ -189,6 +202,7 @@ export function advertisedSpecs(
   hasGit: boolean,
   hasWeb: boolean,
   hasWrites: boolean,
+  hasTypecheck: boolean,
 ): readonly PtcToolSpec[] {
   return [
     ...TOOL_SPECS,
@@ -197,6 +211,7 @@ export function advertisedSpecs(
     ...(hasGit ? GIT_TOOL_SPECS : []),
     ...(hasWeb ? WEB_TOOL_SPECS : []),
     ...(hasWrites ? WRITE_TOOL_SPECS : []),
+    ...(hasTypecheck ? TYPECHECK_TOOL_SPECS : []),
   ];
 }
 
@@ -207,6 +222,7 @@ export function advertisedFor(host: {
   readonly git?: unknown;
   readonly web?: unknown;
   readonly writes?: unknown;
+  readonly typecheck?: unknown;
 }): readonly PtcToolSpec[] {
   return advertisedSpecs(
     host.preview !== undefined,
@@ -214,9 +230,17 @@ export function advertisedFor(host: {
     host.git !== undefined,
     host.web !== undefined,
     host.writes !== undefined,
+    host.typecheck !== undefined,
   );
 }
 
-export const ALL_TOOL_SPECS: readonly PtcToolSpec[] = advertisedSpecs(true, true, true, true, true);
+export const ALL_TOOL_SPECS: readonly PtcToolSpec[] = advertisedSpecs(
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+);
 export const TOOL_NAMES = ALL_TOOL_SPECS.map((entry) => entry.name).join(", ");
 export const SPEC_BY_NAME = new Map(ALL_TOOL_SPECS.map((entry) => [entry.name, entry] as const));

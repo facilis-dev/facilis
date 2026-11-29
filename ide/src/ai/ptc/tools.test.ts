@@ -121,6 +121,32 @@ describe("createToolRouter", () => {
   });
 });
 
+describe("typecheck", () => {
+  it("is advertised and dispatched only when the host can run the compiler", async () => {
+    const withoutSeam = createToolRouter(host())
+      .specs()
+      .map((entry) => entry.name);
+    expect(withoutSeam).not.toContain("typecheck");
+    const signals: Array<AbortSignal | undefined> = [];
+    const router = createToolRouter({
+      ...host(),
+      typecheck: {
+        async run(options) {
+          signals.push(options?.signal);
+          return { ok: true, errors: [], truncated: false, durationMs: 4 };
+        },
+      },
+    });
+    expect(router.specs().map((entry) => entry.name)).toContain("typecheck");
+    const controller = new AbortController();
+    expect(
+      await router.execute({ name: "typecheck", args: {} }, { signal: controller.signal }),
+    ).toEqual({ ok: true, errors: [], truncated: false, durationMs: 4 });
+    // The router hands the abort down: the seam kills the compiler when the program stops.
+    expect(signals).toEqual([controller.signal]);
+  });
+});
+
 describe("list_files", () => {
   it("lists readable files with dir/glob filters and refuses traversal", async () => {
     const all = await call<{ files: string[] }>("list_files", {});

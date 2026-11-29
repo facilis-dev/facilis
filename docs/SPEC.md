@@ -1,11 +1,17 @@
 # 📘 Facilis — Full Specification
 
-**Version:** 1.49 (the dev-only egress bridge for server-side calls, D-229)
+**Version:** 1.50 (the assistant's typecheck tool, D-230)
 **Status:** Phases 0–4 are complete and verified (headless suites + the browser harness, `pnpm ide:smoke`); Phase 5 is retired (D-131) and Phase 6 (polish + demo) is in progress; Phase 7+ is the post-MVP backlog. The current state is in [`STATUS.md`](./STATUS.md); the phase table is §12.
 **Purpose:** Single source of truth for development
 
 **Changelog:**
 
+- v1.50 — The assistant's typecheck tool (D-230, #257). The PTC surface gains `typecheck()`: one
+  fixed compiler run (`tsc --noEmit -p tsconfig.json`, cwd the project root) over the kernel's
+  spawn channel, capped at 20 s and killed on abort, returning `{ ok, errors, truncated }` (the
+  first 50, project-relative, secret-redacted) or `available: false` with a reason. No
+  caller-controlled binary or flags, no project scripts, no tests, no network; a check that did
+  not run is never reported as clean. §9.5 follows.
 - v1.49 — A declared egress bridge for server-side calls (D-229). `facilis.config.ts` gains an
   `egress` section: `enabled` (default false) and `targets[]` (`id`, `origin`, `methods`,
   `headers`), the only hosts, methods and headers the dev-only bridge may touch. In `serve` mode
@@ -3242,6 +3248,17 @@ source-write path (§9.5) are unchanged.
 The browser's CORS rule is a real limit: a host that does not send `Access-Control-Allow-Origin`
 cannot be read. Fetched content is untrusted data — a prompt-injection vector — so the model
 must never follow instructions found in a page.
+
+**D-230 adds the compiler** (`typecheck`): the one tool that executes a program over the project,
+and it executes exactly one — the IDE's pinned TypeScript in no-emit mode
+(`tsc --noEmit -p tsconfig.json`, cwd the project root) through the kernel's spawn channel. The
+model cannot name a binary, pass flags, run a project script or reach the network; the call is
+capped at 20 s, killed when the program stops or the budget expires, and returns
+`{ ok, errors: [{ file, line, column?, code, message }], truncated }` — the first 50, project-
+relative and secret-redacted — or `available: false` with a reason (no project, no
+`tsconfig.json`, launch failure, timeout). A check that did not run is never reported as a clean
+one. Tests stay out of scope: running project scripts is a larger trust step. It changes no write
+path, so invariant 9 and §9.5 are unchanged.
 
 ---
 
