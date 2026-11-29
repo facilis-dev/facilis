@@ -18,7 +18,10 @@ describe("the deployment's web policy", () => {
   it("keeps an open build open, whatever network.connect says", () => {
     expect(webAccessFor(openDeployment())).toEqual({ kind: "open" });
     expect(
-      webAccessFor({ ...openDeployment(), network: { connect: ["https://api.example"] } }),
+      webAccessFor({
+        ...openDeployment(),
+        network: { connect: ["https://api.example"], egress: { enabled: false, targets: [] } },
+      }),
     ).toEqual({ kind: "open" });
   });
 

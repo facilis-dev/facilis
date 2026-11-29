@@ -37,6 +37,7 @@ Two profiles, selected at build time:
 | Installable as a PWA | yes (manifest + icons) | yes, on the deployment origin (D-076) |
 | AI provider | presets plus a custom base URL | allowlisted providers or an internal gateway; default `off` ([AI-SKILLS.md](./AI-SKILLS.md)) |
 | AI external reads (`web_fetch`/`web_image`/`web_download`) | available: any HTTPS host the browser can read (CORS permitting) | only origins in `network.connect`; an empty list advertises no web tools (D-175) |
+| Dev-only egress bridge for server-side calls | available when `facilis.config.ts` declares targets (D-229); the IDE dev server must also allow them | opt-in: `network.egress` with an explicit target list; disabled by default, and absent from a managed build that does not set it |
 | Skills | any installed skill | only allowlisted skills; default none |
 | AI patch write scope (rule 11) | any project-relative path except `node_modules`/`.git`/`.facilis`/`dist`/`.turbo`/`coverage`, `package.json` + lockfiles + `.npmrc`, `AGENTS.md` (D-167) | `server/`/`src/`/`db/`/`lib/`/`components/`/`locales/` + `facilis.config.ts` only (D-084) |
 | Shell on the VM | available | configurable (`shell` / `run-only`) |
@@ -217,6 +218,36 @@ The table prints `declared` or `env` per key, so the operator sees where each va
 from. `--example` renders `.env.example` from the config (it is generated, never
 hand-written), refuses to overwrite a file whose header is not the generated one, and prints
 the path.
+
+### Dev-only egress bridge (D-229)
+
+A generated project's server code (Nitro routes, jobs) can call an external backend that sends no
+CORS headers: deployed that is a Node fetch, but in the IDE preview the "server" is in the
+WebContainer and its fetch is a browser fetch. The project declares what it may reach in
+`facilis.config.ts` (`egress.targets`, D-229) and the adapter installed by `@facilis.dev/nitro`
+in `serve` mode rewrites those calls to the IDE origin, where a stateless handler proxies them.
+A production build contains no adapter.
+
+The deployment decides whether that namespace exists at all:
+
+```json
+"network": { "egress": { "enabled": true, "targets": [
+  { "id": "billing", "origin": "https://billing.example.com" }
+] } }
+```
+
+- **Disabled by default in both profiles**, like `projects.gitProxy`: a managed build does not
+  mount the handler unless the operator sets `enabled` and lists targets.
+- The target **id** is the only thing the path carries; the handler resolves it to the origin in
+  this list. A project target the deployment did not approve answers `404` with one actionable
+  line in the dev server's log — never an opaque CORS failure.
+- `cookie`/`set-cookie` never cross, only the allowlisted methods and headers are forwarded,
+  redirects are never followed, and neither body is buffered. Caller bounding is D-208's: the
+  deployment's own origin, plus `EGRESS_ALLOWED_ORIGINS` (comma-separated) for a cross-origin dev
+  server.
+- The bridge is **dev-only by construction**: it exists on the IDE's dev server, not in a deployed
+  build, and the project side installs nothing outside `serve`. There is no production proxy for
+  browser calls, which is what keeps the SSRF and authentication surface at zero.
 
 ### AI external reads (web tools)
 
@@ -521,6 +552,7 @@ A managed deployment defaults to `admission: "facilis-only"`:
 | Import from a git host/folder/`#share=` | `ide/src/vv/git-import.ts`, `ide/src/vv/github-import.ts`, `ide/src/vv/project-import.ts` | tree-shaken when `imports` are false | L0 |
 | Publish to a git host (write-back) | `ide/src/vv/git-push.ts` + `github-push.ts` / `gitlab-push.ts` / `gitea-push.ts`, planned by `ide/src/vv/project-publish.ts` | stubbed when `projects.exports.git` is false (the managed default); enabling it requires the API host in `network.connect` | L0 + L2 |
 | Real git (clone / fetch / pull / push) | `ide/src/vv/git-remote.ts`, `git-remote-session.ts`; proxy `ide/git-proxy/handler.mjs` + `ide/functions/git-proxy/` | stubbed when `projects.gitProxy` is null; a cross-origin proxy origin joins `connect-src` through `network.connect` | L0 + L2 |
+| Dev-only server-side egress | adapter registered by `@facilis.dev/nitro` in `serve` only; handler `ide/egress-proxy/handler.mjs` + `ide/vite.egress-proxy.ts` | mounted only while the deployment's `network.egress` is enabled; target ids resolved against that list; no adapter in a production build (D-229) | L0 |
 | GitHub sign-in (device flow) | `ide/src/vv/github-oauth.ts`, `ide/src/components/ide/GitHubSignIn.tsx` | rendered only when `projects.gitOAuth.github.clientId` is set (and `gitProxy` exists); the OAuth calls use the same proxy, so no new host reaches the CSP | L1 + L2 |
 | `window.__vv` | installed unconditionally (`vendor/vivari/packages/core/src/bridge.ts`) | gate on `import.meta.env.DEV` (a vendor bump, D-030) | L0 |
 | Preview origin / sandbox | same-origin default, `allow-same-origin` (`ide/src/components/ide/PreviewPanel.tsx`) | `VITE_PREVIEW_ORIGIN` / `VITE_PREVIEW_WILDCARD_DOMAIN`, drop `allow-same-origin` | L0 |

@@ -21,6 +21,11 @@ import {
   type FacilisLoggingConfigInput,
 } from "./logging-config.ts";
 import {
+  facilisEgressConfigSchema,
+  type FacilisEgressConfig,
+  type FacilisEgressConfigInput,
+} from "./egress-config.ts";
+import {
   ssoConfigSchema,
   type FacilisSsoConfig,
   type FacilisSsoConfigInput,
@@ -30,10 +35,7 @@ import {
   type FacilisEmailVerificationConfig,
   type FacilisEmailVerificationConfigInput,
 } from "./verification-config.ts";
-import {
-  securityConfigSchema,
-  type FacilisSecurityConfig,
-} from "./security-config.ts";
+import { securityConfigSchema, type FacilisSecurityConfig } from "./security-config.ts";
 import { legacyConfigProblems } from "./config-legacy.ts";
 import { crossCheckConfig } from "./config-validation.ts";
 import { publicSectionSchema, runtimeSectionSchema } from "./runtime-config/schema.ts";
@@ -49,42 +51,7 @@ import {
   type FacilisPrerenderConfigInput,
 } from "./prerender-config.ts";
 
-export { DEFAULT_LOGGING_CONFIG, facilisLoggingConfigSchema } from "./logging-config.ts";
-export type { FacilisLoggingConfig, FacilisLoggingConfigInput } from "./logging-config.ts";
-export {
-  DEFAULT_SSO_CONFIG,
-  SSO_PROVIDER_KINDS,
-  ssoConfigSchema,
-  ssoProviderSchema,
-} from "./sso-config.ts";
-export type {
-  FacilisSsoConfig,
-  FacilisSsoConfigInput,
-  FacilisSsoProvider,
-  SsoProviderKind,
-} from "./sso-config.ts";
-export {
-  DEFAULT_EMAIL_VERIFICATION_CONFIG,
-  facilisEmailVerificationConfigSchema,
-} from "./verification-config.ts";
-export type {
-  FacilisEmailVerificationConfig,
-  FacilisEmailVerificationConfigInput,
-} from "./verification-config.ts";
-export type { FacilisSecurityConfig } from "./security-config.ts";
-export { DEFAULT_JOBS_CONFIG, facilisJobsConfigSchema } from "./jobs-config.ts";
-export type { FacilisJobsConfig, FacilisJobsConfigInput } from "./jobs-config.ts";
-export { DEFAULT_WORKFLOWS_CONFIG, facilisWorkflowsConfigSchema } from "./workflows-config.ts";
-export type { FacilisWorkflowsConfig, FacilisWorkflowsConfigInput } from "./workflows-config.ts";
-export { DEFAULT_PRERENDER_CONFIG, facilisPrerenderConfigSchema } from "./prerender-config.ts";
-export type { FacilisPrerenderConfig, FacilisPrerenderConfigInput } from "./prerender-config.ts";
-export { DEFAULT_STORAGE_CONFIG, STORAGE_DRIVERS } from "./storage-config.ts";
-export type {
-  FacilisStorageConfig,
-  FacilisStorageConfigInput,
-  FacilisStorageEncryptionConfig,
-  StorageDriverKind,
-} from "./storage-config.ts";
+export * from "./config-sections.ts";
 
 /**
  * The configuration contract of a Facilis project (SPEC §7.1).
@@ -150,6 +117,8 @@ export interface FacilisConfig {
   readonly security: FacilisSecurityConfig;
   /** Operator logging defaults (D-119): what is collected; level and sinks are runtime-owned. */
   readonly logging: FacilisLoggingConfig;
+  /** Dev-only outbound bridge targets (D-229); `{ enabled: false, targets: [] }` means off. */
+  readonly egress: FacilisEgressConfig;
   readonly nitro: FacilisNitroOptions;
   /** Route-level prerendering allowlist (D-202); `{ routes: [] }` means off. */
   readonly prerender: FacilisPrerenderConfig;
@@ -192,6 +161,8 @@ export interface FacilisConfigInput {
   readonly storage?: FacilisStorageConfigInput;
   /** Logging defaults (D-119); the level lives in `runtime` (D-224). */
   readonly logging?: FacilisLoggingConfigInput;
+  /** Dev-only outbound bridge targets (D-229); every key has a default. */
+  readonly egress?: FacilisEgressConfigInput;
   /** Request-origin allow-list; defaults to same-origin only. */
   readonly security?: {
     readonly trustedOrigins?: readonly string[];
@@ -264,6 +235,7 @@ const baseConfigSchema = z.strictObject({
   storage: facilisStorageConfigSchema,
   security: securityConfigSchema,
   logging: facilisLoggingConfigSchema,
+  egress: facilisEgressConfigSchema,
   nitro: nitroSchema,
   prerender: facilisPrerenderConfigSchema,
   runtime: runtimeSectionSchema,

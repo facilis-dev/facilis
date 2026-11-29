@@ -139,8 +139,25 @@ describe("createFacilisNitroModule", () => {
   it("registers the backend telemetry plugin once (D-203)", () => {
     const mock = createMockNitro();
     setup(mock);
-    expect(mock.options.plugins).toHaveLength(1);
-    expect(mock.options.plugins[0]).toMatch(/plugins[\\/]telemetry\.ts$/);
+    const telemetry = mock.options.plugins.filter((plugin) =>
+      /plugins[\\/]telemetry\.ts$/.test(plugin),
+    );
+    expect(telemetry).toHaveLength(1);
+  });
+
+  it("registers the egress bridge plugin in dev only (D-229)", () => {
+    const dev = createMockNitro({ dev: true });
+    setup(dev);
+    expect(
+      dev.options.plugins.filter((plugin) => /plugins[\\/]egress\.ts$/.test(plugin)),
+    ).toHaveLength(1);
+
+    const production = createMockNitro({ dev: false });
+    setup(production);
+    // A production build must never import the adapter: not registering it is the whole gate.
+    expect(
+      production.options.plugins.some((plugin) => /plugins[\\/]egress\.ts$/.test(plugin)),
+    ).toBe(false);
   });
 
   it("relocates Nitro's own OpenAPI handler to the internal route", () => {

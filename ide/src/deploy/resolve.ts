@@ -6,6 +6,8 @@ import { DeploymentError } from "./validate.ts";
 import type {
   AdmissionPolicy,
   AiMode,
+  DeploymentEgress,
+  DeploymentEgressTarget,
   DeploymentInput,
   DeploymentProfile,
   InstallScriptsPolicy,
@@ -43,6 +45,57 @@ function originOfUrl(value: string): string | null {
   }
 }
 
+/** A declared egress target's canonical origin (D-229): scheme + host + optional port,
+ *  with no path, query, fragment, userinfo or default port — anything else is refused. */
+function canonicalEgressOrigin(value: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  if (
+    url.pathname !== "/" ||
+    url.search !== "" ||
+    url.hash !== "" ||
+    url.username !== "" ||
+    url.password !== ""
+  ) {
+    return null;
+  }
+  return url.origin === value ? url.origin : null;
+}
+
+/** Off unless enabled; targets are checked even when disabled so a typo cannot lie dormant. */
+function resolveEgress(
+  egress: DeploymentEgress | undefined,
+  fallback: { enabled: boolean; targets: DeploymentEgressTarget[] },
+  issues: string[],
+): { enabled: boolean; targets: DeploymentEgressTarget[] } {
+  const targets: DeploymentEgressTarget[] = [];
+  const ids = new Set<string>();
+  const origins = new Set<string>();
+  for (const target of egress?.targets ?? fallback.targets) {
+    const origin = canonicalEgressOrigin(target.origin);
+    if (origin === null) {
+      issues.push(
+        "network.egress.targets: expected an exact http(s) origin (scheme://host[:port])",
+      );
+      continue;
+    }
+    if (ids.has(target.id)) issues.push('network.egress.targets: duplicate id "' + target.id + '"');
+    // Two ids for one origin would approve an origin the deployment never named (D-229).
+    if (origins.has(origin)) {
+      issues.push('network.egress.targets: duplicate origin "' + origin + '"');
+    }
+    ids.add(target.id);
+    origins.add(origin);
+    targets.push({ id: target.id, origin });
+  }
+  return { enabled: egress?.enabled ?? fallback.enabled, targets };
+}
+
 function deepFreeze<T>(value: T): T {
   if (value !== null && typeof value === "object") {
     for (const key of Object.keys(value as Record<string, unknown>)) {
@@ -73,7 +126,12 @@ export function openDeployment(): ResolvedDeployment {
     },
     ai: { mode: "byo", providers: [], gateway: null },
     skills: { allow: [] },
-    network: { connect: [] },
+    network: {
+      connect: [],
+      // The dev-only egress bridge is the operator's gate (D-229): off in every profile,
+      // and a managed build may opt in explicitly but is never on by default.
+      egress: { enabled: false, targets: [] },
+    },
     telemetry: resolveTelemetry(),
     updates: { channel: "latest", baseline: "" },
   });
@@ -96,6 +154,7 @@ function defaultsFor(profile: DeploymentProfile) {
     lockfile: (managed ? "required" : "optional") as LockfilePolicy,
     aiMode: (managed ? "off" : "byo") as AiMode,
     updateChannel: (managed ? "approved" : "latest") as UpdateChannel,
+    egress: { enabled: false, targets: [] as DeploymentEgressTarget[] },
   };
 }
 
@@ -116,6 +175,7 @@ export function resolveDeployment(
   const previewOrigin = withoutTrailingSlash(raw.projects?.preview?.origin);
   const gateway = withoutTrailingSlash(raw.ai?.gateway ?? undefined);
   const telemetry = resolveTelemetry(raw.telemetry, issues);
+  const egress = resolveEgress(raw.network?.egress, defaults.egress, issues);
 
   if (profile === "managed") {
     if (registry === null) issues.push("packages.registry: required in a managed build");
@@ -222,7 +282,10 @@ export function resolveDeployment(
       gateway,
     },
     skills: { allow: [...(raw.skills?.allow ?? [])] },
-    network: { connect: [...(raw.network?.connect ?? [])] },
+    network: {
+      connect: [...(raw.network?.connect ?? [])],
+      egress,
+    },
     telemetry,
     updates: {
       channel: raw.updates?.channel ?? defaults.updateChannel,

@@ -16,7 +16,7 @@ import type { FileTree } from "./file-tree";
 import type { KernelBridge } from "./kernel";
 import { normDir } from "./path-utils";
 import type { ProjectImportHost } from "./project-import";
-import type { ProjectTemplate } from "./project-manifest";
+import { withIdeOrigin, type ProjectTemplate } from "./project-manifest";
 import { projectName } from "./project-name";
 
 /** Injected in tests; production reads the template's lazy chunk. */
@@ -75,7 +75,10 @@ export async function scaffoldFacilisProject(
 
   // A freshly scaffolded project carries this release's pins: its first install must
   // revalidate the packuments a warm origin cached (issue #247).
-  const manifest = { ...template.manifest, install: pinChangingInstall(template.manifest.install) };
+  const manifest = withIdeOrigin({
+    ...template.manifest,
+    install: pinChangingInstall(template.manifest.install),
+  });
   host.registerManifest(dir, manifest);
   bridge.post("vv-register-project", { dir, manifest, title: projectName(dir) });
   host.registerProjectMeta({ rootPath: dir, template: template.manifest.id });

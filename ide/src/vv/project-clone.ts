@@ -20,6 +20,7 @@ import { isProxyAuthRequired } from "./git-http";
 import { cloneRepo, probeProxy, proxyBase, type Credentials } from "./git-remote";
 import type { KernelBridge } from "./kernel";
 import { normDir } from "./path-utils";
+import { withIdeOrigin } from "./project-manifest";
 import { projectName } from "./project-name";
 import { scaffoldUi } from "./scaffold-ui";
 
@@ -94,7 +95,8 @@ export async function cloneIntoProject(
   // manifest can be synthesized without a second git walk.
   const m = await bridge.request("vv-read-tree", { root: normDir(root) });
   const files = m.ok ? ((m.files as FileTree) ?? []) : [];
-  const manifest = synthesizeManifest(files, name);
+  const synthesized = synthesizeManifest(files, name);
+  const manifest = synthesized === null ? null : withIdeOrigin(synthesized);
   if (manifest !== null) {
     host.registerManifest(root, manifest);
     bridge.post("vv-register-project", { dir: root, manifest, title: name });
