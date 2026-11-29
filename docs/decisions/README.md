@@ -2,7 +2,7 @@
 
 # Decision index
 
-225 decisions, one file each (`D-0NN-<slug>.md`). The reading guide and the
+226 decisions, one file each (`D-0NN-<slug>.md`). The reading guide and the
 open items are in [`../DECISIONS.md`](../DECISIONS.md); a `D-0NN` reference anywhere resolves to
 the file whose name starts with that ID.
 
@@ -233,3 +233,4 @@ the file whose name starts with that ID.
 | [D-225](./D-225-graph-state-lenses-read-live-and-workspace-facts-never-analyzer.md) | Graph state lenses read live and workspace facts, never analyzer diagnostics | accepted | 2026-11-26 |
 | [D-226](./D-226-declared-security-surface-no-silent-authority.md) | Declared security surface: no silent authority | accepted | 2026-11-27 |
 | [D-227](./D-227-a-preview-navigation-the-kernel-does-not-answer-is-retried-not-held.md) | A preview navigation the kernel does not answer is retried, not held blank | accepted | 2026-11-29 |
+| [D-228](./D-228-the-first-turn-asks-a-one-time-brief-preset-role-scope-and-docs.md) | The first turn asks a one-time brief: preset, role scope, and docs | accepted | 2026-11-29 |
