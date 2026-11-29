@@ -1,11 +1,19 @@
 # 📘 Facilis — Full Specification
 
-**Version:** 1.48 (the declared security surface: no silent authority, D-226)
+**Version:** 1.49 (the dev-only egress bridge for server-side calls, D-229)
 **Status:** Phases 0–4 are complete and verified (headless suites + the browser harness, `pnpm ide:smoke`); Phase 5 is retired (D-131) and Phase 6 (polish + demo) is in progress; Phase 7+ is the post-MVP backlog. The current state is in [`STATUS.md`](./STATUS.md); the phase table is §12.
 **Purpose:** Single source of truth for development
 
 **Changelog:**
 
+- v1.49 — A declared egress bridge for server-side calls (D-229). `facilis.config.ts` gains an
+  `egress` section: `enabled` (default false) and `targets[]` (`id`, `origin`, `methods`,
+  `headers`), the only hosts, methods and headers the dev-only bridge may touch. In `serve` mode
+  `@facilis.dev/nitro` registers a runtime plugin that rewrites a matching server-side `fetch` to
+  the IDE origin's `/__facilis/dev/egress/<target-id>/<path>`; a production build installs nothing
+  and calls the target directly. The IDE mounts the matching stateless handler (same contract as the
+  git proxy, D-079/D-208) only where the deployment's `network.egress` allows it. §7.1/§8.5/§11.4
+  follow.
 - v1.48 — The declared security surface (D-226, epic #228). Every capability outside the standard
   wrapper is declared in code with a non-empty reason: `defineRawRoute` for raw routes,
   `defineServerExtension` for plugins/middleware/modules/tasks, `rawSql: { reason }` and
@@ -277,6 +285,7 @@ Pre-constructed elements are **code**: NPM packages that export components, rout
 - Migration ordering — derived from the release tag pair and the fixed statement phases; nothing is authored, so there is no ordering conflict to resolve (D-158)
 - Roles & permissions — **declared in `facilis.config.ts`**, materialized as seed statements in the release artifact (D-158); applying them is the release environment's/operator's job (D-204)
 - Nitro config — the optional `nitro` section of `facilis.config.ts`; `@facilis.dev/nitro` owns the framework defaults (`serverDir: "./server"`, `experimental.openAPI: true`) and `facilis()` mounts Nitro (D-034)
+- Dev egress — the optional `egress` section declares the backends a server-side `fetch` may reach in the preview; the bridge is installed in dev only and a production build contains none (D-229)
 
 ---
 
@@ -1494,6 +1503,17 @@ interface FacilisConfig {
   security: {                  // D-141; request-origin policy for unsafe methods
     trustedOrigins: string[]   // absolute http(s) origins allowed as same-site callers; default []
   }
+  egress: {                    // D-229; the dev-only bridge's whitelist, off by default
+    // A host, method or header that is not declared here is never bridged. Build mode installs
+    // nothing: the section describes the preview, not a deployed runtime.
+    enabled: boolean           // default false; false leaves every server-side fetch untouched
+    targets: {                 // default []; ids and origins must be unique
+      id: string               // the name in the bridge path: 1-32 lower-case letters/digits/dashes
+      origin: string           // scheme + host + optional port, http(s) only, no path or wildcard
+      methods: string[]        // default ["GET", "HEAD"]; POST/PUT/PATCH/DELETE are explicit opt-ins
+      headers: string[]        // default ["accept", "content-type"]; cookie/set-cookie never forwarded
+    }[]
+  }
   runtime: {                   // D-224: the server surface a deployment can override
     // Each key maps to FACILIS_<UPPER_SNAKE(key)>. Precedence: this value < process env at boot.
     // Every key the framework reads must be declared here with a literal or a secret marker, or the
@@ -1552,6 +1572,16 @@ interface FacilisConfig {
   }
 }
 ```
+
+**`egress` is a dev-only bridge, not a deployment value (D-229).** The declaration is the
+whitelist: the adapter rewrites only an absolute URL whose origin is a declared target, only for a
+declared method, and forwards only the declared headers. In `serve` mode a Nitro runtime plugin
+wraps the project's `fetch` and sends the call through `<ide-origin>/__facilis/dev/egress/<id>/…`,
+where the IDE's stateless handler applies its own exact-origin, method and header allowlists plus the
+deployment's `network.egress` gate. A production build registers no plugin, so the call is an
+ordinary server-side fetch and the bundle contains no adapter; a dev server started outside the IDE
+has no IDE origin and is left untouched. `cookie` and `set-cookie` never cross, a redirect is never
+followed, and the bridge buffers no body in either direction.
 
 **`runtime` and `public` are declared and statically verified (D-224).** The analyzer reads the
 declared keys from the file and the read sites from the project's code, and reports
@@ -2781,6 +2811,7 @@ classification, not a defect).
 | `/__facilis/dev/query` | 404 in prod, read-only SQL prefix check |
 | `/__facilis/dev/view` | 404 in prod, view name/read-only validation, view permission must exist in `facilis.config.ts` |
 | `/__facilis/health` | 404 in prod |
+| `/__facilis/dev/egress/<target-id>/…` | 404 unless the IDE deployment's `network.egress` enables the bridge and lists the target id; exact-origin, method and header allowlists; never in a production build (D-229) |
 
 Production telemetry ingestion (§8.8, D-203) is deliberately **not** in this table: it is a
 production surface, so its guard is the inverse — `404` in every non-production environment and
@@ -3481,6 +3512,7 @@ old ref knows method+path only.
 | `POST /__facilis/dev/query` | Read-only SQL console (§11.2, D-097) | 404 in prod, origin allowlist, read-only transaction + timeout + LIMIT |
 | `POST /__facilis/dev/view` | Create/replace a view, optional declared permission (§11.2, D-097/D-098) | 404 in prod, origin allowlist, view-definition validation, `invalid_permission` for a permission not in `facilis.config.ts` |
 | `GET /__facilis/*` | Manifest sections | 404 in prod, origin allowlist |
+| `* /__facilis/dev/egress/<target-id>/…` | Dev-only egress bridge for a declared server-side call (D-229) | 404 in prod, IDE origin only, deployment `network.egress` allowlist, method + header allowlists, no redirects, absent from a production build |
 
 **No log endpoint (D-119).** Logs are not a dev endpoint and have no route: the framework writes
 JSON Lines files under `<project>/.facilis/logs/` (or stdout in production), and the IDE's Logs
@@ -3701,6 +3733,19 @@ export default defineConfig({
   prerender: {
     routes: ["/", "/about"],       // absolute, param-free page paths from the one route table
     origin: "https://example.com", // optional; omit to skip canonical/sitemap
+  },
+  // Dev-only egress bridge (D-229, optional): the backends a server-side fetch may reach in the
+  // preview. The declaration is the whitelist, and a production build installs nothing.
+  egress: {
+    enabled: true,
+    targets: [
+      {
+        id: "billing",
+        origin: "https://billing.example.com", // scheme + host + port only, http(s)
+        methods: ["GET", "POST"],
+        headers: ["accept", "content-type", "authorization"],
+      },
+    ],
   },
   // Optional: Nitro options, passed through unchanged. Facilis supplies the framework
   // defaults (`serverDir: "./server"`, `experimental.openAPI: true`) underneath, so

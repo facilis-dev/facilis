@@ -616,6 +616,50 @@ may reach, and loopback/private hosts must not be added (the proxy would become 
 own network). Because the token transits the proxy, run it on the deployment's own origin or in
 the company's network; there is nothing to back up or clean up.
 
+## 10.1 Dev-only egress bridge for server-side calls (D-229)
+
+A generated project's Nitro routes and jobs run inside the WebContainer, so their `fetch` is a
+browser fetch: a backend that sends no CORS headers works deployed and fails in the preview. The
+project declares what it reaches; the IDE dev server proxies it, in development only.
+
+1. Declare the targets in the project's `facilis.config.ts` — this is the whitelist, and the
+   methods and headers are per target:
+
+   ```ts
+   egress: {
+     enabled: true,
+     targets: [
+       { id: "billing", origin: "https://billing.example.com", methods: ["GET", "POST"] },
+     ],
+   },
+   ```
+
+2. Let the IDE dev server approve the same id (the deployment config is JSON; the file is the one
+   `FACILIS_DEPLOY_CONFIG` points at, §3 of [MANAGED-DEPLOYMENT.md](./MANAGED-DEPLOYMENT.md)):
+
+   ```json
+   { "schemaVersion": 1, "profile": "open",
+     "network": { "egress": { "enabled": true, "targets": [
+       { "id": "billing", "origin": "https://billing.example.com" }
+     ] } } }
+   ```
+
+   ```sh
+   FACILIS_DEPLOY_CONFIG=/tmp/facilis-egress.json pnpm ide:dev
+   ```
+
+3. Run the project. The adapter in `@facilis.dev/nitro` (serve mode only) rewrites a matching
+   server-side `fetch` to `http://<ide-origin>/__facilis/dev/egress/<id>/<path>`; the IDE origin
+   reaches the dev-server process as `FACILIS_IDE_ORIGIN` through the run manifest's `env`, which
+   the kernel merges into the run shell. No project code changes.
+
+What is deliberately absent: a production proxy (deployed Node already works, and a route would
+add SSRF and auth surface), WebSocket upgrade, and any host the project did not declare. The
+handler never forwards `cookie`/`set-cookie`, buffers neither body, follows no redirect and logs no
+header or body value; with the gate disabled it answers `404` and prints one actionable line in the
+dev server's console. `pnpm build` contains no adapter, so a deployed server calls the target
+directly.
+
 ## 11. GitHub sign-in (device flow) in development (D-082)
 
 The git dialogs offer "Sign in with GitHub" when the deployment configures an OAuth app. The

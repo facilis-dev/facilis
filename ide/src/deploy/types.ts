@@ -82,9 +82,27 @@ export interface DeploymentSkills {
   allow?: string[];
 }
 
+/** One backend the dev-only egress bridge may reach (D-229). */
+export interface DeploymentEgressTarget {
+  /** Stable id the bridge's URL path names; mapped to exactly one origin. */
+  id: string;
+  origin: string;
+}
+
+/**
+ * The operator's egress gate (D-229): off unless explicitly enabled, so an unconfigured
+ * build never mounts the bridge. Targets are exact origins, never patterns.
+ */
+export interface DeploymentEgress {
+  enabled?: boolean;
+  targets?: DeploymentEgressTarget[];
+}
+
 export interface DeploymentNetwork {
   /** Extra hosts the CSP may connect to (recorded; the build derives the rest). */
   connect?: string[];
+  /** The dev-only bridge's allowlist; the middleware mounts nothing unless enabled. */
+  egress?: DeploymentEgress;
 }
 
 /** The backend half: Nitro instrumentation exported to the operator's collector (D-203). */
@@ -166,7 +184,10 @@ export interface ResolvedDeployment {
   };
   ai: { mode: AiMode; providers: string[]; gateway: string | null };
   skills: { allow: string[] };
-  network: { connect: string[] };
+  network: {
+    connect: string[];
+    egress: { enabled: boolean; targets: { id: string; origin: string }[] };
+  };
   telemetry: ResolvedTelemetry;
   updates: { channel: UpdateChannel; baseline: string };
 }

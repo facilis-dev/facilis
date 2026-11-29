@@ -22,6 +22,7 @@ import { PROVIDER_BASE_URLS } from "./src/deploy/provider-hosts.ts";
 import type { ResolvedDeployment } from "./src/deploy/types.ts";
 import { readPackageMinimums } from "./build/package-minimums.ts";
 import { gitProxyDevPlugin } from "./vite.git-proxy.ts";
+import { egressProxyDevPlugin } from "./vite.egress-proxy.ts";
 
 const ENV_VERSION = "FACILIS_ENV_VERSION";
 
@@ -212,6 +213,11 @@ export function deploymentPlugin(): Plugin[] {
     // Dev-only: the deployed build gets the proxy from the Pages Function (D-079), so
     // this middleware exists only to give `pnpm ide:dev` the same /git-proxy route.
     gitProxyDevPlugin(),
+    // Dev-only egress bridge (D-229): a managed build with the gate disabled does not mount
+    // it (the SPA fallback answers); the open profile always mounts it and answers 404.
+    ...(loaded.deployment.profile === "managed" && !loaded.deployment.network.egress.enabled
+      ? []
+      : [egressProxyDevPlugin(loaded.deployment.network.egress)]),
     {
       name: "facilis-deployment",
       config(_config, env) {

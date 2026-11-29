@@ -22,6 +22,8 @@ const ALLOWED: Readonly<Record<string, string>> = {
   "auth/src/sso/login.ts":
     "per-provider secret names are declared in config; this is the injectable default",
   "auth/src/sso/providers.ts": "same seam: the caller passes the environment",
+  "nitro/src/plugins/egress.ts":
+    "the IDE-injected bridge origin is framework-owned, not a project runtime key (D-229)",
   "nitro/src/prerender-data.ts": "the build swaps NODE_ENV while rendering the prerender pass",
   "nitro/src/runtime/bootstrap.ts": "the boot passes NODE_ENV into the resolvers",
   "nitro/src/runtime/env.ts": "NODE_ENV is the fail-closed production test (D-146)",

@@ -32,7 +32,7 @@ import { bootTargetFrom } from "./boot-target";
 import { deleteProject } from "./project-delete";
 import { withTemplateAssets } from "../facilis/project-assets";
 import { StatusMessage } from "./status-message";
-import type { ProjectManifest } from "./project-manifest";
+import { withIdeOrigin, type ProjectManifest } from "./project-manifest";
 import { templateForCreate, templateForStoredId } from "../facilis/templates";
 import type { CreateProjectOptions } from "../facilis/templates";
 import { projectAdmitted } from "../facilis/admission";
@@ -1607,10 +1607,10 @@ export class IdeController {
     const template = await descriptor.load();
     const files = await withTemplateAssets(template, template.files);
     // Fresh pins, so the first install revalidates what a warm origin cached (issue #247).
-    const manifest = {
+    const manifest = withIdeOrigin({
       ...template.manifest,
       install: pinChangingInstall(template.manifest.install),
-    };
+    });
     const res = await this.bridge.request("vv-create-project", {
       dir: root,
       files,
@@ -1660,11 +1660,11 @@ export class IdeController {
       // .facilis/facilis.app.json (MANAGED-DEPLOYMENT.md §8). Others open; Run drops to a shell.
       const descriptor = templateForStoredId(meta.template);
       if (descriptor !== undefined && (await projectAdmitted(this.bridge, root))) {
-        const template = await descriptor.load();
-        this.folderManifests.set(root, template.manifest);
+        const manifest = withIdeOrigin((await descriptor.load()).manifest);
+        this.folderManifests.set(root, manifest);
         this.bridge.post("vv-register-project", {
           dir: root,
-          manifest: template.manifest,
+          manifest,
           title: projectName(root),
         });
       }

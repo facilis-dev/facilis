@@ -38,7 +38,10 @@ describe("deployment config validation", () => {
       },
       ai: { mode: "off", providers: [] },
       skills: { allow: [] },
-      network: { connect: [] },
+      network: {
+        connect: [],
+        egress: { enabled: true, targets: [{ id: "crm", origin: "https://crm.acme.example" }] },
+      },
       updates: { channel: "approved", baseline: "2026.11" },
     };
     expect(validateDeployment(config)).toBe(config);
@@ -134,6 +137,41 @@ describe("deployment config validation", () => {
   it("rejects an unsupported schemaVersion", () => {
     const issues = issuesOf(() => validateDeployment({ schemaVersion: 2 }));
     expect(issues).toContain("deployment.schemaVersion: only 1 is supported");
+  });
+
+  it("rejects unknown keys in the egress gate and its targets", () => {
+    expect(
+      issuesOf(() => validateDeployment({ network: { egress: { enabled: true, mode: "on" } } })),
+    ).toContain("deployment.network.egress.mode: unknown key");
+    expect(
+      issuesOf(() =>
+        validateDeployment({
+          network: {
+            egress: { targets: [{ id: "crm", origin: "https://crm.acme.example", methods: [] }] },
+          },
+        }),
+      ),
+    ).toContain("deployment.network.egress.targets.0.methods: unknown key");
+  });
+
+  it("rejects a non-boolean egress switch and a non-array target list", () => {
+    expect(
+      issuesOf(() => validateDeployment({ network: { egress: { enabled: "yes" } } })),
+    ).toContain("deployment.network.egress.enabled: expected a boolean");
+    expect(issuesOf(() => validateDeployment({ network: { egress: { targets: {} } } }))).toContain(
+      "deployment.network.egress.targets: expected an array of objects",
+    );
+  });
+
+  it("rejects a target that is not an object, and non-string ids/origins", () => {
+    expect(
+      issuesOf(() => validateDeployment({ network: { egress: { targets: ["crm"] } } })),
+    ).toContain("deployment.network.egress.targets.0: expected an object");
+    const issues = issuesOf(() =>
+      validateDeployment({ network: { egress: { targets: [{ id: 1, origin: 2 }] } } }),
+    );
+    expect(issues).toContain("deployment.network.egress.targets.0.id: expected a string");
+    expect(issues).toContain("deployment.network.egress.targets.0.origin: expected a string");
   });
 
   it("rejects an empty string in an allowlist", () => {

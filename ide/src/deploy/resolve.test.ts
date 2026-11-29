@@ -33,6 +33,8 @@ describe("deployment resolution", () => {
     expect(d.projects.admission).toBe("any");
     expect(d.ai.mode).toBe("byo");
     expect(d.updates.channel).toBe("latest");
+    // The dev-only egress bridge is never mounted unless an operator opts in (D-229).
+    expect(d.network.egress).toEqual({ enabled: false, targets: [] });
   });
 
   it("managed defaults are restrictive", () => {
@@ -46,6 +48,7 @@ describe("deployment resolution", () => {
     expect(d.ai.mode).toBe("off");
     expect(d.packages.lockfile).toBe("required");
     expect(d.updates.channel).toBe("approved");
+    expect(d.network.egress).toEqual({ enabled: false, targets: [] });
   });
 
   it("strips a trailing slash from registry and preview origin", () => {
@@ -256,5 +259,103 @@ describe("deployment resolution", () => {
     const d = resolveDeployment(managed());
     expect(Object.isFrozen(d)).toBe(true);
     expect(Object.isFrozen(d.packages.allow)).toBe(true);
+    expect(Object.isFrozen(d.network.egress)).toBe(true);
+    expect(Object.isFrozen(d.network.egress.targets)).toBe(true);
+  });
+
+  it("resolves a declared egress gate and keeps its canonical origins", () => {
+    const d = resolveDeployment(
+      managed({
+        network: {
+          egress: {
+            enabled: true,
+            targets: [
+              { id: "crm", origin: "https://crm.acme.example" },
+              { id: "api", origin: "http://127.0.0.1:8080" },
+            ],
+          },
+        },
+      }),
+    );
+    expect(d.network.egress).toEqual({
+      enabled: true,
+      targets: [
+        { id: "crm", origin: "https://crm.acme.example" },
+        { id: "api", origin: "http://127.0.0.1:8080" },
+      ],
+    });
+  });
+
+  it("refuses an egress target that is not an exact http(s) origin", () => {
+    for (const origin of [
+      "crm.acme.example",
+      "ftp://crm.acme.example",
+      "https://crm.acme.example/",
+      "https://crm.acme.example/v1",
+      "https://crm.acme.example?x=1",
+      "https://crm.acme.example#frag",
+      "https://user:pass@crm.acme.example",
+      "https://crm.acme.example:443",
+    ]) {
+      expect(
+        errorOf(() =>
+          resolveDeployment(
+            managed({ network: { egress: { enabled: true, targets: [{ id: "crm", origin }] } } }),
+          ),
+        ),
+      ).toContain("network.egress.targets: expected an exact http(s) origin");
+    }
+  });
+
+  it("checks egress targets even when the gate is disabled", () => {
+    expect(
+      errorOf(() =>
+        resolveDeployment(
+          managed({
+            network: {
+              egress: {
+                enabled: false,
+                targets: [{ id: "crm", origin: "https://crm.acme.example/" }],
+              },
+            },
+          }),
+        ),
+      ),
+    ).toContain("network.egress.targets: expected an exact http(s) origin");
+  });
+
+  it("refuses duplicate egress ids and origins", () => {
+    expect(
+      errorOf(() =>
+        resolveDeployment(
+          managed({
+            network: {
+              egress: {
+                targets: [
+                  { id: "crm", origin: "https://crm.acme.example" },
+                  { id: "crm", origin: "https://other.acme.example" },
+                ],
+              },
+            },
+          }),
+        ),
+      ),
+    ).toContain('network.egress.targets: duplicate id "crm"');
+    expect(
+      errorOf(() =>
+        resolveDeployment(
+          managed({
+            network: {
+              egress: {
+                targets: [
+                  { id: "crm", origin: "https://crm.acme.example" },
+                  { id: "crm-api", origin: "https://crm.acme.example" },
+                ],
+              },
+            },
+          }),
+        ),
+      ),
+    ).toContain('network.egress.targets: duplicate origin "https://crm.acme.example"');
   });
 });

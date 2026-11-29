@@ -17,7 +17,7 @@ import { scaffoldFacilisProject } from "./project-scaffold";
 import type { KernelBridge } from "./kernel";
 import { normDir } from "./path-utils";
 import { projectName } from "./project-name";
-import type { ProjectManifest } from "./project-manifest";
+import { withIdeOrigin, type ProjectManifest } from "./project-manifest";
 
 /** What the importers need from the controller. */
 export interface ProjectImportHost {
@@ -139,7 +139,8 @@ export class ProjectImport {
       return false;
     }
     const name = projectName(root);
-    const manifest = synthesizeManifest(files, name);
+    const synthesized = synthesizeManifest(files, name);
+    const manifest = synthesized === null ? null : withIdeOrigin(synthesized);
     if (manifest) {
       this.host.registerManifest(root, manifest);
       this.bridge.post("vv-register-project", { dir: root, manifest, title: name });

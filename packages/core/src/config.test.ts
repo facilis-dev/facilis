@@ -39,6 +39,7 @@ const FULL_CONFIG: FacilisConfig = {
     ownerColumns: ["ownerId"],
   },
   i18n: { defaultLocale: "en", locales: ["en", "fr"] },
+  egress: { enabled: false, targets: [] },
   auth: {
     ...SPEC_AUTH,
     apiClients: {
@@ -77,7 +78,10 @@ const FULL_CONFIG: FacilisConfig = {
 
 describe("removed config keys (D-224)", () => {
   it("names the runtime replacement and the variable instead of Zod's unrecognized key", () => {
-    const legacy = { auth: SPEC_AUTH, logging: { level: "debug" } } as unknown as FacilisConfigInput;
+    const legacy = {
+      auth: SPEC_AUTH,
+      logging: { level: "debug" },
+    } as unknown as FacilisConfigInput;
     expect(() => defineConfig(legacy)).toThrow(
       /logging\.level has moved to runtime\.logLevel[\s\S]*FACILIS_LOG_LEVEL/,
     );

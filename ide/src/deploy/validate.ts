@@ -154,8 +154,32 @@ export function validateDeployment(raw: unknown): DeploymentInput {
 
   const network = fieldObject(raw, "network", "deployment", issues);
   if (network) {
-    checkKeys(network, ["connect"], "deployment.network", issues);
+    checkKeys(network, ["connect", "egress"], "deployment.network", issues);
     fieldStringArray(network, "connect", "deployment.network", issues);
+    // The egress gate (D-229) is checked for shape only: resolve.ts decides whether its
+    // targets are canonical and what defaults apply, so the two never diverge.
+    const egress = fieldObject(network, "egress", "deployment.network", issues);
+    if (egress) {
+      checkKeys(egress, ["enabled", "targets"], "deployment.network.egress", issues);
+      fieldBoolean(egress, "enabled", "deployment.network.egress", issues);
+      const targets = egress.targets;
+      if (targets !== undefined) {
+        if (!Array.isArray(targets)) {
+          issues.push("deployment.network.egress.targets: expected an array of objects");
+        } else {
+          for (const [index, target] of (targets as unknown[]).entries()) {
+            const at = "deployment.network.egress.targets." + index;
+            if (!isObject(target)) {
+              issues.push(at + ": expected an object");
+              continue;
+            }
+            checkKeys(target, ["id", "origin"], at, issues);
+            fieldString(target, "id", at, issues);
+            fieldString(target, "origin", at, issues);
+          }
+        }
+      }
+    }
   }
 
   const telemetry = fieldObject(raw, "telemetry", "deployment", issues);

@@ -7,6 +7,12 @@
 
 export {
   DB_MODES,
+  DEFAULT_EGRESS_CONFIG,
+  EGRESS_BRIDGE_PREFIX,
+  EGRESS_METHODS,
+  EGRESS_ORIGIN_ENV,
+  FORBIDDEN_EGRESS_HEADERS,
+  parseEgressOrigin,
   DEFAULT_EMAIL_VERIFICATION_CONFIG,
   DEFAULT_LOGGING_CONFIG,
   DEFAULT_PRERENDER_CONFIG,
@@ -15,6 +21,7 @@ export {
   SSO_PROVIDER_KINDS,
   defineConfig,
   facilisConfigSchema,
+  facilisEgressConfigSchema,
   facilisEmailVerificationConfigSchema,
   facilisPrerenderConfigSchema,
   ssoConfigSchema,
@@ -28,6 +35,11 @@ export type {
 } from "./api-clients-config.ts";
 export type {
   DbMode,
+  EgressMethod,
+  FacilisEgressConfig,
+  FacilisEgressConfigInput,
+  FacilisEgressTarget,
+  FacilisEgressTargetInput,
   FacilisAuthConfig,
   FacilisConfig,
   FacilisConfigInput,

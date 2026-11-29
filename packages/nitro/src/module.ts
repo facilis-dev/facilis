@@ -54,7 +54,7 @@ export function createFacilisNitroModule(): NitroModule {
       registerVirtualModules(nitro, rootDir);
       relocateNativeOpenApi(nitro);
       registerRuntimeHandlers(nitro);
-      registerTelemetryPlugin(nitro);
+      registerPlugin(nitro, "telemetry.ts");
     },
   };
 }
@@ -244,6 +244,8 @@ function registerRuntimeHandlers(nitro: Nitro): void {
   };
 
   if (dev) {
+    // D-229: mounted only on the dev branch, so a production build never imports the adapter.
+    registerPlugin(nitro, "egress.ts");
     add(MANIFEST_ROUTE, routeFile("manifest.get.ts"), DEV_ENV);
     add(MANIFEST_REVISION_ROUTE, routeFile("manifest-revision.get.ts"), DEV_ENV);
     add(HEALTH_ROUTE, routeFile("health.get.ts"), DEV_ENV);
@@ -276,13 +278,9 @@ function registerRuntimeHandlers(nitro: Nitro): void {
   handlers.push({ route: "/**", middleware: true, handler: middlewareFile("session.ts") });
 }
 
-/**
- * D-203: the backend instrumentation plugin is registered in every build and decides at boot
- * from the deploy switch. Registration therefore never depends on the build's telemetry
- * options, and a disabled deployment gets a no-op plugin instead of a spliced build.
- */
-function registerTelemetryPlugin(nitro: Nitro): void {
-  const plugin = fileURLToPath(new URL(withRuntimeExt("telemetry.ts"), PLUGINS_DIR));
+/** D-203/D-229: telemetry joins every build; the egress plugin joins only the dev build. */
+function registerPlugin(nitro: Nitro, name: string): void {
+  const plugin = fileURLToPath(new URL(withRuntimeExt(name), PLUGINS_DIR));
   nitro.options.plugins ??= [];
   if (!nitro.options.plugins.includes(plugin)) nitro.options.plugins.push(plugin);
 }
