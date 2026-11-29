@@ -37,6 +37,7 @@ import { templateForCreate, templateForStoredId } from "../facilis/templates";
 import type { CreateProjectOptions } from "../facilis/templates";
 import { projectAdmitted } from "../facilis/admission";
 import { frameworkRunGate } from "../facilis/framework-gate";
+import { pinChangingInstall } from "../facilis/pin-install";
 import { markBoot } from "./boot-marks";
 import {
   advance,
@@ -1605,17 +1606,22 @@ export class IdeController {
     const descriptor = templateForCreate(input.template);
     const template = await descriptor.load();
     const files = await withTemplateAssets(template, template.files);
+    // Fresh pins, so the first install revalidates what a warm origin cached (issue #247).
+    const manifest = {
+      ...template.manifest,
+      install: pinChangingInstall(template.manifest.install),
+    };
     const res = await this.bridge.request("vv-create-project", {
       dir: root,
       files,
-      manifest: template.manifest,
+      manifest,
       title,
     });
     if (!res.ok) {
       toast.error(t("create.failed", { error: String(res.error ?? "unknown error") }));
       return;
     }
-    this.folderManifests.set(root, template.manifest);
+    this.folderManifests.set(root, manifest);
     this.upsertProjectMeta({ rootPath: root, template: template.manifest.id });
     this.openFolder(root);
     void this.commitScaffold(root, title);

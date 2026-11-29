@@ -75,3 +75,16 @@ describe("createProject scaffold commit", () => {
     await vi.waitFor(() => expect(scm.commit).toHaveBeenCalledTimes(1));
   });
 });
+
+describe("createProject install", () => {
+  it("registers the release's pins with a packument-revalidating install (issue #247)", async () => {
+    const { controller } = harness(async () => true);
+    await controller.createProject({ dir: "/w/new-app", runInit: false });
+    const create = vi
+      .mocked(controller.bridge.request)
+      .mock.calls.find(([type]) => type === "vv-create-project");
+    expect(create?.[1]).toMatchObject({
+      manifest: { install: "npm install --no-prefer-offline" },
+    });
+  });
+});

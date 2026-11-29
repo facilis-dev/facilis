@@ -65,7 +65,11 @@ describe("scaffoldFacilisProject", () => {
       "package.json",
       "src/App.tsx",
     ]);
-    expect(host.registerManifest).toHaveBeenCalledWith("/w/empty", template.manifest);
+    // A scaffolded project's first install revalidates packuments (issue #247).
+    expect(host.registerManifest).toHaveBeenCalledWith("/w/empty", {
+      ...template.manifest,
+      install: "npm install --no-prefer-offline",
+    });
     expect(post).toHaveBeenCalledWith(
       "vv-register-project",
       expect.objectContaining({ dir: "/w/empty" }),

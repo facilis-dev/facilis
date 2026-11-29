@@ -15,6 +15,7 @@ import { t } from "@/i18n";
 import type { KernelMessage } from "@/vv/kernel";
 import { readAppManifest } from "./app-status";
 import { checkFrameworkPins, parsePackageJson, type FrameworkPin } from "./package-minimums";
+import { PIN_CHANGING_INSTALL_FLAG } from "./pin-install";
 import { FRAMEWORK_MINIMUM_TARGET, UPDATE_RECIPES } from "./update-recipes";
 import { applyUpgrade, UpgradeError, type UpgradeIo } from "./upgrade/apply";
 import { planUpgrade, projectPath } from "./upgrade/plan";
@@ -76,7 +77,9 @@ let installSeq = 0;
 
 /**
  * The npm-install postflight, through the kernel's generic spawn channel: the same
- * vendored npm the run shell uses, without opening a terminal tab. Resolves on exit 0;
+ * vendored npm the run shell uses, without opening a terminal tab. The pins it installs
+ * were just rewritten, so it revalidates packuments (see pin-install.ts) instead of
+ * resolving them against the previous release in the shared cache. Resolves on exit 0;
  * otherwise the tail of the output names the failure for the dialog.
  */
 function installDependencies(bridge: GateBridge, root: string): Promise<void> {
@@ -93,7 +96,12 @@ function installDependencies(bridge: GateBridge, root: string): Promise<void> {
       if (Number(m.code) === 0) resolve();
       else reject(new Error("npm install exited " + String(m.code) + (tail ? ": " + tail : "")));
     });
-    bridge.post("proc-spawn", { execId, command: "npm", args: ["install"], cwd: root });
+    bridge.post("proc-spawn", {
+      execId,
+      command: "npm",
+      args: ["install", PIN_CHANGING_INSTALL_FLAG],
+      cwd: root,
+    });
   });
 }
 

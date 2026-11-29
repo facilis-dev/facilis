@@ -15,6 +15,7 @@ import { examplePackageJson } from "./example-template";
 import { createFacilisTemplate, TEMPLATE_PACKAGES } from "./facilis-template";
 import { fullstackPackageJson } from "./fullstack-files";
 import { localPackageSpec } from "./local-packages";
+import { pinChangingInstall } from "./pin-install";
 import { projectFiles } from "./project-files";
 import { staticPackageJson } from "./static-files";
 import { LOCAL_PACKAGES_NPMRC, projectFileTemplates } from "./template-files";
@@ -70,6 +71,11 @@ describe("generated project package manager", () => {
 
   it("installs with a plain npm install and ships no vendor pre-step", () => {
     expect(createFacilisTemplate().manifest.install).toBe("npm install");
+    // The plain command is what a reopened project keeps; a fresh project's first install
+    // adds the packument revalidation on top of it (issue #247).
+    expect(pinChangingInstall(createFacilisTemplate().manifest.install)).toBe(
+      "npm install --no-prefer-offline",
+    );
     expect(projectFiles()).not.toHaveProperty("scripts/vendor-paths.cjs");
     const readme = projectFiles()["README.md"];
     expect(readme).not.toContain("./vendor");
