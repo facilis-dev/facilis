@@ -151,10 +151,11 @@ export interface Hooks {
   onCall?: (call: ChatTraceCall) => void;
 }
 
-/** A preview host for the turn-loop tests: available, empty answers, no screenshots. */
+/** A preview host for the turn-loop tests: running, empty answers, no screenshots. */
 export function previewAccess(overrides: Partial<PreviewAccess> = {}): PreviewAccess {
   return {
     available: () => true,
+    ensureRunning: async () => null,
     state: async () => ({}),
     console: () => ({}),
     network: () => ({}),

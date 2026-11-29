@@ -219,8 +219,10 @@ chobitsu — the CDP backend the preview Service Worker injects (`ide/public/sw.
 DevTools panel relays it to chii; the same channel now has a programmatic client
 (`ide/src/vv/preview-cdp.ts`) so the model can see runtime console/network failures, reproduce
 a click flow and take a screenshot (D-112) before proposing a fix. They act on the *running app's
-own state* (they can create or delete data in it) and never write the project; with no project
-running they answer `{ available: false }` as data. A screenshot is shown in the activity row and
+own state* (they can create or delete data in it) and never write the project; a call starts the
+app when it was never started in this tab (D-231, through Run's own path, bounded wait) and
+answers `{ available: false }` as data when it cannot run — a server the user stopped is never
+restarted, and a failed start carries its cause. A screenshot is shown in the activity row and
 sent to the model only when the configured preset accepts images. A login screen is part of the
 flow, not a failure: the preview shares the user's session (the kernel keeps the app's cookie jar
 per project), so the prompt (D-115) tells the model to use it, or to register a throwaway account
