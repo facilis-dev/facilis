@@ -69,6 +69,22 @@ describe("activity trace helpers", () => {
     ]);
   });
 
+  it("redacts the cause before it becomes transcript data", () => {
+    const failed = completeTraceRun(
+      beginTraceRun([], "return 1"),
+      run({
+        ok: false,
+        value: undefined,
+        error: { kind: "capability", message: "refused: API_KEY=sk-live-abc123" },
+      }),
+      "return 1",
+    );
+    const first = failed[0] as ChatTraceRun;
+    expect(first.error?.kind).toBe("capability");
+    expect(first.error?.message).toContain("[redacted]");
+    expect(first.error?.message).not.toContain("sk-live-abc123");
+  });
+
   it("completes a run even when no start row was recorded", () => {
     const done = completeTraceRun([], run(), "return 1");
     expect(done).toHaveLength(1);

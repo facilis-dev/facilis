@@ -22,6 +22,23 @@ const OUTCOMES = {
   failed: "chat.trace.outcome.failed",
 } as const;
 
+/** How much of a failed run's cause the status line shows; the full message stays on expand. */
+export const RUN_CAUSE_CHARS = 160;
+
+/**
+ * The one-line cause appended to "failed (kind)": already redacted when the run was recorded,
+ * collapsed to a single line and capped so a stack trace or a program dump cannot push the
+ * row's meta out of view — while still landing in the visible text a capture reads.
+ */
+export function runCause(error: ChatTraceRun["error"]): string {
+  if (error === undefined) return "";
+  const line = error.message.replace(/\s+/g, " ").trim();
+  if (line.length === 0) return "";
+  const capped =
+    line.length <= RUN_CAUSE_CHARS ? line : line.slice(0, RUN_CAUSE_CHARS - 1) + "…";
+  return " · " + capped;
+}
+
 /** The shared row line: icon, title, status, and a right-aligned meta column. */
 function Row({
   icon,
@@ -110,11 +127,15 @@ function RunRow({ run, number, running }: { run: ChatTraceRun; number: number; r
           ? "…"
           : run.ok
             ? t("chat.trace.ok")
-            : t("chat.trace.failed", { kind: run.error?.kind ?? "exception" })
+            : t("chat.trace.failed", { kind: run.error?.kind ?? "exception" }) +
+              runCause(run.error)
       }
       statusClass={running ? "text-muted-foreground" : run.ok ? "text-success" : "text-destructive"}
       meta={t("chat.trace.tools", { n: run.toolCalls }) + " · " + run.elapsedMs + " ms"}
       busy={running}
+      // A failed run opens by default: its cause has to be in view (and in a trace capture)
+      // without a click. A successful run stays collapsed, as before.
+      open={running || !run.ok}
     >
       {run.error && (
         <p className="whitespace-pre-wrap break-words text-[10px] text-destructive">
