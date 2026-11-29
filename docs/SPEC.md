@@ -1,11 +1,20 @@
 # 📘 Facilis — Full Specification
 
-**Version:** 1.49 (the dev-only egress bridge for server-side calls, D-229)
+**Version:** 1.50 (the IDE's egress seam as framework plumbing, D-230/D-231)
 **Status:** Phases 0–4 are complete and verified (headless suites + the browser harness, `pnpm ide:smoke`); Phase 5 is retired (D-131) and Phase 6 (polish + demo) is in progress; Phase 7+ is the post-MVP backlog. The current state is in [`STATUS.md`](./STATUS.md); the phase table is §12.
 **Purpose:** Single source of truth for development
 
 **Changelog:**
 
+- v1.50 — The IDE's egress seam stays out of app config (D-230/D-231, issue #267). The two
+  bridge strings D-229 defines moved to `packages/core/src/egress-origin.ts`, exported as
+  `@facilis.dev/core/egress-origin`: an import-free module the IDE reads instead of the root
+  barrel, whose `route.ts`/`sudo.ts` re-exports reach `@facilis.dev/db` and pulled Drizzle and
+  Node builtins into the Vite dev graph. `ide/src/browser-graph.test.ts` walks the IDE's import
+  closure and fails on any reachable `packages/db` module, unresolved framework specifier or
+  `node:` value import. A boot also ignores the framework-injected environment names
+  (`FACILIS_IDE_ORIGIN`) the way it already ignores the build-only switches, so an IDE preview
+  no longer dies on `FATAL runtime env … no runtime key`. §5.1/§7.1 follow.
 - v1.49 — A declared egress bridge for server-side calls (D-229). `facilis.config.ts` gains an
   `egress` section: `enabled` (default false) and `targets[]` (`id`, `origin`, `methods`,
   `headers`), the only hosts, methods and headers the dev-only bridge may touch. In `serve` mode
@@ -708,6 +717,14 @@ export type {
   FacilisSsoConfig, FacilisSsoConfigInput, FacilisSsoProvider, SsoProviderKind,
 } from "./sso-config"
 ```
+
+**Browser-safe subpaths.** The root barrel re-exports `route.ts`/`sudo.ts`, whose values come
+from `@facilis.dev/db`, and `./config` imports zod, so a browser bundle must not import either
+(D-230). The modules a browser needs are exposed directly: `@facilis.dev/core/i18n`, and
+`@facilis.dev/core/egress-origin` (the D-229 bridge strings, import-free). `ide/src` imports
+the egress strings from that subpath; `ide/src/browser-graph.test.ts` walks the IDE's import
+closure and fails on any `packages/db` module, unresolved `@facilis.dev/*` specifier or `node:`
+value import it reaches — the class of regression a production bundle hides by tree-shaking.
 
 ### 5.2 `@facilis.dev/db`
 
@@ -1597,6 +1614,11 @@ server-only; `publicConfig()` is the only client accessor. `import.meta.env.VITE
 passthrough for third-party libraries (`envPrefix` unchanged — `public` values arrive through the
 define), and a read in the project's own `src/**` or `server/**` is the warning `vite-env-direct`,
 pointing at `public`.
+
+**The boot validates `process.env` against the declarations (D-224).** A `FACILIS_*` name that
+maps to no `runtime` key is a fatal boot error, except the names the framework itself injects:
+the build-only switches and `FACILIS_IDE_ORIGIN`, the IDE's dev-only bridge origin (D-231).
+They stay out of `runtime`, so an app can neither read nor shadow them.
 
 ### 7.2 `BlockManifest`
 

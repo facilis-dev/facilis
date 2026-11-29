@@ -2,7 +2,7 @@
 
 # Decision index
 
-227 decisions, one file each (`D-0NN-<slug>.md`). The reading guide and the
+229 decisions, one file each (`D-0NN-<slug>.md`). The reading guide and the
 open items are in [`../DECISIONS.md`](../DECISIONS.md); a `D-0NN` reference anywhere resolves to
 the file whose name starts with that ID.
 
@@ -235,3 +235,5 @@ the file whose name starts with that ID.
 | [D-227](./D-227-a-preview-navigation-the-kernel-does-not-answer-is-retried-not-held.md) | A preview navigation the kernel does not answer is retried, not held blank | accepted | 2026-11-29 |
 | [D-228](./D-228-the-first-turn-asks-a-one-time-brief-preset-role-scope-and-docs.md) | The first turn asks a one-time brief: preset, role scope, and docs | accepted | 2026-11-29 |
 | [D-229](./D-229-a-dev-only-egress-bridge-for-declared-server-side-calls.md) | A dev-only egress bridge for declared server-side calls | accepted | 2026-11-29 |
+| [D-230](./D-230-a-browser-safe-core-subpath-carries-the-egress-bridge-contract.md) | A browser-safe core subpath carries the egress bridge contract | accepted | 2026-11-29 |
+| [D-231](./D-231-the-ides-environment-is-framework-plumbing-not-app-config.md) | The IDE's environment is framework plumbing, not app config | accepted | 2026-11-29 |

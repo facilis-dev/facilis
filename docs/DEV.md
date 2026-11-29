@@ -232,6 +232,9 @@ dependency) and asserts, in order: COOP/COEP headers, kernel online, home text r
 new-project dialog opens, project name filled, `Create` enabled, project created,
 `preview-paint` boot mark, preview iframe mounted, preview answers `200` with HTML,
 no page errors, no console errors, no failed requests. Exit code is non-zero on any failure.
+If the page never reaches `kernel-online`, the run stops there and prints the Vite error
+overlay and the console text (also written to `boot-failure.txt` beside the screenshot), so a
+bundling regression names its cause instead of a later probe's `TypeError` (issue #267).
 
 It then asserts the framework contract from the Facilis app inside the preview (after the
 in-VM `npm install`): `health: ok`,
