@@ -5,7 +5,9 @@
 // loader) live in `facilis/templates.ts` (D-168); what a template IS here is only how it
 // runs. Imported projects get a manifest synthesized from their `package.json`
 // (project-import.ts).
-import { EGRESS_ORIGIN_ENV } from "@facilis.dev/core";
+// The browser-safe subpath, not the root barrel: the barrel reaches @facilis.dev/db
+// through route.ts/sudo.ts and would pull Drizzle and node: builtins into this app.
+import { EGRESS_ORIGIN_ENV } from "@facilis.dev/core/egress-origin";
 
 export interface ProjectManifest {
   /** Stable id. The kernel uses it to look up a shipped dependency lock, if any. */
