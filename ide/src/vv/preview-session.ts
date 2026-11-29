@@ -3,6 +3,7 @@
 // project/port bookkeeping and the status bar this session reports to.
 
 import { toast } from "sonner";
+import { t as translate } from "@/i18n";
 import type { KernelBridge } from "./kernel";
 import { markBoot } from "./boot-marks";
 import { PreviewCdp } from "./preview-cdp";
@@ -10,6 +11,7 @@ import { openPreviewWindow, pickExternalPort } from "./preview-popout";
 import { closedOtherTabs, closedTab, closedTabsToRight, previewTabForPort } from "./preview-tabs";
 import { parsePreviewAddress, previewPathSuffix, previewSrcFor } from "./preview-url";
 import { PreviewDevtools } from "./preview-devtools";
+import { PreviewRecovery, previewFrameIsBlank } from "./preview-recovery";
 
 // One browser tab in the Preview panel.
 export interface PreviewTab {
@@ -57,6 +59,7 @@ export class PreviewSession {
   private readonly bridge: KernelBridge;
   private readonly host: PreviewHost;
   private frames = new Map<string, HTMLIFrameElement>(); // preview tab id -> iframe
+  private readonly recovery: PreviewRecovery;
   private seq = 0;
 
   constructor(bridge: KernelBridge, host: PreviewHost) {
@@ -67,6 +70,8 @@ export class PreviewSession {
       frame: (tabId) => this.frames.get(tabId),
     });
     this.devtools = new PreviewDevtools(bridge, host, this);
+    // A restart reload that never commits is retried on a bounded backoff (#248).
+    this.recovery = new PreviewRecovery((tabId) => this.retryPreviewTab(tabId));
   }
 
   /** The tab the preview tools and DevTools follow: the active one, else the first with a port. */
@@ -92,13 +97,9 @@ export class PreviewSession {
     return this.host.state();
   }
 
-  /** Attach the host-page message relay (DevTools CDP + address-bar sync). */
-  wireMessages() {
-    this.devtools.wireMessages();
-  }
-
   /** A preview iframe finished (re)loading: paint mark, address bar, DevTools, CDP session. */
   onPreviewFrameLoad(id: string) {
+    this.recovery.noteLoad(id, previewFrameIsBlank(this.frames.get(id)));
     this.cdp.onFrameLoad(id);
     this.devtools.onPreviewFrameLoad(id);
   }
@@ -113,14 +114,15 @@ export class PreviewSession {
     this.setTab(id, { title });
   }
 
-  // Route a kernel -> preview ws/SSE frame to every iframe bound to a dev
-  // server, then to any pop-outs (COOP severs their handle; the SW broadcasts
-  // to them and each shim keeps only the connIds it owns).
+  // Route a kernel -> preview ws/SSE frame to every iframe bound to a dev server and
+  // to any pop-out: COOP severs those handles, so the Service Worker(s) broadcast to
+  // them and each shim keeps only the connIds it owns. A pop-out may be same-origin or
+  // on the preview origin, so the bridge relays to both transports.
   relayFrame(payload: object) {
     for (const t of this.state.tabs) {
       if (t.port != null) this.frames.get(t.id)?.contentWindow?.postMessage(payload, "*");
     }
-    this.relayToExternalPreviews(payload);
+    this.bridge.broadcastToPreviewSWs(payload);
   }
 
   setPreviewFrame(id: string, el: HTMLIFrameElement | null) {
@@ -129,6 +131,7 @@ export class PreviewSession {
     } else {
       this.frames.delete(id);
       this.cdp.forget(id);
+      this.recovery.disarm(id); // the frame is gone: nothing left to watch
     }
   }
   // The iframe URL for a tab (pure, preview-url.ts).
@@ -159,14 +162,15 @@ export class PreviewSession {
 
   /** Reload every tab mirroring `port` (a dev server restarted). */
   reloadPort(port: number) {
-    for (const t of this.state.tabs) if (t.port === port) this.reloadPreviewTab(t.id);
+    for (const tab of this.state.tabs) {
+      if (tab.port !== port) continue;
+      this.reloadPreviewTab(tab.id);
+      this.recovery.arm(tab.id, () => previewFrameIsBlank(this.frames.get(tab.id)));
+    }
   }
 
-  // Push the set of in-VM ports that serve UNDER the /preview/<port>/ prefix
-  // (keep-prefix templates) to the preview Service Worker, so it doesn't strip the
-  // prefix for them. Recomputed from the live run manifests whenever a project's
-  // server starts or stops.
-  /** Recomputed by the controller when a project's server starts/stops. */
+  // Push the in-VM ports that serve UNDER /preview/<port>/ (keep-prefix templates) so
+  // the SW does not strip the prefix; the controller recomputes it on every start/stop.
   syncKeepPrefixPorts() {
     this.bridge.setKeepPrefixPorts(this.host.keepPrefixPorts());
   }
@@ -203,7 +207,10 @@ export class PreviewSession {
     // Reload the *current* in-app location natively (keeps the SPA route + re-runs
     // the SW HTML injection). Fall back to a src cache-bust if the frame is gone.
     const frame = this.frames.get(id);
-    if (t.port != null && frame?.contentWindow) {
+    // A frame parked on a placeholder document has no app location to reload, and
+    // reloading about:blank is the "Reload does not recover it" bug (#248): re-issue
+    // the preview URL by bumping the nonce instead.
+    if (t.port != null && frame?.contentWindow && !previewFrameIsBlank(frame)) {
       try {
         frame.contentWindow.location.reload();
         return;
@@ -215,6 +222,11 @@ export class PreviewSession {
   }
   reloadPreview() {
     if (this.state.activeId) this.reloadPreviewTab(this.state.activeId);
+  }
+  // Re-issue a restart reload stuck on a placeholder document (#248).
+  private retryPreviewTab(id: string) {
+    this.host.status(translate("preview.reconnecting"));
+    this.reloadPreviewTab(id);
   }
   previewBack(id: string) {
     try {
@@ -245,15 +257,6 @@ export class PreviewSession {
     return pickExternalPort(folder, this.activePreviewTab()?.port ?? null, ports);
   }
 
-  // Relay an inbound ws/SSE frame to any preview opened in its OWN tab. Those tabs
-  // can't be reached by postMessage (COOP severs the handle), so hand the frame to
-  // the Service Worker(s), which broadcast it to every top-level preview client;
-  // each shim keeps only the connIds it owns. A pop-out may be same-origin OR on
-  // the preview origin, so relay to both transports (bridge.broadcastToPreviewSWs).
-  private relayToExternalPreviews(payload: object) {
-    this.bridge.broadcastToPreviewSWs(payload);
-  }
-
   closePreviewTab(id: string) {
     const update = closedTab(this.state.tabs, this.state.activeId, id);
     if (update === null) return;
@@ -262,9 +265,7 @@ export class PreviewSession {
   }
   /** Close every tab mirroring `port`: its dev server went with the project that owned it. */
   closePortTabs(port: number) {
-    for (const tab of this.state.tabs.filter((entry) => entry.port === port)) {
-      this.closePreviewTab(tab.id);
-    }
+    for (const tab of this.state.tabs) if (tab.port === port) this.closePreviewTab(tab.id);
   }
   closeOtherPreviewTabs(id: string) {
     this.host.update(closedOtherTabs(this.state.tabs, id));
@@ -282,9 +283,7 @@ export class PreviewSession {
 
   tabIdForSource(src: MessageEventSource | null): string | null {
     if (!src) return null;
-    for (const [id, el] of this.frames) {
-      if (el.contentWindow === src) return id;
-    }
+    for (const [id, el] of this.frames) if (el.contentWindow === src) return id;
     return null;
   }
 

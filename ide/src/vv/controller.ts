@@ -505,7 +505,7 @@ export class IdeController {
     this.editorLanguage = new EditorLanguage(this.editorLanguageHost());
     this.editorSession = new EditorSession(this.editorSessionHost());
     this.wireBridge();
-    this.preview.wireMessages();
+    this.preview.devtools.wireMessages();
   }
 
   // ── store plumbing ──

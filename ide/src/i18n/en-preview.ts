@@ -11,6 +11,7 @@ export const previewEn = {
   "preview.progressHint":
     "The preview appears as soon as the dev server binds a port. Watch the terminal for detail.",
   "preview.retry": "Try again",
+  "preview.reconnecting": "Preview reconnecting — waiting for the dev server…",
   "preview.newTab": "New browser tab",
   "preview.tabTitle": "Preview ({port})",
   "preview.untitledTab": "New tab",

@@ -12,14 +12,22 @@
 // Branding: the user-visible copy in this file says "Facilis" (D-069). It is the
 // fork's preview UI, so the strings intentionally differ from the upstream
 // `vendor/vivari/packages/studio/public/sw.js`; keep the routing logic in sync with
-// upstream and treat the brand strings as the only divergence.
+// upstream and treat the brand strings plus the patches below as the only divergence.
 //
-// The one deliberate routing divergence is the persisted preview-routing state
-// (D-132 / issue #4): an evicted SW used to forget which tab served a preview and
-// answered with the other project. Re-apply that patch whenever this file is synced
-// with upstream (the canonical fix belongs in packages/studio there).
+// Two deliberate divergences must be re-applied whenever this file is synced with
+// upstream (the canonical fix belongs in packages/studio there):
+// - the persisted preview-routing state (D-132 / issue #4): an evicted SW used to
+//   forget which tab served a preview and answered with the other project;
+// - the capped preview timeout and its self-retrying document (D-227 / issue #248):
+//   a navigation the kernel never answers used to leave the frame blank for a minute.
 
 const PREVIEW_MARKER = "/preview/";
+
+// A preview navigation the kernel never answers keeps its frame on `about:blank`
+// for as long as we hold the request, so cap the wait (#248) instead of parking the
+// pane on a placeholder for a minute. A dev server does slow work on its first hit
+// (Vite optimizeDeps), hence the headroom over a plain asset request.
+const PREVIEW_TIMEOUT_MS = 15000;
 
 // Mode C (wildcard per-port origin): when this SW is served on a preview host
 // like `<token>--<port>.<domain>` the target port is encoded in the HOSTNAME (one
@@ -1588,6 +1596,55 @@ async function passThrough(event, url) {
   });
 }
 
+// A preview document the kernel never answered (#248). Holding the navigation
+// open leaves the frame blank for the whole timeout, and Reload re-issues the same
+// blocked request, so answer with a page that retries itself a few times (a dev
+// server is usually back within seconds of a restart) and then hands the retry to
+// the user instead of a bare 504 the frame shows as an empty pane.
+function previewRetryHtml(port) {
+  return (
+    "<!doctype html><html><head><meta charset='utf-8'>" +
+    "<meta name='viewport' content='width=device-width,initial-scale=1'>" +
+    "<title>Reconnecting to Facilis…</title>" +
+    "<style>" +
+    "html,body{height:100%;margin:0}" +
+    "body{display:flex;align-items:center;justify-content:center;background:#0b0d10;color:#e6e8eb;" +
+    "font:15px/1.6 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}" +
+    ".card{max-width:34rem;padding:2rem;text-align:center}" +
+    ".spin{width:26px;height:26px;margin:0 auto 1rem;border:3px solid #2a2f36;border-top-color:#6aa3ff;" +
+    "border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}" +
+    "h1{font-size:1.15rem;margin:.25rem 0 .5rem}p{color:#9aa4af;margin:.4rem 0}code{color:#cbd5e1}" +
+    "button{margin-top:1rem;padding:.6rem 1.1rem;border:0;border-radius:.5rem;background:#3b82f6;" +
+    "color:#fff;font:inherit;font-weight:600;cursor:pointer}button:hover{background:#2f6fe0}" +
+    "</style></head><body><div class='card'>" +
+    "<div class='spin' id='sp'></div>" +
+    "<h1 id='t'>Reconnecting to your Facilis project…</h1>" +
+    "<p id='m'>Preview on port <code>" +
+    port +
+    "</code>. Waiting for the dev server to answer.</p>" +
+    "<div id='g' style='display:none'>" +
+    "<button id='b' type='button'>Reload preview</button>" +
+    "</div>" +
+    "<script>(function(){" +
+    // A restart heals in seconds, so retry a few times; the counter expires after a
+    // minute so a project that loads fine later starts from zero again.
+    "var k='vv-preview-retries';var now=Date.now();var r={n:0,at:0};" +
+    "try{r=JSON.parse(sessionStorage.getItem(k))||r}catch(e){}" +
+    "if(!r.at||now-r.at>60000)r={n:0,at:0};" +
+    "if(r.n<4){r.n++;r.at=now;sessionStorage.setItem(k,JSON.stringify(r));location.reload();return;}" +
+    "sessionStorage.removeItem(k);" +
+    "document.getElementById('sp').style.display='none';" +
+    "document.getElementById('t').textContent='The preview is not answering';" +
+    "document.getElementById('m').innerHTML=" +
+    "'The dev server did not answer this request. Reload the preview, or check the terminal for the build.';" +
+    "document.getElementById('g').style.display='block';" +
+    "document.getElementById('b').addEventListener('click',function(){" +
+    "sessionStorage.removeItem(k);location.reload();});" +
+    "})();</script>" +
+    "</div></body></html>"
+  );
+}
+
 // A friendly "connecting…" gate for a standalone mode-B preview tab (isolated
 // pop-out, or a pasted preview-origin URL) that can't reach the kernel yet. It
 // briefly auto-retries (a just-claimed SW may not see its clients for a tick),
@@ -1751,12 +1808,19 @@ async function servePreview(event, port, route, explicitKeepPrefix, served = {})
 
   const resp = await new Promise((resolve) => {
     const mc = new MessageChannel();
-    // Dev servers do slow work on first hit (e.g. Vite optimizeDeps / on-demand
-    // transform), so allow more headroom than a plain static preview.
-    const timer = setTimeout(
-      () => resolve({ status: 504, headers: {}, body: "Preview timed out\n" }),
-      60000,
-    );
+    const timer = setTimeout(() => {
+      // A navigation gets the retrying page (the frame would otherwise stay blank);
+      // a subresource just fails fast so the app can show its own error.
+      resolve(
+        event.request.mode === "navigate"
+          ? {
+              status: 504,
+              headers: { "content-type": "text/html; charset=utf-8" },
+              body: previewRetryHtml(port),
+            }
+          : { status: 504, headers: {}, body: "Preview timed out\n" },
+      );
+    }, PREVIEW_TIMEOUT_MS);
     mc.port1.onmessage = (e) => {
       clearTimeout(timer);
       resolve(e.data);
@@ -1794,7 +1858,13 @@ async function servePreview(event, port, route, explicitKeepPrefix, served = {})
     // Policies are comma-separated (two headers arrive joined), directives ;-separated.
     const kept = csp
       .split(",")
-      .map((policy) => policy.split(";").filter((d) => !/^\s*frame-ancestors(\s|$)/i.test(d)).join(";").trim())
+      .map((policy) =>
+        policy
+          .split(";")
+          .filter((d) => !/^\s*frame-ancestors(\s|$)/i.test(d))
+          .join(";")
+          .trim(),
+      )
       .filter((policy) => policy.replace(/;/g, "").trim());
     if (kept.length) respHeaders.set("content-security-policy", kept.join(", "));
     else respHeaders.delete("content-security-policy");
@@ -1823,6 +1893,8 @@ async function servePreview(event, port, route, explicitKeepPrefix, served = {})
     outBody = bytes;
   } else if (
     typeof outBody === "string" &&
+    // Our own retry page needs no shims: it has no app to hot-reload.
+    resp.status !== 504 &&
     (respHeaders.get("content-type") || "").includes("text/html")
   ) {
     // roadmap #19 stage C: install the ws tunnel polyfill before /@vite/client.
