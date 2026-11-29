@@ -165,6 +165,47 @@ function contractExpression(base) {
   ].join("\n");
 }
 
+// D-20261129-a-projects-app-session-survives-a-kernel-restart: after the login above, the app's session is snapshotted into the project's own VFS.
+// The read goes through the controller (not OPFS) so it is the file the IDE wrote, and the
+// root is the one the preview serves: anything outside it would be a cookie in the wrong place.
+const SESSION_SNAPSHOT_PATH = ".facilis/session/cookies.json";
+const SESSION_COOKIE_NAME = "facilis_session"; // @facilis.dev/auth, D-038
+const SESSION_SNAPSHOT_EXPRESSION = [
+  "(async () => {",
+  "  const c = window.__ide;",
+  "  if (!c) return { error: 'no controller' };",
+  "  const folder = c.getSnapshot().workspaceFolders[0];",
+  "  if (!folder) return { error: 'no project root' };",
+  `  const text = await c.readFileText(folder.rootPath + "/" + ${JSON.stringify(SESSION_SNAPSHOT_PATH)}).catch(() => "");`,
+  "  return { root: folder.rootPath, text: String(text).slice(0, 2000) };",
+  "})()",
+].join("\n");
+
+/** Count the non-empty cookies the snapshot carries, or null when it is absent/malformed. */
+function snapshotCookies(result) {
+  if (!result || typeof result.text !== "string" || result.text === "") return null;
+  try {
+    const file = JSON.parse(result.text);
+    const ports = file && typeof file.ports === "object" && file.ports !== null ? file.ports : {};
+    const names = [];
+    for (const cookies of Object.values(ports)) {
+      if (!Array.isArray(cookies)) continue;
+      for (const cookie of cookies) {
+        if (
+          cookie &&
+          typeof cookie.name === "string" &&
+          typeof cookie.value === "string" &&
+          cookie.value
+        )
+          names.push(cookie.name);
+      }
+    }
+    return { names, root: result.root };
+  } catch {
+    return null;
+  }
+}
+
 async function readTerminalText(page) {
   try {
     return String((await page.evaluate(TERMINAL_TEXT_EXPRESSION)) || "");
@@ -312,6 +353,26 @@ export async function runFacilisChecks({ page, check, ARTIFACTS }) {
     rawFetch !== null && rawFetch.ok === true && rawFetch.rewrites >= 1 && rawFetch.json === true,
     "facilis raw fetch from the preview document reaches the app (D-237)",
     JSON.stringify(rawFetch).slice(0, 300),
+  );
+
+  // D-20261129-a-projects-app-session-survives-a-kernel-restart (issue #250): the login above set
+  // the session cookie, so the preview Service Worker must have reported it, the IDE applied it
+  // and written the jar into the project's VFS. The write is debounced behind the response, hence
+  // the poll.
+  let sessionSnapshot = null;
+  const snapshotUntil = Date.now() + 10000;
+  for (;;) {
+    const result = await page.evaluate(SESSION_SNAPSHOT_EXPRESSION).catch(() => null);
+    sessionSnapshot = snapshotCookies(result);
+    if (sessionSnapshot !== null || Date.now() >= snapshotUntil) break;
+    await sleep(POLL_INTERVAL_MS);
+  }
+  record(
+    Boolean(sessionSnapshot && sessionSnapshot.names.includes(SESSION_COOKIE_NAME)),
+    "app session is snapshotted into the project's VFS",
+    sessionSnapshot === null
+      ? "no readable " + SESSION_SNAPSHOT_PATH
+      : "root=" + sessionSnapshot.root + " cookies=" + JSON.stringify(sessionSnapshot.names),
   );
 
   // The warning bodies, not only the count: a red check must say which declarations

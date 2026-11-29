@@ -29,6 +29,24 @@ const PREVIEW_MARKER = "/preview/";
 // (Vite optimizeDeps), hence the headroom over a plain asset request.
 const PREVIEW_TIMEOUT_MS = 15000;
 
+// Session replay (D-230, issue #250): the app's cookie jar lives in kernel memory
+// (kernel-host/cookie-jar.js) and dies with the kernel, so a reload logs the generated app
+// out even though its data and its dev database are restored. The IDE keeps a snapshot of
+// that jar in the project's VFS (ide/src/vv/session-snapshots.ts) and owns the storage
+// rules; this side only asks which Cookie header a request should carry and reports the
+// Set-Cookie lines a response produced. Nothing is cached here: the answer is a per-request
+// round trip, because a cache would need invalidating on every Set-Cookie, a revived worker
+// would have lost it anyway — and CacheStorage is readable by every project on the origin,
+// which is precisely where a session cookie must not be written.
+const SESSION_ASK_TIMEOUT_MS = 800;
+// A kernel host that does not answer is not asked again for a while: a page still running the
+// previous build relays previews without the listener that answers, and it must not pay a
+// timeout on every request until it reloads. The window is short so the next load recovers.
+const SESSION_MUTE_MS = 30000;
+const sessionAsks = new Map(); // ask id -> { clientId, settle }
+const sessionMutedUntil = new Map(); // client id -> epoch ms
+let sessionAskSeq = 0;
+
 // Mode C (wildcard per-port origin): when this SW is served on a preview host
 // like `<token>--<port>.<domain>` the target port is encoded in the HOSTNAME (one
 // origin per port), not in a `/preview/<port>/` PATH. An optional `-<tag>` may
@@ -446,6 +464,12 @@ self.addEventListener("message", (event) => {
   }
   if (d && d.type === "vv-keep-prefix-ports" && Array.isArray(d.ports)) {
     applyKeepPrefix(d.ports, (p) => event.waitUntil(p), event.source && event.source.id);
+    return;
+  }
+  // The kernel host's answer to a session ask (D-230): the Cookie header to replay on the
+  // request that is waiting for it.
+  if (d && d.type === "vv-session-reply") {
+    settleSessionAsk(event, d);
     return;
   }
   // Toggle the in-preview DevTools backend injection (see loadDevtoolsEnabled).
@@ -1703,6 +1727,46 @@ function previewConnectingHtml(port) {
   );
 }
 
+/**
+ * The restored Cookie header for this request, asked of the kernel host that owns the
+ * snapshot. "" when the host does not answer in time (a preview must never hang on it), when
+ * there is nothing to restore, or when the request is routed over the persistent port
+ * (modes B/C): that port talks to a bridge document, not to the IDE page holding the jar.
+ */
+function askSessionCookie(sink, port, path) {
+  if (!sink || sink.cross || !sink.clientId) return Promise.resolve("");
+  const mutedUntil = sessionMutedUntil.get(sink.clientId) ?? 0;
+  if (mutedUntil > Date.now()) return Promise.resolve("");
+  return new Promise((resolve) => {
+    const id = `vv-session-${++sessionAskSeq}-${Math.random().toString(36).slice(2)}`;
+    let timer = null;
+    let settled = false;
+    const settle = (header) => {
+      if (settled) return;
+      settled = true;
+      if (timer !== null) clearTimeout(timer);
+      sessionAsks.delete(id);
+      resolve(typeof header === "string" ? header : "");
+    };
+    timer = setTimeout(() => {
+      sessionMutedUntil.set(sink.clientId, Date.now() + SESSION_MUTE_MS);
+      settle("");
+    }, SESSION_ASK_TIMEOUT_MS);
+    sessionAsks.set(id, { clientId: sink.clientId, settle });
+    sink.post({ type: "vv-session-ask", id, port, path });
+  });
+}
+
+/** The kernel host's answer to one ask. A reply from another client is not ours to settle. */
+function settleSessionAsk(event, data) {
+  if (typeof data.id !== "string") return;
+  const ask = sessionAsks.get(data.id);
+  if (!ask) return;
+  const from = event.source && event.source.id;
+  if (from !== ask.clientId) return;
+  ask.settle(data.header);
+}
+
 // Every preview response leaves through here. DIP only means anything on a document, and
 // only for a host on this origin: a preview served to a cross-origin IDE (modes B and C)
 // is cross-origin to it regardless, and keeps the COEP: credentialless it is served with.
@@ -1804,6 +1868,14 @@ async function servePreview(event, port, route, explicitKeepPrefix, served = {})
     }
   }
 
+  // Restore the project's app session (D-230). Only when the request carries no Cookie of
+  // its own — the rule the kernel applies too (kernel.js `_attachCookies`) — and never an
+  // empty header, which would suppress the kernel's jar for a project it has cookies for.
+  if (!Object.keys(headers).some((k) => k.toLowerCase() === "cookie")) {
+    const restored = await askSessionCookie(sink, port, path);
+    if (restored) headers.cookie = restored;
+  }
+
   const req = { port, method, url: path, headers, body };
 
   const resp = await new Promise((resolve) => {
@@ -1842,9 +1914,20 @@ async function servePreview(event, port, route, explicitKeepPrefix, served = {})
   // browser's cookie store. Passing them on anyway costs nothing and means a
   // browser that DOES store one stays in sync.)
   const respHeaders = new Headers();
+  const setCookie = [];
   for (const [k, v] of Object.entries(resp.headers || {})) {
     if (Array.isArray(v)) for (const one of v) respHeaders.append(k, one);
     else if (v != null) respHeaders.append(k, v);
+    // The jar's other half (D-230): the kernel harvests these into its own jar, so the IDE's
+    // snapshot has to be told about every one of them or the next reload restores less than
+    // the app had. Collected here, reported once the response is fully built.
+    if (k.toLowerCase() === "set-cookie") {
+      if (Array.isArray(v)) setCookie.push(...v);
+      else if (typeof v === "string") setCookie.push(v);
+    }
+  }
+  if (setCookie.length && sink.clientId) {
+    sink.post({ type: "vv-session-set", port, path, lines: setCookie });
   }
   // A preview exists to be framed by its IDE, and X-Frame-Options would forbid exactly
   // that: Nitro's error handler, which Nuxt's uses, sends DENY on every error page, so
