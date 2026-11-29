@@ -379,7 +379,11 @@ A skill is instructions + declared capabilities; PTC is how the model executes w
 
 - Each turn renders an explorable **"Esplorazione"** card (`ChatTraceView`, landed 2026-11-07):
   the programs (collapsed), each tool call with args/size/duration/outcome, and the typed error
-  of a failed program. `ChatState.trace` holds the **live** turn while it runs; when the turn ends
+  of a failed program. A failed program's row opens by default and its status line carries the
+  failure kind plus a one-line, secret-redacted cause (recorded redacted in `chat-trace.ts`), so
+  the cause is visible without a click and lands in the visible text a headless trace capture
+  reads; the full message stays one click away and successful runs stay collapsed.
+  `ChatState.trace` holds the **live** turn while it runs; when the turn ends
   its rows move onto the user message that opened it (`ChatMessage.activity`), so the transcript
   keeps question → activity → answer in time order and the order survives later turns (D-138). The
   dev mock provider emits one exploration program when the message says "ptc"/"esplora", so the

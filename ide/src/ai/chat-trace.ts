@@ -3,6 +3,7 @@
 // Pure state helpers: ChatSession stays under the line limit and the trace is unit-tested
 // without React. The UI renders ChatActivity rows; nothing here touches the sandbox.
 
+import { redactSecrets } from "./ptc/policy";
 import type { PtcRunResult } from "./ptc/protocol";
 import type { ChatActivity, ChatTraceCall, ChatTraceRun } from "./types";
 
@@ -23,11 +24,18 @@ export function completeTraceRun(
   program: string,
   images: readonly string[] = [],
 ): ChatActivity[] {
+  // The cause is redacted here, at the one boundary where a run becomes transcript data:
+  // the row renders it verbatim and a headless capture reads the rendered text, so a secret
+  // reflected by a thrown error must never reach either (docs/PTC.md §11).
+  const error =
+    result.error === undefined
+      ? undefined
+      : { kind: result.error.kind, message: redactSecrets(result.error.message) };
   const run: ChatTraceRun = {
     kind: "run",
     program,
     ok: result.ok,
-    ...(result.error === undefined ? {} : { error: result.error }),
+    ...(error === undefined ? {} : { error }),
     toolCalls: result.toolCalls,
     elapsedMs: result.elapsedMs,
     entries: [...result.trace],
