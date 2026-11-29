@@ -133,6 +133,39 @@ function stopDevServer(child) {
   }
 }
 
+// What the page says when it never boots: the Vite build-error overlay (its text lives in
+// a shadow root) plus the console and page errors that came with it.
+async function bootFailure(page) {
+  let overlay = "";
+  try {
+    overlay = await page.evaluate(
+      "(() => { const el = document.querySelector('vite-error-overlay');" +
+        " if (!el) return '';" +
+        // The overlay's text lives in a shadow root whose <style> carries the whole theme:
+        // keep the leaf elements' text (message, stack, file) and drop the stylesheet.
+        " const root = el.shadowRoot || el;" +
+        " const parts = [];" +
+        " for (const node of root.querySelectorAll('*')) {" +
+        " if (node.tagName === 'STYLE') continue;" +
+        " if (node.children.length === 0) parts.push(node.textContent || ''); }" +
+        " return parts.join('\\n').trim().slice(0, 4000); })()",
+    );
+  } catch {
+    // The page may be gone (a crashed renderer): report the console evidence instead.
+  }
+  const consoleErrors = page.consoleEntries
+    .filter((entry) => entry.type === "error")
+    .slice(-10)
+    .map((entry) => entry.text);
+  const pageErrors = page.pageErrors.slice(-5);
+  const lines = [];
+  if (overlay) lines.push("Vite error overlay:\n" + overlay);
+  if (consoleErrors.length) lines.push("console errors:\n" + consoleErrors.join("\n"));
+  if (pageErrors.length) lines.push("page errors:\n" + pageErrors.join("\n"));
+  if (lines.length === 0) lines.push("no overlay and no console output: the page never mounted");
+  return lines.join("\n\n");
+}
+
 async function main() {
   fs.mkdirSync(ARTIFACTS, { recursive: true });
   console.log("artifacts: " + ARTIFACTS);
@@ -214,6 +247,19 @@ async function main() {
   const booted = await waitForMark("kernel-online", BOOT_TIMEOUT_MS);
   check(booted, "kernel online", Date.now() - startedAt + "ms");
   await page.screenshot(path.join(ARTIFACTS, "01-home.png"));
+  // A page that never mounts shows Vite's build-error overlay, and its text stays in the
+  // shadow root, so "document.body.innerText.length > 0" would pass on the overlay and the
+  // next controller probe would die on "reading 'getSnapshot'" (issue #267). Report what the
+  // page actually says and stop instead.
+  if (!booted) {
+    const cause = await bootFailure(page);
+    fs.writeFileSync(path.join(ARTIFACTS, "boot-failure.txt"), cause + "\n");
+    console.error("\nBOOT FAILED — the IDE never reached kernel-online:\n\n" + cause + "\n");
+    chrome.client.close();
+    chrome.child.kill("SIGKILL");
+    stopDevServer(dev.child);
+    process.exit(1);
+  }
   check((await page.evaluate("document.body.innerText.length")) > 0, "home rendered text");
 
   // The IDE creates Facilis projects only (D-051): one dialog, no template picker and no
