@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parsePreviewAddress, previewSrcFor, previewPathSuffix } from "./preview-url";
+import {
+  parsePreviewAddress,
+  previewPathFromLocation,
+  previewPathSuffix,
+  previewSrcFor,
+} from "./preview-url";
 
 describe("parsePreviewAddress", () => {
   it("takes a bare port and keeps the root path", () => {
@@ -53,5 +58,22 @@ describe("previewSrcFor", () => {
 describe("previewPathSuffix", () => {
   it("strips the proxy prefix, cache-bust and kernel token", () => {
     expect(previewPathSuffix("/preview/80/todos?t=2&__vv_kernel=abc")).toBe("/todos");
+  });
+});
+
+describe("previewPathFromLocation", () => {
+  it("returns the in-server path of a committed document", () => {
+    expect(previewPathFromLocation({ protocol: "http:", pathname: "/bills", search: "?a=1" })).toBe(
+      "/bills?a=1",
+    );
+  });
+
+  it("returns null for the about:blank placeholder and browser error pages", () => {
+    expect(
+      previewPathFromLocation({ protocol: "about:", pathname: "blank", search: "" }),
+    ).toBeNull();
+    expect(
+      previewPathFromLocation({ protocol: "chrome-error:", pathname: "/", search: "" }),
+    ).toBeNull();
   });
 });

@@ -6,6 +6,7 @@
 import { toast } from "sonner";
 import type { KernelBridge } from "./kernel";
 import { markBoot } from "./boot-marks";
+import { previewPathFromLocation } from "./preview-url";
 import type { PreviewHost } from "./preview-session";
 
 /** What the DevTools relay needs from the preview session (frames + tabs). */
@@ -105,7 +106,8 @@ export class PreviewDevtools {
     if (this.bridge.mode === "same-origin") {
       try {
         const loc = this.view.frameFor(id)?.contentWindow?.location;
-        if (loc) this.view.syncTabLocation(id, loc.pathname + loc.search);
+        const path = loc === undefined ? null : previewPathFromLocation(loc);
+        if (path !== null) this.view.syncTabLocation(id, path);
       } catch {
         /* cross-origin frame — rely on the injected vv-nav script */
       }

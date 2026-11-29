@@ -11,6 +11,7 @@ export const previewIt: Partial<Record<MessageKey, string>> = {
   "preview.progressHint":
     "L'anteprima compare appena il dev server si mette in ascolto. Il dettaglio è nel terminale.",
   "preview.retry": "Riprova",
+  "preview.reconnecting": "Anteprima in riconnessione — in attesa del dev server…",
   "preview.newTab": "Nuova scheda browser",
   "preview.tabTitle": "Anteprima ({port})",
   "preview.untitledTab": "Nuova scheda",

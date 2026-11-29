@@ -29,6 +29,19 @@ export function previewPathSuffix(href: string): string {
   return path && path !== "/" ? path : "";
 }
 
+// The in-server path of a preview frame's committed document, for the address bar,
+// or null when the document is not the app at all: `about:blank` is the frame's
+// placeholder before (and between) navigations, and a browser error page is not a
+// route either. Syncing those is what put `localhost:3000/blank` in the address bar
+// (#248). Accepts a subset of Location, so a test can pass a plain object.
+export function previewPathFromLocation(loc: {
+  protocol: string;
+  pathname: string;
+  search: string;
+}): string | null {
+  return loc.protocol === "http:" || loc.protocol === "https:" ? loc.pathname + loc.search : null;
+}
+
 // The iframe URL for a preview tab: the SW preview proxy for a bound port, else
 // blank. The in-server path plus a per-tab cache-bust force a fresh document on
 // reload/navigate (the SW re-injects the WS shim + DevTools bootstrap each time).
