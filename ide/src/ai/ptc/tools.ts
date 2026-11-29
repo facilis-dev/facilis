@@ -7,6 +7,7 @@ import type { Analysis, FilePatch } from "@facilis.dev/ai";
 import { fetchManifest } from "@/facilis/manifest-client";
 
 import { validatePatchesWithHost, type PatchValidationHost } from "../patch-validation";
+import { argsOf, optionalInteger, optionalString, refuse, throwIfAborted, type Args } from "./args";
 import { createRuntimeToolHandlers, type RuntimeToolHandler } from "./graph-tools";
 import {
   assertReadablePath,
@@ -24,6 +25,7 @@ import {
   type PtcToolExecutor,
 } from "./protocol";
 import { SPEC_BY_NAME, TOOL_NAMES, advertisedFor } from "./tool-specs";
+import type { TypecheckToolHost } from "./typecheck-tools";
 import { createWriteToolHandlers, type WriteToolHost } from "./write-tools";
 
 // Caps bound one program's exploration: broad listings/searches and huge files come back as
@@ -39,7 +41,6 @@ const MAX_PATH_CHARS = 500;
 const MAX_FACT_ROWS = 100;
 const MAX_PATCHES = 50;
 
-type Args = Record<string, unknown>;
 type PathMatcher = (path: string) => boolean;
 
 interface ToolContext {
@@ -50,39 +51,6 @@ interface ToolContext {
 }
 
 type Handler = (args: Args, context: ToolContext) => Promise<PtcJson>;
-
-function refuse(message: string): never {
-  throw new PtcToolError("capability", message);
-}
-
-function argsOf(value: unknown): Args {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    refuse("arguments must be one JSON object, e.g. tools.read_file({ path: 'db/schema.ts' })");
-  }
-  return value as Args;
-}
-
-function optionalString(args: Args, key: string, maxChars: number): string | undefined {
-  const value = args[key];
-  if (value === undefined) return undefined;
-  if (typeof value !== "string" || value.length === 0 || value.length > maxChars) {
-    refuse(key + " must be a non-empty string of at most " + maxChars + " characters");
-  }
-  return value;
-}
-
-function optionalInteger(args: Args, key: string, min: number, max: number): number | undefined {
-  const value = args[key];
-  if (value === undefined) return undefined;
-  if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
-    refuse(key + " must be an integer between " + min + " and " + max);
-  }
-  return value;
-}
-
-function throwIfAborted(signal: AbortSignal | undefined): void {
-  if (signal?.aborted === true) throw new PtcToolError("abort", "the tool call was aborted");
-}
 
 async function readSource(context: ToolContext, path: string): Promise<string> {
   throwIfAborted(context.signal);
@@ -265,7 +233,9 @@ function patchesArg(value: unknown): FilePatch[] {
   });
 }
 
-export function createToolRouter(host: PatchValidationHost & WriteToolHost): PtcToolExecutor {
+export function createToolRouter(
+  host: PatchValidationHost & WriteToolHost & TypecheckToolHost,
+): PtcToolExecutor {
   let facts: Promise<Analysis> | null = null;
   const analysis = (): Promise<Analysis> =>
     (facts ??= host.analyze([]).then((result) => result.after));
@@ -279,7 +249,8 @@ export function createToolRouter(host: PatchValidationHost & WriteToolHost): Ptc
       throwIfAborted(options.signal);
       try {
         const extra: RuntimeToolHandler | undefined = extras[call.name];
-        if (extra !== undefined) return await extra(argsOf(call.args));
+        // A family handler that spawns a process (D-230) needs the abort to kill it.
+        if (extra !== undefined) return await extra(argsOf(call.args), { signal: options.signal });
         const handler: Handler | undefined = HANDLERS[call.name];
         if (handler === undefined) refuse("tool is not implemented: " + call.name);
         return await handler(argsOf(call.args), { host, signal: options.signal, analysis });

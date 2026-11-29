@@ -24,6 +24,7 @@ import { createGitAccess } from "./git-access";
 import { createGraphAccess } from "./graph-access";
 import { createGraphViewAccess } from "./graph-view-access";
 import { createPreviewAccess } from "./preview-access";
+import { createTypecheckAccess } from "./typecheck-access";
 import { createPtcRunner } from "./ptc/runner";
 import { createRunnerFrameChild } from "./ptc/runner-frame";
 import { PtcToolError } from "./ptc/protocol";
@@ -92,6 +93,12 @@ function createSession(controller: IdeController, mcp: McpSession): ChatSession 
     graph: createGraphAccess(controller),
     git: createGitAccess(controller),
     writes,
+    // D-230: the project's compiler, over the kernel's spawn channel; the root is read at call
+    // time because a tab can switch projects between turns.
+    typecheck: createTypecheckAccess({
+      bridge: controller.bridge,
+      root: () => projectRoot(controller),
+    }),
   };
   // D-103: the tool runtime is the chat's only mode. The runner holds no cross-turn state:
   // its sandbox frame is created and removed per program.
