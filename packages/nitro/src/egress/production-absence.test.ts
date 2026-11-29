@@ -3,7 +3,12 @@
  *
  * The dev-only registration is asserted in module.test.ts; this test builds a real project
  * through the CLI path (createBuilder + buildApp, the one that runs Nitro's buildApp hook) and
- * greps the emitted artifact for the adapter's marker and the environment variable it reads.
+ * greps the emitted artifact for the adapter's marker and its install function.
+ *
+ * The IDE-origin variable name is deliberately not asserted here any more: since D-231 the
+ * runtime-env resolver names it to ignore it (it is framework plumbing, not app config), so
+ * the string can appear in a production boot that never reads it. The marker and the install
+ * function are what "no adapter" means.
  */
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -82,6 +87,6 @@ describe("production egress absence", () => {
     // assertion below is meaningful rather than proof that no plugin was emitted at all.
     expect(artifact).toContain("bootstrapTelemetry");
     expect(artifact).not.toContain(EGRESS_BRIDGE_MARKER);
-    expect(artifact).not.toContain("FACILIS_IDE_ORIGIN");
+    expect(artifact).not.toContain("installEgressBridge");
   }, 120_000);
 });

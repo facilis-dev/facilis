@@ -1,4 +1,5 @@
 import { ENV_PREFIX, envNameFor, PUBLIC_ENV_PREFIX } from "./env-names.ts";
+import { isIgnoredEnv } from "./ignored-env.ts";
 import { knownKeyForEnvName, runtimeDeclarationLine } from "./known-env.ts";
 import { SecretString } from "./secret-string.ts";
 import {
@@ -25,8 +26,7 @@ export type RuntimeConfigSource = "declared" | "env";
 export type RuntimeConfigSources = Readonly<Record<string, RuntimeConfigSource>>;
 
 export { ENV_PREFIX, envNameFor, PUBLIC_ENV_PREFIX } from "./env-names.ts";
-/** Build-only switches: a runtime boot ignores them instead of failing (D-224). */
-export const BUILD_ONLY_ENV = ["FACILIS_DEV_METRICS", "FACILIS_TELEMETRY_FE"] as const;
+export { BUILD_ONLY_ENV, FRAMEWORK_ENV } from "./ignored-env.ts";
 
 export type RuntimeConfigProblemCode =
   "unknown-env" | "known-env-undeclared" | "invalid-env" | "empty-secret";
@@ -89,7 +89,7 @@ export function resolveRuntimeConfig(input: {
 
   for (const [name, value] of Object.entries(env)) {
     if (value === undefined || !name.startsWith(ENV_PREFIX)) continue;
-    if (name.startsWith(PUBLIC_ENV_PREFIX) || isBuildOnly(name) || expectedNames.has(name))
+    if (name.startsWith(PUBLIC_ENV_PREFIX) || isIgnoredEnv(name) || expectedNames.has(name))
       continue;
     const knownKey = knownKeyForEnvName(name);
     if (knownKey !== null) {
@@ -252,10 +252,6 @@ function parseJson(raw: string, kind: "array" | "object"): Parsed {
 
 function isPlainObject(value: unknown): boolean {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isBuildOnly(name: string): boolean {
-  return BUILD_ONLY_ENV.some((entry) => entry === name);
 }
 
 function problem(
