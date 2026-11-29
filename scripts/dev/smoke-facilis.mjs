@@ -67,6 +67,37 @@ const TERMINAL_TEXT_EXPRESSION = [
   "})()",
 ].join("\n");
 
+// Issue #239 / D-237: a RAW call site in the preview DOCUMENT — no `api()` helper, just the
+// production path — must reach the app. The serve-only base-path shim prefixes it and records
+// the rewrite, so a 200/401 JSON answer proves the request never left the preview.
+const RAW_FETCH_EXPRESSION = [
+  "(async () => {",
+  '  const frame = [...document.querySelectorAll("iframe")].find((f) => /preview/.test(f.src || ""));',
+  '  if (!frame || !frame.contentWindow) return { ok: false, reason: "no preview frame" };',
+  "  const win = frame.contentWindow;",
+  "  const state = win.__facilisPreviewBase;",
+  '  if (!state || !state.base) return { ok: false, reason: "no base-path shim in the preview document" };',
+  "  try {",
+  // A wedged in-VM dev server must fail this check, not hold the whole run open.
+  "    const response = await Promise.race([",
+  '      win.fetch("/api/todos", { headers: { accept: "application/json" } }),',
+  '      new Promise((_, reject) => setTimeout(() => reject(new Error("raw fetch timed out")), 15000)),',
+  "    ]);",
+  '    const type = response.headers.get("content-type") || "";',
+  '    await response.text().catch(() => "");',
+  "    return {",
+  "      ok: true,",
+  "      base: state.base,",
+  "      rewrites: state.rewrites,",
+  "      status: response.status,",
+  '      json: type.includes("application/json"),',
+  "    };",
+  "  } catch (error) {",
+  "    return { ok: false, reason: String(error) };",
+  "  }",
+  "})()",
+].join("\n");
+
 // The whole contract in one page evaluation: the DB roundtrip must keep the session cookie
 // across its requests, and doing it in one place leaves the cookie jar in the page's hands.
 function contractExpression(base) {
@@ -269,6 +300,18 @@ export async function runFacilisChecks({ page, check, ARTIFACTS }) {
     typeof revision === "string" && revision.length > 0,
     "facilis manifest revision present",
     typeof revision === "string" ? "revision=" + revision : "value=(missing)",
+  );
+
+  // A raw call site from the preview document (issue #239): the shim must have rewritten it and
+  // the app must have answered, with JSON rather than the IDE host's HTML.
+  const rawFetch = await page.evaluate(RAW_FETCH_EXPRESSION).catch((error) => ({
+    ok: false,
+    reason: String(error),
+  }));
+  record(
+    rawFetch !== null && rawFetch.ok === true && rawFetch.rewrites >= 1 && rawFetch.json === true,
+    "facilis raw fetch from the preview document reaches the app (D-237)",
+    JSON.stringify(rawFetch).slice(0, 300),
   );
 
   // The warning bodies, not only the count: a red check must say which declarations

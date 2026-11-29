@@ -13,6 +13,7 @@ import { facilisPrerenderGate } from "./prerender-gate.ts";
 import { analyzeProjectRoutes, routeMetadataFromAnalysis } from "./route-metadata.ts";
 import { securitySurfaceIssues } from "./security-surface.ts";
 import { facilisDevMetrics } from "./vite-dev-metrics.ts";
+import { facilisPreviewBase } from "./vite-preview-base.ts";
 import { publicConfigDefine } from "./vite-public.ts";
 import { facilisRum } from "./vite-rum.ts";
 import type { RouteMetadataMap } from "./types.ts";
@@ -183,6 +184,9 @@ export function facilis(): FacilisPlugins {
   return [
     plugin,
     facilisDevMetrics(),
+    // The preview base-path shim (D-237) is installed inside the metrics wrapper, so the
+    // metrics client keeps recording the app-relative route the caller wrote.
+    facilisPreviewBase(),
     // The RUM companion is the build-time mirror of dev metrics (D-209): apply "build"
     // only, so dev stays silent and a production build carries the config literal.
     facilisRum(),

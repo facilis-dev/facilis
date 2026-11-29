@@ -89,6 +89,12 @@ preview and in a normal deploy:
 export function appBasePath(pathname?: string): string; // "/preview/3000" or ""
 ```
 
+The dev server also repairs raw call sites: `@facilis.dev/nitro` injects a serve-only shim that
+prefixes same-origin root-relative `fetch`, XHR and `EventSource` URLs with the same rule
+(D-237), so AI-written pages and third-party SDKs work in the preview unchanged. It exists only
+in the preview: app code is still written against the production paths (`/api/todos`), and
+`api()` remains the typed wrapper, not a preview workaround.
+
 ## 3. Data access — `lib/api.ts`
 
 One fetch wrapper; no data library. API errors are **codes, not prose** (framework contract),

@@ -3434,6 +3434,21 @@ issue #85). A preview badge marks each response prerendered vs shell (the dev mi
 stops the dev server. Acceptance: `pnpm ide:smoke:prerender` — the ~50-route fixture of §13
 risk 13. In-VM build constraints and measured budgets: docs/DEV.md §6.2.
 
+**Preview base path and raw client calls (D-237).** The IDE serves a project under
+`/preview/<port>/`, so a root-relative URL in app code (`fetch("/api/todos")`, an XHR, an
+`EventSource`, a third-party SDK) would resolve against the IDE origin and leave the preview.
+In serve mode the framework plugin injects a classic script before the app's modules: it derives
+the base from `location.pathname` (`/preview/<port>`, the same rule as the template's
+`appBasePath()`) and prefixes `window.fetch`, `XMLHttpRequest#open` and `EventSource` only
+for a same-origin, root-relative URL that is not already under a preview base and not
+framework/dev-internal (`/__facilis/*`, `/@vite/*`, `/@id/*`, `/@fs/*`, `/node_modules/*`).
+Request/Response semantics are preserved (bodies stream, abort signals and credentials pass
+through) and the D-200 metrics wrapper stays outside it, so it keeps recording app-relative
+routes. A production build carries neither the script nor a rewrite: the same code calls the same
+URL. A standalone `vite dev` at `/` derives an empty base and wraps nothing, so preview and
+deploy behave identically. Out of scope: Service-Worker rewriting (D-132), `<base href>`, and
+Web Workers.
+
 **What the starter's `package.json` must declare:**
 
 ```json
@@ -3569,6 +3584,10 @@ old ref knows method+path only.
 | `POST /__facilis/dev/view` | Create/replace a view, optional declared permission (§11.2, D-097/D-098) | 404 in prod, origin allowlist, view-definition validation, `invalid_permission` for a permission not in `facilis.config.ts` |
 | `GET /__facilis/*` | Manifest sections | 404 in prod, origin allowlist |
 | `* /__facilis/dev/egress/<target-id>/…` | Dev-only egress bridge for a declared server-side call (D-229) | 404 in prod, IDE origin only, deployment `network.egress` allowlist, method + header allowlists, no redirects, absent from a production build |
+
+**No preview-base endpoint (D-237).** The preview base path is repaired by a dev-injected
+client (`@facilis.dev/nitro`), not by a route: it adds no endpoint and no surface, so security
+invariant 6 is untouched by construction, and nothing about it exists in a production build.
 
 **No log endpoint (D-119).** Logs are not a dev endpoint and have no route: the framework writes
 JSON Lines files under `<project>/.facilis/logs/` (or stdout in production), and the IDE's Logs
