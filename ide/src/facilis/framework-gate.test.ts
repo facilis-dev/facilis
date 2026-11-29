@@ -13,6 +13,7 @@ import {
   getFrameworkGate,
   type GateBridge,
 } from "./framework-gate";
+import { PIN_CHANGING_INSTALL_FLAG } from "./pin-install";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 import { toast } from "sonner";
@@ -139,7 +140,13 @@ describe("the update action", () => {
     expect(pkg.dependencies.react).toBe("19.3.0");
     // The install postflight ran through the kernel's spawn channel before the boot.
     const spawn = posts.find((p) => p.type === "proc-spawn");
-    expect(spawn?.extra).toMatchObject({ command: "npm", args: ["install"], cwd: ROOT });
+    // The postflight follows a pin rewrite, so it revalidates the shared npm cache
+    // (issue #247); the args assertion is the wiring, pin-install.test.ts the flag itself.
+    expect(spawn?.extra).toMatchObject({
+      command: "npm",
+      args: ["install", PIN_CHANGING_INSTALL_FLAG],
+      cwd: ROOT,
+    });
     // Marker last, and the environment version is the project's own, not the recipe key.
     expect(parseAppManifest(files.get(MARKER) as string)?.environmentVersion).toBe("0.1.9");
     expect(start).toHaveBeenCalledTimes(1);

@@ -9,6 +9,7 @@
 
 import { toast } from "sonner";
 import { t } from "@/i18n";
+import { pinChangingInstall } from "../facilis/pin-install";
 import { withTemplateAssets } from "../facilis/project-assets";
 import { DEFAULT_TEMPLATE_KEY, templateForCreate, type TemplateKey } from "../facilis/templates";
 import type { FileTree } from "./file-tree";
@@ -72,8 +73,11 @@ export async function scaffoldFacilisProject(
     return false;
   }
 
-  host.registerManifest(dir, template.manifest);
-  bridge.post("vv-register-project", { dir, manifest: template.manifest, title: projectName(dir) });
+  // A freshly scaffolded project carries this release's pins: its first install must
+  // revalidate the packuments a warm origin cached (issue #247).
+  const manifest = { ...template.manifest, install: pinChangingInstall(template.manifest.install) };
+  host.registerManifest(dir, manifest);
+  bridge.post("vv-register-project", { dir, manifest, title: projectName(dir) });
   host.registerProjectMeta({ rootPath: dir, template: template.manifest.id });
   host.openFolder(dir);
   host.openProjectGraph();
