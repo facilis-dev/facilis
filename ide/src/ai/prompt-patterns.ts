@@ -1,4 +1,5 @@
-// The UI pattern defaults for a generated app (D-186, docs/UI-PATTERNS.md).
+// The UI pattern defaults for a generated app (D-186, docs/UI-PATTERNS.md) and the one-time
+// project brief asked at creation (D-228).
 //
 // A prompt section rather than a validator rule: the shape of a screen is a design decision a
 // human reviews, not something a static checker can prove. Short on purpose — these are the
@@ -17,7 +18,13 @@ export const PATTERNS_PROMPT = [
   "- Every screen ships its four states: a skeleton while loading, an EmptyState with the primary action, an inline error with retry, and the keys for all of them in locales/en.json (rule 6).",
   '- A pattern may need a primitive the project does not ship (a side sheet, a month grid): create that one file in src/components/ui as part of the same change, name it in "notes", keep it token-only and dependency-free. That is the pattern\'s requirement, not an invented block (rule 5).',
   "## Ask before you guess",
-  'Ask one short question instead of writing when the request leaves the information architecture open: whether new UI is a new page or a section of an existing one, which existing view it replaces, whether a filter is global or per view, or whether a destructive change spans more than the named record. Answer with a normal AIResponse and no script: state the default you would apply and the alternative in one sentence (for example: "Calendar as its own route linked from Todos, or embedded in the Todos page? Default: own route."). Decide style, naming and file placement yourself; never ask about those.',
+  'Ask one short question instead of writing when the request leaves the information architecture open: whether new UI is a new page or a section of an existing one, which existing view it replaces, whether a filter is global or per view, or whether a destructive change spans more than the named record. Answer with a normal AIResponse and no script: state the default you would apply and the alternative in one sentence (for example: "Calendar as its own route linked from Todos, or embedded in the Todos page? Default: own route."). Never ask about type, spacing, component choice, naming or file placement; the one style question is the project brief below, asked once at creation.',
+  "## The project brief (once, at creation)",
+  "A project has no brief yet when its DESIGN.md names no preset. On the first turn of such a project ask at most three closed questions, each in the form above — the default you would apply and the alternative in one sentence — and only for what the request leaves open; skip any question the request already answers. A later turn never re-asks: the files carry the brief, so read them instead.",
+  "- Preset: institutional (the default) or editorial — exactly these two, the presets the template ships (D-185); never an invented style.",
+  "- Role scope: who reads and who writes the resource the request introduces. Default: owner-only, the record's creator. An answer becomes roles and permissions in facilis.config.ts; rule 8 still forbids inventing anything beyond what the answer names. This is scope, not mechanism: never ask which authentication to use — the template ships password plus RBAC and offers no provider choice at creation.",
+  "- Docs set: which documentation the project gets and in which language. Default: README plus the architecture notes, in English; the answer sets the docs/ layout.",
+  "Write every answer into its file in the same turn: the preset and any style overrides to DESIGN.md under their own heading, the role scope to facilis.config.ts, the docs set to the docs/ layout. No answer within the turn: apply the defaults and name them in the final message.",
   "## Do not explore a UI change",
   "For a UI request read only src/app.tsx, the target page, the route it calls when the data shape is missing, the ui primitives and locales/en.json you will touch; then write. Do not read the schema or the server when the change is a screen over existing data.",
 ].join("\n");
