@@ -26,11 +26,12 @@
 // Prerequisites are the same as scripts/dev/smoke-ide.mjs (docs/DEV.md): the wasm kernel,
 // the vendored assets and a fetched browser. Exit code 0 = all checks passed.
 
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { stopGroup } from "../e2e-process.mjs";
+import { acquireBrowserLock, spawnSupervised } from "./browser-gate.mjs";
 import { attachPage, launchChrome, openPage } from "./cdp.mjs";
 import { pruneSmokeArtifacts } from "./run-artifacts.mjs";
 
@@ -106,7 +107,8 @@ async function startDevServer() {
   if (URL_) return { url: URL_.endsWith("/") ? URL_ : URL_ + "/", child: null };
   const port = await freePort(PORT);
   const url = "http://127.0.0.1:" + port + "/";
-  const child = spawn(
+  // Under the watchdog: its group dies with this gate, even on SIGKILL (issue #270).
+  const child = spawnSupervised(
     "pnpm",
     [
       "--filter",
@@ -118,7 +120,7 @@ async function startDevServer() {
       String(port),
       "--strictPort",
     ],
-    { cwd: REPO_ROOT, stdio: ["ignore", "pipe", "pipe"], detached: true },
+    { cwd: REPO_ROOT, stdio: ["pipe", "pipe", "pipe"] },
   );
   let log = "";
   child.stdout.on("data", (chunk) => (log += chunk.toString()));
@@ -130,13 +132,9 @@ async function startDevServer() {
   return { url, child, port };
 }
 
-function stopDevServer(child) {
+async function stopDevServer(child) {
   if (!child) return;
-  try {
-    process.kill(-child.pid, "SIGTERM");
-  } catch {
-    child.kill("SIGTERM");
-  }
+  await stopGroup(child, 5_000);
 }
 
 const projectUrl = (base, rootPath) => base + "?project=" + encodeURIComponent(rootPath);
@@ -211,11 +209,17 @@ async function runInVmBuild(page, root, execId) {
     "(async () => { const b = window.__ide.bridge;" +
       " return await new Promise((resolve) => {" +
       " let tail = '';" +
-      " const id = " + JSON.stringify(execId) + ";" +
+      " const id = " +
+      JSON.stringify(execId) +
+      ";" +
       " const offOut = b.on('proc-out', (m) => { if (m.execId === id && typeof m.chunk === 'string') tail = (tail + m.chunk).slice(-2000); });" +
       " const offExit = b.on('proc-exit', (m) => { if (m.execId !== id) return; clearTimeout(timer); offOut(); offExit(); resolve({ code: Number(m.code), timeout: false, tail }); });" +
-      " const timer = setTimeout(() => { offOut(); offExit(); resolve({ code: null, timeout: true, tail }); }, " + BUILD_TIMEOUT_MS + ");" +
-      " b.post('proc-spawn', { execId: id, command: 'npm', args: ['run', 'build'], cwd: " + JSON.stringify(root) + " });" +
+      " const timer = setTimeout(() => { offOut(); offExit(); resolve({ code: null, timeout: true, tail }); }, " +
+      BUILD_TIMEOUT_MS +
+      ");" +
+      " b.post('proc-spawn', { execId: id, command: 'npm', args: ['run', 'build'], cwd: " +
+      JSON.stringify(root) +
+      " });" +
       " }); })()",
   );
 }
@@ -231,7 +235,9 @@ async function previewHtml(page, path) {
       " if (!f || !f.contentWindow) return { found: false, status: 0, body: '' };" +
       " const m = (f.src || '').match(/\\/preview\\/(\\d+)\\//);" +
       " if (!m) return { found: false, status: 0, body: '' };" +
-      " try { const r = await f.contentWindow.fetch(location.origin + '/preview/' + m[1] + " + JSON.stringify(path) + ", { headers: { Accept: 'text/html' } });" +
+      " try { const r = await f.contentWindow.fetch(location.origin + '/preview/' + m[1] + " +
+      JSON.stringify(path) +
+      ", { headers: { Accept: 'text/html' } });" +
       " const body = await r.text();" +
       " return { found: true, status: r.status, body: body.slice(0, 40000) }; }" +
       " catch (e) { return { found: true, status: 0, body: 'ERR ' + e }; } })()",
@@ -313,6 +319,8 @@ async function flushMirror(page) {
 }
 
 async function main() {
+  const lock = await acquireBrowserLock();
+  console.log("host lock: " + lock.file + " (pid " + lock.holder.pid + ")");
   fs.mkdirSync(ARTIFACTS, { recursive: true });
   console.log("artifacts: " + ARTIFACTS);
   const dev = await startDevServer();
@@ -456,7 +464,6 @@ async function main() {
       ),
       "alpha runs again after being reopened",
     );
-
 
     // ---- tab B: beta, opened by URL in its own kernel ----------------------
     const tabB = await openPage(chrome.client, projectUrl(dev.url, BETA));
@@ -608,7 +615,6 @@ async function main() {
       "prerender: shipped allowlist restored after toggle-off",
       (viteOff || "").slice(0, 200),
     );
-
 
     // ---- one project, one tab ---------------------------------------------
     const tabC = await openPage(chrome.client, projectUrl(dev.url, ALPHA));
@@ -865,7 +871,8 @@ async function main() {
       await waitFor(
         tabA,
         "window.__ide.getSnapshot().workspaceFolders.some((f) => f.rootPath === " +
-          JSON.stringify(ALPHA) + ")",
+          JSON.stringify(ALPHA) +
+          ")",
         15000,
         "A reopens alpha for prerender",
       ),
@@ -893,7 +900,8 @@ async function main() {
       await waitFor(
         tabB,
         "window.__ide.getSnapshot().workspaceFolders.some((f) => f.rootPath === " +
-          JSON.stringify(BETA) + ")",
+          JSON.stringify(BETA) +
+          ")",
         15000,
         "B reopens beta for prerender",
       ),
@@ -951,7 +959,10 @@ async function main() {
         todosHtml.status === 200 &&
         !todosHtml.body.includes('id="prerender-data"'),
       "prerender: /todos stays the SPA shell (no island)",
-      JSON.stringify({ status: todosHtml.status, island: todosHtml.body.includes('id="prerender-data"') }),
+      JSON.stringify({
+        status: todosHtml.status,
+        island: todosHtml.body.includes('id="prerender-data"'),
+      }),
     );
     // Focus the tab before driving its graph: a hidden tab pauses the animation frames
     // React Flow measures its cards on, leaving them visibility:hidden (issue #180).
@@ -1077,7 +1088,10 @@ async function main() {
         featuresHtml.status === 200 &&
         !featuresHtml.body.includes('id="prerender-data"'),
       "prerender: undeclared '/features' serves the shell (no island)",
-      JSON.stringify({ status: featuresHtml.status, island: featuresHtml.body.includes('id="prerender-data"') }),
+      JSON.stringify({
+        status: featuresHtml.status,
+        island: featuresHtml.body.includes('id="prerender-data"'),
+      }),
     );
     await tabB.screenshot(path.join(ARTIFACTS, "02d-showcase-prerender.png"));
 
@@ -1108,9 +1122,16 @@ async function main() {
     // viewport, and its pages must still be present in the DOM.
     const previewHas = (text) =>
       "(() => { const f = [...document.querySelectorAll('iframe')].find((f) => /preview/.test(f.src || ''));" +
-      " try { return (f.contentDocument.body.textContent || '').includes(" + JSON.stringify(text) + "); } catch (e) { return false; } })()";
+      " try { return (f.contentDocument.body.textContent || '').includes(" +
+      JSON.stringify(text) +
+      "); } catch (e) { return false; } })()";
     check(
-      await waitFor(tabB, previewHas("Getting started") + " && " + previewHas("Guides"), 30000, "docs sidebar tree"),
+      await waitFor(
+        tabB,
+        previewHas("Getting started") + " && " + previewHas("Guides"),
+        30000,
+        "docs sidebar tree",
+      ),
       "docs: the sidebar is generated from the content tree",
     );
 
@@ -1129,10 +1150,15 @@ async function main() {
     );
     await tabB.evaluate(
       "(() => { const f = [...document.querySelectorAll('iframe')].find((f) => /preview/.test(f.src || ''));" +
-      " f.src = f.src.replace(/\\/preview\\/(\\d+)\\/.*/, '/preview/$1/docs/smoke-page'); })()",
+        " f.src = f.src.replace(/\\/preview\\/(\\d+)\\/.*/, '/preview/$1/docs/smoke-page'); })()",
     );
     check(
-      await waitFor(tabB, previewHas("A page added without editing React."), 30000, "docs new route"),
+      await waitFor(
+        tabB,
+        previewHas("A page added without editing React."),
+        30000,
+        "docs new route",
+      ),
       "docs: the new page renders at its file-derived route (catch-all)",
     );
 
@@ -1174,7 +1200,10 @@ async function main() {
         mdxHtml.body.includes('id="prerender-data"') &&
         mdxHtml.body.includes("Adding a file updates the sidebar"),
       "prerender: docs MDX route serves prerendered HTML with its rendered component",
-      JSON.stringify({ status: mdxHtml.status, island: mdxHtml.body.includes('id="prerender-data"') }),
+      JSON.stringify({
+        status: mdxHtml.status,
+        island: mdxHtml.body.includes('id="prerender-data"'),
+      }),
     );
     const undeclaredHtml = await previewHtml(tabB, "/docs/smoke-page");
     check(
@@ -1182,7 +1211,10 @@ async function main() {
         undeclaredHtml.status === 200 &&
         !undeclaredHtml.body.includes('id="prerender-data"'),
       "prerender: undeclared docs route serves the shell (no island)",
-      JSON.stringify({ status: undeclaredHtml.status, island: undeclaredHtml.body.includes('id="prerender-data"') }),
+      JSON.stringify({
+        status: undeclaredHtml.status,
+        island: undeclaredHtml.body.includes('id="prerender-data"'),
+      }),
     );
     await tabB.screenshot(path.join(ARTIFACTS, "02e-docs-prerender.png"));
 
@@ -1192,8 +1224,9 @@ async function main() {
     );
   } finally {
     chrome.client.close();
-    chrome.child.kill("SIGKILL");
-    stopDevServer(dev.child);
+    await chrome.stop(1_000);
+    await stopDevServer(dev.child);
+    lock.release();
   }
   pruneSmokeArtifacts({
     root: ARTIFACTS_ROOT,

@@ -33,6 +33,8 @@
     "ide:smoke": "node scripts/dev/smoke-ide.mjs",
     "ide:smoke:multitab": "node scripts/dev/smoke-multitab.mjs",
     "ide:smoke:prerender": "node scripts/dev/smoke-prerender.mjs",
+    "ide:smoke:status": "node scripts/dev/smoke-control.mjs status",
+    "ide:smoke:reap": "node scripts/dev/smoke-control.mjs reap",
     "lint:ide-theme": "node scripts/check-ide-theme.mjs",
     "pg:e2e": "node scripts/postgres-e2e.mjs",
     "ai:probe": "node --experimental-strip-types scripts/dev/ai-probe.mjs",

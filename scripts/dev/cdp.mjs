@@ -5,11 +5,17 @@
 // global WebSocket, so the whole client is ~100 lines and stays inside the repo's
 // 300-line-per-file rule.
 
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { spawnGroup, stopGroup } from "../e2e-process.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const WATCHDOG = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "e2e-watchdog.mjs");
+// A wedged renderer must fail the assertion that woke it, not hang the gate forever: every
+// CDP request has a budget unless the caller overrides it (issue #270).
+const DEFAULT_REQUEST_TIMEOUT_MS = Number(process.env.CDP_TIMEOUT_MS) || 30_000;
 
 /** Shared-library dirs of a Debian sysroot prepared by scripts/dev/fetch-browser.sh. */
 function sysrootLibraryPath(sysroot) {
@@ -54,9 +60,13 @@ export async function launchChrome(options) {
   if (fontconfigFile) env.FONTCONFIG_FILE = fontconfigFile;
   if (homeDir) env.HOME = homeDir;
 
-  const child = spawn(
-    chrome,
+  // The browser runs inside a watchdog-led process group: if this harness is SIGKILLed, the
+  // liveness pipe closes and the watchdog reaps the whole Chromium tree (issue #270).
+  const child = spawnGroup(
+    process.execPath,
     [
+      WATCHDOG,
+      chrome,
       "--headless=new",
       "--no-sandbox",
       "--disable-gpu",
@@ -69,7 +79,7 @@ export async function launchChrome(options) {
       ...extraFlags,
       "about:blank",
     ],
-    { env, stdio: ["ignore", "ignore", "pipe"] },
+    { env, stdio: ["pipe", "ignore", "pipe"] },
   );
   const stderr = [];
   child.stderr.on("data", (chunk) => stderr.push(chunk.toString()));
@@ -86,40 +96,78 @@ export async function launchChrome(options) {
     }
   }
   if (!port) {
-    child.kill("SIGKILL");
+    await stopGroup(child, 1_000);
     throw new Error(
       "chrome did not open a DevTools port. stderr:\n" + stderr.join("").slice(-1500),
     );
   }
   const version = await (await fetch("http://127.0.0.1:" + port + "/json/version")).json();
   const client = await connect(version.webSocketDebuggerUrl);
-  return { child, client, port };
+  return { child, client, port, stop: (graceMs) => stopGroup(child, graceMs) };
 }
 
-export async function connect(wsUrl) {
+export async function connect(wsUrl, options = {}) {
+  const requestTimeoutMs = options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
   const ws = new WebSocket(wsUrl);
   await new Promise((resolve, reject) => {
-    ws.addEventListener("open", resolve, { once: true });
-    ws.addEventListener("error", () => reject(new Error("CDP socket failed")), { once: true });
+    const timer = setTimeout(() => {
+      ws.close();
+      reject(new Error("CDP socket did not open within " + requestTimeoutMs + " ms"));
+    }, requestTimeoutMs);
+    ws.addEventListener(
+      "open",
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      { once: true },
+    );
+    ws.addEventListener(
+      "error",
+      () => {
+        clearTimeout(timer);
+        reject(new Error("CDP socket failed"));
+      },
+      { once: true },
+    );
   });
   let nextId = 0;
   const pending = new Map();
   const listeners = new Set();
+  const settle = (id, outcome) => {
+    const entry = pending.get(id);
+    if (!entry) return;
+    pending.delete(id);
+    clearTimeout(entry.timer);
+    if (outcome.error) entry.reject(outcome.error);
+    else entry.resolve(outcome.result);
+  };
   ws.addEventListener("message", (event) => {
     const message = JSON.parse(event.data);
     if (message.id && pending.has(message.id)) {
-      const { resolve, reject } = pending.get(message.id);
-      pending.delete(message.id);
-      if (message.error) reject(new Error(JSON.stringify(message.error)));
-      else resolve(message.result);
+      settle(
+        message.id,
+        message.error
+          ? { error: new Error(JSON.stringify(message.error)) }
+          : { result: message.result },
+      );
       return;
     }
     for (const listener of listeners) listener(message);
   });
+  ws.addEventListener("close", () => {
+    for (const id of pending.keys()) {
+      settle(id, { error: new Error("CDP socket closed") });
+    }
+  });
   const send = (method, params = {}, sessionId) =>
     new Promise((resolve, reject) => {
       const id = ++nextId;
-      pending.set(id, { resolve, reject });
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error("CDP " + method + " timed out after " + requestTimeoutMs + " ms"));
+      }, requestTimeoutMs);
+      pending.set(id, { resolve, reject, timer });
       ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
     });
   return { ws, send, on: (listener) => listeners.add(listener), close: () => ws.close() };

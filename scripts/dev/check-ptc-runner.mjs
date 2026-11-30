@@ -264,7 +264,7 @@ async function main() {
       /* already gone */
     }
     try {
-      chrome.child.kill("SIGKILL");
+      await chrome.stop(1_000);
     } catch {
       /* already gone */
     }

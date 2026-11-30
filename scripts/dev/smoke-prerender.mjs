@@ -27,11 +27,13 @@
 // minor copy changes do not break the gate). The badge is accepted in the IDE preview panel
 // OR in the framed document ("preview body" is ambiguous); whichever carries it is recorded.
 
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { stopGroup } from "../e2e-process.mjs";
+import { acquireBrowserLock, spawnSupervised } from "./browser-gate.mjs";
 import { launchChrome, openPage } from "./cdp.mjs";
 import { pruneSmokeArtifacts } from "./run-artifacts.mjs";
 
@@ -112,9 +114,8 @@ async function startDevServer() {
   if (URL_) return { url: URL_.endsWith("/") ? URL_ : URL_ + "/", child: null };
   const port = await freePort(PORT);
   const url = "http://127.0.0.1:" + port + "/";
-  // detached + a negative-pid kill: signing off the pnpm wrapper alone leaves vite running,
-  // which leaks the port and poisons the next run (smoke-ide.mjs).
-  const child = spawn(
+  // Under the watchdog: its group dies with this gate, even on SIGKILL (issue #270).
+  const child = spawnSupervised(
     "pnpm",
     [
       "--filter",
@@ -126,7 +127,7 @@ async function startDevServer() {
       String(port),
       "--strictPort",
     ],
-    { cwd: REPO_ROOT, stdio: ["ignore", "pipe", "pipe"], detached: true },
+    { cwd: REPO_ROOT, stdio: ["pipe", "pipe", "pipe"] },
   );
   let log = "";
   child.stdout.on("data", (chunk) => (log += chunk.toString()));
@@ -138,13 +139,9 @@ async function startDevServer() {
   return { url, child, port };
 }
 
-function stopDevServer(child) {
+async function stopDevServer(child) {
   if (!child) return;
-  try {
-    process.kill(-child.pid, "SIGTERM");
-  } catch {
-    child.kill("SIGTERM");
-  }
+  await stopGroup(child, 5_000);
 }
 
 async function waitFor(page, expression, limitMs, label) {
@@ -583,6 +580,8 @@ function addGuardedRoute(source) {
 // ── the run ────────────────────────────────────────────────────────────────────────────────
 
 async function main() {
+  const lock = await acquireBrowserLock();
+  console.log("host lock: " + lock.file + " (pid " + lock.holder.pid + ")");
   fs.mkdirSync(ARTIFACTS, { recursive: true });
   console.log("artifacts: " + ARTIFACTS);
 
@@ -904,8 +903,9 @@ async function main() {
     }
   } finally {
     chrome.client.close();
-    chrome.child.kill("SIGKILL");
-    stopDevServer(dev.child);
+    await chrome.stop(1_000);
+    await stopDevServer(dev.child);
+    lock.release();
   }
   pruneSmokeArtifacts({
     root: ARTIFACTS_ROOT,

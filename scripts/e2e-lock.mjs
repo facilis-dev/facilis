@@ -50,17 +50,21 @@ export function readHolder(file) {
   }
 }
 
-function describe(file, holder) {
+const PG_E2E_HINT =
+  "This harness builds four packages and boots PGlite plus a Nitro server; parallel runs " +
+  "saturated a shared 16-core host (issue #153), so it runs one at a time per host.\n" +
+  "Wait for that run, or set FACILIS_PG_E2E_LOCK_WAIT_MS=<ms> to queue for the slot, or " +
+  "FACILIS_PG_E2E_LOCK=<path> to deliberately use a separate slot.\n" +
+  "If the holder is gone but the file survived (a killed run), remove the file and retry.";
+
+function describe(file, holder, label, hint) {
   const who = holder
     ? `pid ${holder.pid}, started ${holder.startedAt}, cwd ${holder.cwd ?? "unknown"}`
     : "an unreadable holder record";
   return (
-    `another pg:e2e run holds ${file} (${who}).\n` +
-    "This harness builds four packages and boots PGlite plus a Nitro server; parallel runs " +
-    "saturated a shared 16-core host (issue #153), so it runs one at a time per host.\n" +
-    "Wait for that run, or set FACILIS_PG_E2E_LOCK_WAIT_MS=<ms> to queue for the slot, or " +
-    "FACILIS_PG_E2E_LOCK=<path> to deliberately use a separate slot.\n" +
-    "If the holder is gone but the file survived (a killed run), remove the file and retry."
+    `another ${label} run holds ${file} (${who}).\n` +
+    hint +
+    "\nIf the holder is gone but the file survived (a killed run), remove the file and retry."
   );
 }
 
@@ -74,6 +78,8 @@ export async function acquireLock(options = {}) {
   const file = options.file ?? lockPath();
   const waitMs = options.waitMs ?? 0;
   const pollMs = options.pollMs ?? POLL_MS;
+  const label = options.label ?? "pg:e2e";
+  const hint = options.hint ?? PG_E2E_HINT;
   const deadline = Date.now() + waitMs;
   let staleRetries = 0;
   for (;;) {
@@ -95,7 +101,7 @@ export async function acquireLock(options = {}) {
         }
         continue;
       }
-      if (Date.now() >= deadline) throw new Error(describe(file, holder));
+      if (Date.now() >= deadline) throw new Error(describe(file, holder, label, hint));
       await sleep(pollMs);
       continue;
     }
