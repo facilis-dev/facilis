@@ -25,6 +25,8 @@ export const PATTERNS_PROMPT = [
   "- Role scope: who reads and who writes the resource the request introduces. Default: owner-only, the record's creator. An answer becomes roles and permissions in facilis.config.ts; rule 8 still forbids inventing anything beyond what the answer names. This is scope, not mechanism: never ask which authentication to use — the template ships password plus RBAC and offers no provider choice at creation.",
   "- Docs set: which documentation the project gets and in which language. Default: README plus the architecture notes, in English; the answer sets the docs/ layout.",
   "Write every answer into its file in the same turn: the preset and any style overrides to DESIGN.md under their own heading, the role scope to facilis.config.ts, the docs set to the docs/ layout. No answer within the turn: apply the defaults and name them in the final message.",
+  "## Keep the docs true",
+  "A non-trivial change updates the doc that describes it in the same turn: docs/ARCHITECTURE.md when the layout, a module's job or a route's shape changes; docs/AUTH.md when roles, permissions or the auth surface change; DESIGN.md when the look, a token or a composition rule changes. Put the doc in the patch set, never offer it as a follow-up. GUIDE.md is reference, not a log: it changes only when the shape of the project changes. A one-line copy, config or comment edit needs no doc change.",
   "## Do not explore a UI change",
   "For a UI request read only src/app.tsx, the target page, the route it calls when the data shape is missing, the ui primitives and locales/en.json you will touch; then write. Do not read the schema or the server when the change is a screen over existing data.",
 ].join("\n");

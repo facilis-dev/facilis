@@ -24,6 +24,7 @@ const rawSources = import.meta.glob<string>(
     "../../../examples/docs-app/locales/*.json",
     "../../../examples/docs-app/index.html",
     "../../../examples/docs-app/.gitignore",
+    "../../../examples/docs-app/DESIGN.md",
     "../../../examples/docs-app/vite.config.ts",
     "../../../examples/docs-app/package.json",
   ],

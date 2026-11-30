@@ -33,6 +33,12 @@ A static site scaffolded by the Facilis IDE: React 19 + Vite 8 + Tailwind CSS v4
 frontend only. There is no server, no database and no facilis.config.ts — the project is
 a plain Vite app, so "npm run dev" is the whole runtime.
 
+## Documentation
+
+[GUIDE.md](./GUIDE.md) is the build guide: the vetrina recipe, the docs-site recipe and how
+to grow this project into another shape, with the files each step touches.
+[DESIGN.md](./DESIGN.md) is the visual contract the assistant reads before writing UI.
+
 ## Package manager
 
 npm, the one the IDE vendors and keeps aligned with its Node version:
@@ -53,21 +59,12 @@ a plain Vite app, so "npm run dev" is the whole runtime.
 
 ## Content
 
-Pages are Markdown (.md) and MDX (.mdx) files under src/content/docs/. A file becomes a
-page at a file-derived route (guides/navigation.mdx -> /docs/guides/navigation; an index
-file maps to its directory). The sidebar, prev/next links and per-page tables of contents
-derive from the same content tree, so adding a file needs no React edit.
+Pages live under src/content/docs/ as Markdown (.md) and MDX (.mdx) files: the route, the
+sidebar, the pager and the per-page table of contents derive from the file tree.
 
-Each file opens with a frontmatter block: title (string), description (string) and order
-(integer, the reading order within its section). Rendering is pure JS at render time —
-marked for Markdown, @mdx-js/mdx evaluateSync for MDX — so the same content works in the
-dev server, the client build and the prerender pass.
-
-## Prerendering
-
-vite.config.ts declares the routes that build to static HTML (D-202). A new page is
-served by the catch-all immediately; to prerender it too, add its literal route to
-src/app.tsx and to the prerender allowlist.
+[GUIDE.md](./GUIDE.md) is the build guide: the docs-site recipe, the prerender allowlist and
+how to grow this project into another shape, with the files each step touches.
+[DESIGN.md](./DESIGN.md) is the visual contract the assistant reads before writing UI.
 
 ## Package manager
 

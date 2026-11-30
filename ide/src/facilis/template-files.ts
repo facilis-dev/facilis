@@ -11,6 +11,7 @@ import { renderProjectNpmrc } from "@/deploy/artifacts";
 import { deployment, environmentVersion } from "@/deploy/current";
 import type { ResolvedDeployment } from "@/deploy/types";
 import { APP_MANIFEST_FILE, renderAppManifest } from "./app-manifest";
+import { GUIDE_MD, GUIDE_PATH } from "./project-guide";
 import { LOCAL_PACKAGES_POSTINSTALL, localPackagesEnabled } from "./local-packages";
 import type { ExampleSources, FacilisManifest } from "./template-types";
 import type { ProjectTemplate } from "../vv/project-manifest";
@@ -95,6 +96,8 @@ export interface TemplateWrappers {
   readme: string;
   /** tsconfig `include` for the generated project. */
   tsconfigInclude: readonly string[];
+  /** The project docs this template ships (full-stack only); a static project ships none. */
+  docs?: Readonly<Record<string, string>>;
 }
 
 /** The concrete IDE-owned file bodies for one generated project. */
@@ -102,6 +105,8 @@ export interface ProjectFileBodies {
   packageJson: string;
   readme: string;
   tsconfigInclude: readonly string[];
+  /** The project docs this template ships; absent for a static project. */
+  docs?: Readonly<Record<string, string>>;
 }
 
 /** A template assembly: its manifest, its example sources and the wrappers the IDE owns. */
@@ -148,6 +153,11 @@ export function projectFileTemplates(
     // instead, so they resolve exactly like the registry packages the release path installs.
     ".npmrc": renderProjectNpmrc(d) + (local ? LOCAL_PACKAGES_NPMRC : ""),
     "README.md": files.readme,
+    // The one build guide every template ships, from one constant (D-235): a project that
+    // started static and grew a backend keeps the same guide as a full-stack one.
+    [GUIDE_PATH]: GUIDE_MD,
+    // The full-stack docs set (D-235); a static project has a content tree instead.
+    ...files.docs,
     "scripts/check-pm.mjs": checkPm,
     // Dev local path (issue #41, D-196): de-symlink the framework packages after install so
     // the project tree deletes cleanly (the in-VM rm -rf fails ENOTDIR on the file: links).
@@ -169,6 +179,7 @@ export function assembleTemplate(
         packageJson: assembly.wrappers.packageJson(assembly.example.packageJson),
         readme: assembly.wrappers.readme,
         tsconfigInclude: assembly.wrappers.tsconfigInclude,
+        docs: assembly.wrappers.docs,
       }),
       ...assembly.overrides,
     },

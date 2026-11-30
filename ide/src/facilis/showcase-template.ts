@@ -20,6 +20,7 @@ const rawSources = import.meta.glob<string>(
     "../../../examples/showcase-app/locales/*.json",
     "../../../examples/showcase-app/index.html",
     "../../../examples/showcase-app/.gitignore",
+    "../../../examples/showcase-app/DESIGN.md",
     "../../../examples/showcase-app/vite.config.ts",
     "../../../examples/showcase-app/package.json",
   ],

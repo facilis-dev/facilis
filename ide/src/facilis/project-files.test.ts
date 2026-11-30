@@ -20,6 +20,20 @@ function parse<T>(name: string): T {
   return JSON.parse(projectFiles()[name]) as T;
 }
 
+describe("generated project docs", () => {
+  // D-235: the guide and the docs set are IDE-owned files, written from one source, so the
+  // full-stack wrapper and the template assembly must not disagree about them.
+  it("ships the shared build guide and the project docs set", () => {
+    const generated = projectFiles();
+    expect(generated).toHaveProperty("GUIDE.md");
+    expect(generated).toHaveProperty("docs/ARCHITECTURE.md");
+    expect(generated).toHaveProperty("docs/AUTH.md");
+    expect(generated).toHaveProperty("docs/DECISIONS.md");
+    expect(generated["README.md"]).toContain("(./GUIDE.md)");
+    expect(generated["README.md"]).toContain("(./docs/ARCHITECTURE.md)");
+  });
+});
+
 describe("generated project config", () => {
   it("ships no nitro.config.ts", () => {
     expect(projectFiles()).not.toHaveProperty("nitro.config.ts");
