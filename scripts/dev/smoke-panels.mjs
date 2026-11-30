@@ -593,13 +593,48 @@ export async function runPanelChecks({ page, check, ARTIFACTS }) {
   );
   await page.screenshot(ARTIFACTS + "/05d-mobile-overview.png");
 
-  const mobilePick = await pickRichestNode(page);
-  const mobileDetail = await waitForGraphState(
+  let mobilePick = await pickRichestNode(page);
+  let mobileDetail = await waitForGraphState(
     page,
     (state) => state.mode === "detail" && state.domain === mobilePick.domain,
     15000,
   );
-  const drawer = await drawerState(page);
+  let drawer = await drawerState(page);
+  if (drawer.rect === null || drawer.rect.width === 0) {
+    // The narrow shell can slide back to the Preview surface while the detail state commits
+    // (the prerender probe right before this section restarts the dev server), leaving the
+    // graph mounted but not laid out. Go back to Code — the graph lives in an editor tab —
+    // re-open the graph and measure again: the selection survives, only the surface changed.
+    await page.evaluate(
+      "(() => { const b = document.querySelectorAll('[data-slot=\"mobile-shell-nav\"] button')[1]; if (b) b.click(); })()",
+    );
+    await sleep(300);
+    await page.evaluate("window.__ide.openProjectGraph()");
+    const reopened = await waitFor(
+      page,
+      "(() => { const el = document.querySelector('[data-testid=\"project-graph-canvas\"]');" +
+        " return !!el && el.getBoundingClientRect().width >= 120; })()",
+      8000,
+    );
+    if (reopened) {
+      // Re-select on the laid-out canvas: the "node above the sheet" adjustment runs when the
+      // detail opens, so a selection made while the surface was hidden would not have it.
+      await page.evaluate(OVERVIEW_CLICK);
+      await waitFor(
+        page,
+        "(() => { const el = document.querySelector('[data-testid=\"project-graph-canvas\"]');" +
+          " return !!el && el.getBoundingClientRect().width >= 120; })()",
+        8000,
+      );
+      mobilePick = await pickRichestNode(page);
+      mobileDetail = await waitForGraphState(
+        page,
+        (state) => state.mode === "detail" && state.domain === mobilePick.domain,
+        8000,
+      );
+      drawer = await drawerState(page);
+    }
+  }
   console.log("mobile detail: " + JSON.stringify({ mobileDetail, drawer }));
   record(
     mobilePick.domain !== null && mobileDetail.mode === "detail",
