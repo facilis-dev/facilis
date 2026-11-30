@@ -5,8 +5,8 @@
 // path end to end in the WebContainer: the dev route serves an index, the created project
 // pins file: specs, the vendored manifest rewrites internal deps to file:../<sibling>, and
 // no @facilis.dev/* request reaches the npm registry during install. The kernel installs
-// from inside Web Workers, so the registry assertion reads cdp.downloads(), which instruments
-// the auto-attached worker targets (scripts/dev/cdp.mjs).
+// from inside Web Workers, so the registry assertion reads page.downloads(), which includes
+// the worker targets the browser driver instruments (scripts/dev/puppeteer.mjs).
 
 /** Run the local-packages checks against the created project. Returns { checks }. */
 export async function runLocalPackagesChecks({ page, devUrl }) {

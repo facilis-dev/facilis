@@ -1,11 +1,11 @@
 // IDE smoke test: boot the Studio (Vivari kernel in the browser), create a Facilis
 // project from Home, and wait for the preview to paint.
 //
-// It drives the real UI through CDP (scripts/dev/cdp.mjs) — no npm dependency, no
-// mocking. Prerequisites (all reproducible, see docs/DEV.md):
+// It drives the real UI through Puppeteer (scripts/dev/puppeteer.mjs) — no mocking.
+// Prerequisites (all reproducible, see docs/DEV.md):
 //   scripts/dev/build-kernel-wasm.sh   -> vendor/vivari/packages/{vfs,codec,crypto}/pkg
 //   scripts/dev/vendor-assets.sh       -> ide/public/vendor/{npm-pack.bin,sqlite/}
-//   scripts/dev/fetch-browser.sh       -> $FACILIS_TOOLING_DIR/browser/{chrome,sysroot}
+// The browser is Chrome for Testing, downloaded by `pnpm install` (docs/DEV.md §3).
 //
 // Usage: node scripts/dev/smoke-ide.mjs [--url http://127.0.0.1:5199/] [--keep-artifacts]
 // Retention: the newest SMOKE_KEEP_RUNS (default 5) dirs under the artifacts root are kept
@@ -31,7 +31,7 @@ import {
   startRunRecord,
   superviseSelf,
 } from "./browser-gate.mjs";
-import { launchChrome, openPage } from "./cdp.mjs";
+import { launchChrome, openPage } from "./puppeteer.mjs";
 import { pruneSmokeArtifacts } from "./run-artifacts.mjs";
 import { runFacilisChecks } from "./smoke-facilis.mjs";
 import { runIntellisenseChecks } from "./smoke-intellisense.mjs";
@@ -59,9 +59,6 @@ const KEEP_ARTIFACTS = process.argv.includes("--keep-artifacts");
 // A dev build installs the workspace packages locally by default (issue #41, D-196);
 // FACILIS_IDE_LOCAL_PACKAGES=0 runs the smoke against a pinned npm release instead.
 const LOCAL_PACKAGES = process.env.FACILIS_IDE_LOCAL_PACKAGES !== "0";
-const CHROME = process.env.FACILIS_CHROME || path.join(TOOLING, "browser/chrome/chrome");
-const SYSROOT = process.env.FACILIS_BROWSER_SYSROOT || path.join(TOOLING, "browser/sysroot");
-const FONTCONFIG = process.env.FACILIS_FONTCONFIG || path.join(TOOLING, "browser/fonts.conf");
 // Hard ceiling for the whole gate: a wedged page cannot outlive it even if a suite budget is
 // misconfigured. The supervisor reaps every process group when this fires (issue #270).
 const DEADLINE_MS = Number(process.env.SMOKE_DEADLINE_MS) || 900000;
@@ -347,20 +344,13 @@ async function main() {
       "COEP header present",
     );
 
-    if (!fs.existsSync(CHROME))
-      throw new Error("chrome not found: " + CHROME + " (run scripts/dev/fetch-browser.sh)");
     chrome = await launchChrome({
-      chrome: CHROME,
       profileDir: path.join(ARTIFACTS, "profile"),
-      homeDir: path.join(ARTIFACTS, "home"),
-      sysroot: fs.existsSync(SYSROOT) ? SYSROOT : "",
-      fontconfigFile: fs.existsSync(FONTCONFIG) ? FONTCONFIG : "",
     });
     runRecord.track(chrome.child);
     cleanup.addSync(() => killGroupIfRunning(chrome.child));
     cleanup.add(() => chrome.stop(5000));
-    cleanup.add(() => chrome.client.close());
-    page = await openPage(chrome.client, dev.url);
+    page = await openPage(chrome.browser, dev.url);
     // The shell is narrow below 1024px (issue #195) and headless Chrome defaults to
     // 800x600: pin a desktop viewport so this run asserts the desktop layout, and let
     // smoke-mobile.mjs override it at the end for the 390x844 pass.
@@ -582,7 +572,7 @@ async function main() {
     keyboardReport = await suite("keyboard", () =>
       runKeyboardChecks({
         page,
-        client: chrome.client,
+        browser: chrome.browser,
         devUrl: dev.url,
         check,
         ARTIFACTS,
@@ -765,7 +755,7 @@ async function main() {
     // console probes stay untouched (a viewport switch here would remount the shell).
     mobileReport = await suite("mobile", () =>
       runMobileChecks({
-        client: chrome.client,
+        browser: chrome.browser,
         devUrl: dev.url,
         check,
         ARTIFACTS,

@@ -17,6 +17,10 @@ catalog:
 # core-js's postinstall is a donation banner. These were already being skipped locally.
 allowBuilds:
   core-js: false
+  # Puppeteer's postinstall downloads Chrome for Testing (~170 MB) at the version pinned by the
+  # `puppeteer` dependency: that is the browser every gate drives, and letting the standard
+  # install fetch it is what makes a checkout reproducible. CI skips it (no gate runs there).
+  puppeteer: true
   esbuild: false
   # protobufjs (via @opentelemetry/otlp-transformer's proto serializer) only prints a
   # version-scheme warning in postinstall; no build artifact depends on it.

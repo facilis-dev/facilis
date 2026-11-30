@@ -2,7 +2,7 @@
 
 # Decision index
 
-231 decisions, one file each (`D-0NN-<slug>.md`). The reading guide and the
+232 decisions, one file each (`D-0NN-<slug>.md`). The reading guide and the
 open items are in [`../DECISIONS.md`](../DECISIONS.md); a `D-0NN` reference anywhere resolves to
 the file whose name starts with that ID.
 
@@ -239,3 +239,4 @@ the file whose name starts with that ID.
 | [D-231](./D-231-a-preview-call-starts-the-app-when-nobody-ever-started-it.md) | A preview call starts the app when nobody ever started it | accepted | 2026-11-29 |
 | [D-232](./D-232-a-browser-safe-core-subpath-carries-the-egress-bridge-contract.md) | A browser-safe core subpath carries the egress bridge contract | accepted | 2026-11-29 |
 | [D-233](./D-233-the-ides-environment-is-framework-plumbing-not-app-config.md) | The IDE's environment is framework plumbing, not app config | accepted | 2026-11-29 |
+| [D-234](./D-234-the-browser-gates-run-on-puppeteers-chrome-for-testing.md) | The browser gates run on Puppeteer's Chrome for Testing | accepted | 2026-11-30 |

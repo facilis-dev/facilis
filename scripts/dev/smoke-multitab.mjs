@@ -1,7 +1,7 @@
 // IDE multi-tab smoke test: two projects, two browser tabs, one kernel per tab.
 //
 // This is the acceptance run for the "several projects at once" feature. It drives the
-// real Studio through CDP and asserts the four things that only break with two tabs:
+// real Studio through Puppeteer and asserts the four things that only break with two tabs:
 //   1. each tab's preview is served by ITS kernel (both dev servers bind 3000 in their
 //      own VM, so the port in the URL identifies nothing — the SW routes by preview frame);
 //   2. the per-origin OPFS index survives two kernels mirroring into it (a write in one
@@ -32,7 +32,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { stopGroup } from "../e2e-process.mjs";
 import { acquireBrowserLock, spawnSupervised } from "./browser-gate.mjs";
-import { attachPage, launchChrome, openPage } from "./cdp.mjs";
+import { attachPage, launchChrome, openPage } from "./puppeteer.mjs";
 import { pruneSmokeArtifacts } from "./run-artifacts.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -49,9 +49,6 @@ const BUILD_TIMEOUT_MS = Number(process.env.BUILD_TIMEOUT_MS || 240000);
 const ARTIFACTS_ROOT = path.join(TOOLING, "smoke-multitab");
 const ARTIFACTS = process.env.SMOKE_ARTIFACTS || path.join(ARTIFACTS_ROOT, String(Date.now()));
 const KEEP_ARTIFACTS = process.argv.includes("--keep-artifacts");
-const CHROME = process.env.FACILIS_CHROME || path.join(TOOLING, "browser/chrome/chrome");
-const SYSROOT = process.env.FACILIS_BROWSER_SYSROOT || path.join(TOOLING, "browser/sysroot");
-const FONTCONFIG = process.env.FACILIS_FONTCONFIG || path.join(TOOLING, "browser/fonts.conf");
 const ALPHA = "/home/user/projects/alpha";
 const BETA = "/home/user/projects/beta";
 const GAMMA = "/home/user/projects/gamma";
@@ -325,19 +322,13 @@ async function main() {
   console.log("artifacts: " + ARTIFACTS);
   const dev = await startDevServer();
   console.log("studio url: " + dev.url);
-  if (!fs.existsSync(CHROME))
-    throw new Error("chrome not found: " + CHROME + " (run scripts/dev/fetch-browser.sh)");
   const chrome = await launchChrome({
-    chrome: CHROME,
     profileDir: path.join(ARTIFACTS, "profile"),
-    homeDir: path.join(ARTIFACTS, "home"),
-    sysroot: fs.existsSync(SYSROOT) ? SYSROOT : "",
-    fontconfigFile: fs.existsSync(FONTCONFIG) ? FONTCONFIG : "",
   });
   const tabs = [];
   try {
     // ---- tab A: the default todo project, running -----------------------------------
-    const tabA = await openPage(chrome.client, dev.url);
+    const tabA = await openPage(chrome.browser, dev.url);
     tabs.push(tabA);
     check(await waitFor(tabA, KERNEL_READY, BOOT_TIMEOUT_MS, "A kernel"), "tab A boots its kernel");
     const dirA = await createProject(tabA, "alpha", true);
@@ -466,7 +457,7 @@ async function main() {
     );
 
     // ---- tab B: beta, opened by URL in its own kernel ----------------------
-    const tabB = await openPage(chrome.client, projectUrl(dev.url, BETA));
+    const tabB = await openPage(chrome.browser, projectUrl(dev.url, BETA));
     tabs.push(tabB);
     check(
       await waitFor(tabB, KERNEL_READY, BOOT_TIMEOUT_MS, "B kernel"),
@@ -617,7 +608,7 @@ async function main() {
     );
 
     // ---- one project, one tab ---------------------------------------------
-    const tabC = await openPage(chrome.client, projectUrl(dev.url, ALPHA));
+    const tabC = await openPage(chrome.browser, projectUrl(dev.url, ALPHA));
     tabs.push(tabC);
     check(await waitFor(tabC, KERNEL_READY, BOOT_TIMEOUT_MS, "C kernel"), "tab C boots");
     await waitFor(
@@ -774,10 +765,11 @@ async function main() {
     let opened = null;
     for (let i = 0; i < 20 && !opened; i++) {
       await sleep(250);
-      const { targetInfos } = await chrome.client.send("Target.getTargets");
-      opened = targetInfos.find(
-        (t) => t.type === "page" && t.url.includes("project=") && t.url.includes("gamma"),
-      );
+      opened = chrome.browser
+        .targets()
+        .find(
+          (t) => t.type() === "page" && t.url().includes("project=") && t.url().includes("gamma"),
+        );
     }
     check(
       Boolean(opened),
@@ -788,7 +780,7 @@ async function main() {
     // attach to the opened tab and wait for the folder. Then close it — its run would
     // be a third in-VM install the remaining checks do not need.
     if (opened) {
-      const tabG = await attachPage(chrome.client, opened.targetId);
+      const tabG = await attachPage(opened);
       check(
         await waitFor(tabG, KERNEL_READY, BOOT_TIMEOUT_MS, "gamma tab kernel"),
         "the opened tab boots its own kernel",
@@ -804,7 +796,7 @@ async function main() {
         ),
         "the opened tab boots into gamma",
       );
-      await chrome.client.send("Target.closeTarget", { targetId: opened.targetId });
+      await tabG.page.close();
     }
 
     // ---- the registry is per origin, and no tab may write a stale list ------
@@ -1223,7 +1215,6 @@ async function main() {
       JSON.stringify({ url: dev.url, checks, failures }, null, 2),
     );
   } finally {
-    chrome.client.close();
     await chrome.stop(1_000);
     await stopDevServer(dev.child);
     lock.release();

@@ -1,110 +1,19 @@
-// Minimal Chrome DevTools Protocol client used by the IDE smoke test.
+// Raw Chrome DevTools Protocol client, kept for the CPU profiler (scripts/dev/profile-ide.mjs).
 //
-// No npm dependency on purpose: Playwright/Puppeteer are not repo dependencies and
-// the only capability needed is "drive one page and screenshot it". Node 24 ships a
-// global WebSocket, so the whole client is ~100 lines and stays inside the repo's
-// 300-line-per-file rule.
+// The smoke gates use Puppeteer (scripts/dev/puppeteer.mjs). The profiler still needs what
+// Puppeteer's page API does not expose: one connection on which every target is attached with
+// `Target.setAutoAttach {flatten: true}`, and commands addressed by the `sessionId` of the
+// worker or page they profile. profile-kit.mjs owns that routing, so the transport stays raw
+// and dependency-free — Node ships a global WebSocket.
+//
+// The browser itself is launched by puppeteer.mjs with `pipe: false` and handed over through
+// `browser.wsEndpoint()`; this module never spawns a process.
 
 import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 
-import { spawnGroup, stopGroup } from "../e2e-process.mjs";
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const WATCHDOG = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "e2e-watchdog.mjs");
-// A wedged renderer must fail the assertion that woke it, not hang the gate forever: every
+// A wedged renderer must fail the assertion that woke it, not hang the profiler forever: every
 // CDP request has a budget unless the caller overrides it (issue #270).
 const DEFAULT_REQUEST_TIMEOUT_MS = Number(process.env.CDP_TIMEOUT_MS) || 30_000;
-
-/** Shared-library dirs of a Debian sysroot prepared by scripts/dev/fetch-browser.sh. */
-function sysrootLibraryPath(sysroot) {
-  if (!sysroot) return "";
-  const dirs = [
-    path.join(sysroot, "usr/lib/x86_64-linux-gnu"),
-    path.join(sysroot, "usr/lib/x86_64-linux-gnu/pulseaudio"),
-    path.join(sysroot, "lib/x86_64-linux-gnu"),
-    path.join(sysroot, "usr/lib"),
-  ];
-  return dirs.join(":");
-}
-
-export async function launchChrome(options) {
-  const {
-    chrome,
-    profileDir: freshProfileDir,
-    homeDir,
-    sysroot,
-    fontconfigFile,
-    timeoutMs = 30000,
-  } = options;
-  // Extra switches for experiments (e.g. hosting the studio behind another hostname).
-  // JSON array so switches with spaces survive: '["--host-resolver-rules=MAP x 127.0.0.1"]'
-  const rawFlags = process.env.FACILIS_CHROME_FLAGS_JSON || "[]";
-  const extraFlags = JSON.parse(rawFlags);
-  // FACILIS_PROFILE_DIR reuses one browser profile across local runs: OPFS keeps the
-  // kernel's dependency snapshot and the package manager's store, so an iteration after
-  // the first does not pay a cold install. The smoke's default stays a throwaway profile
-  // (a fresh, reproducible boot); use this only when iterating by hand.
-  const profileDir = process.env.FACILIS_PROFILE_DIR || freshProfileDir;
-  if (!process.env.FACILIS_PROFILE_DIR) fs.rmSync(profileDir, { recursive: true, force: true });
-  fs.mkdirSync(profileDir, { recursive: true });
-  if (homeDir) fs.mkdirSync(homeDir, { recursive: true });
-
-  const env = { ...process.env };
-  if (sysroot) {
-    env.LD_LIBRARY_PATH = [sysrootLibraryPath(sysroot), env.LD_LIBRARY_PATH]
-      .filter(Boolean)
-      .join(":");
-  }
-  if (fontconfigFile) env.FONTCONFIG_FILE = fontconfigFile;
-  if (homeDir) env.HOME = homeDir;
-
-  // The browser runs inside a watchdog-led process group: if this harness is SIGKILLed, the
-  // liveness pipe closes and the watchdog reaps the whole Chromium tree (issue #270).
-  const child = spawnGroup(
-    process.execPath,
-    [
-      WATCHDOG,
-      chrome,
-      "--headless=new",
-      "--no-sandbox",
-      "--disable-gpu",
-      "--disable-dev-shm-usage",
-      "--disable-crash-reporter",
-      "--disable-breakpad",
-      "--no-first-run",
-      "--remote-debugging-port=0",
-      "--user-data-dir=" + profileDir,
-      ...extraFlags,
-      "about:blank",
-    ],
-    { env, stdio: ["pipe", "ignore", "pipe"] },
-  );
-  const stderr = [];
-  child.stderr.on("data", (chunk) => stderr.push(chunk.toString()));
-
-  const portFile = path.join(profileDir, "DevToolsActivePort");
-  const until = Date.now() + timeoutMs;
-  let port = "";
-  while (Date.now() < until && !port) {
-    await sleep(200);
-    try {
-      port = fs.readFileSync(portFile, "utf8").split("\n")[0].trim();
-    } catch {
-      /* not up yet */
-    }
-  }
-  if (!port) {
-    await stopGroup(child, 1_000);
-    throw new Error(
-      "chrome did not open a DevTools port. stderr:\n" + stderr.join("").slice(-1500),
-    );
-  }
-  const version = await (await fetch("http://127.0.0.1:" + port + "/json/version")).json();
-  const client = await connect(version.webSocketDebuggerUrl);
-  return { child, client, port, stop: (graceMs) => stopGroup(child, graceMs) };
-}
 
 export async function connect(wsUrl, options = {}) {
   const requestTimeoutMs = options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
@@ -193,9 +102,9 @@ export async function attachPage(client, targetId) {
   const requests = new Map();
   client.on((message) => {
     const params = message.params || {};
-    // The kernel installs packages from inside Web Workers, and their Network events
-    // arrive on the worker's own CDP session: each attached target must be instrumented
-    // or the install looks like it downloads nothing (and its failures are invisible).
+    // The kernel installs packages from inside Web Workers, and their Network events arrive on
+    // the worker's own CDP session: each attached target must be instrumented or the install
+    // looks like it downloads nothing (and its failures are invisible).
     if (message.method === "Target.attachedToTarget") {
       for (const method of ["Network.enable", "Runtime.enable", "Log.enable"]) {
         client.send(method, {}, params.sessionId).catch(() => {});

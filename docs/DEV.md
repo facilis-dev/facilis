@@ -18,7 +18,7 @@ pnpm install
 
 pnpm ide:wasm          # Rust -> Wasm kernel (vendor/vivari/packages/{vfs,codec,crypto}/pkg)
 pnpm ide:assets        # ide/public/vendor/{npm-pack.bin,pnpm-pack.bin,sqlite/sqlite3.wasm}
-pnpm ide:browser       # headless Chromium + shared libs + fonts (private sysroot, no root)
+# the browser is Chrome for Testing: pnpm install downloads it (Puppeteer's postinstall)
 
 pnpm ide:dev          # vite dev on 0.0.0.0:5173 (reachable from another machine)
 pnpm ide:smoke        # headless acceptance: boot -> create React/TS project -> preview paints
@@ -40,13 +40,13 @@ facts the scripts are written against, verified 2026-10-25 on Debian 13 trixie:
 
 | Constraint | Consequence |
 |---|---|
-| uid 1000, no `sudo`; `apt-get install` impossible | browser + libraries are *downloaded* and unpacked into a private sysroot |
+| uid 1000, no `sudo`; `apt-get install` impossible | the toolchain downloads prebuilt artifacts; the gates need a host where Chrome can actually run |
 | `$HOME` not writable | rustup, cargo, zig, wasm-pack and fontconfig caches live in `FACILIS_TOOLING_DIR` |
 | no `cc`/`ld`/`crt1.o` | Rust build scripts need a host linker -> self-contained Zig `cc` |
 | no `xz`, no `python3` | Zig's `.tar.xz` is unpacked with a static busybox `xzcat` |
-| no browser, no system fonts | Chromium + DejaVu fonts from Debian packages; without fonts the UI renders zero-height text |
+| no browser, no system fonts | Chrome for Testing is downloaded by Puppeteer's postinstall; fonts come from the host — with none, the UI renders zero-height text |
 | network reachable: npm registry, crates.io, github.com releases, ziglang.org, deb.debian.org | every download below is pinned and cached, and skipped when present |
-| `/tmp` writable, `/dev/shm` only 64 MB | Chromium runs with `--disable-dev-shm-usage` |
+| `/tmp` writable, `/dev/shm` only 64 MB | the browser runs with `--disable-dev-shm-usage` |
 
 ## 1. Kernel Rust -> Wasm — `scripts/dev/build-kernel-wasm.sh`
 
@@ -149,30 +149,29 @@ A release build has no version env var: the pins come from the committed
 `vendor/locks/index.json` and `vendor/depcache/index.json` are **not** generated: the kernel
 logs a warning and installs every project from scratch (slower, still correct).
 
-## 3. Headless browser — `scripts/dev/fetch-browser.sh`
+## 3. Browser — Chrome for Testing via Puppeteer
+
+There is no browser install step: the gates drive the **Chrome for Testing** that Puppeteer
+downloads, at the version pinned by the `puppeteer` dependency in `package.json`. `pnpm
+install` runs that download (the standard Puppeteer postinstall), caches it under
+`~/.cache/puppeteer`, and skips it when the build is already cached. To test a newer Chrome,
+bump `puppeteer`, reinstall, and run the gates — nothing else changes.
+
+A gate runs **on the host it was started on**. It needs what any Chrome needs: the platform's
+shared libraries and a font. A normal developer machine (and `ubuntu-latest`) already has
+both; a minimal image must provide them. **Fonts are load-bearing**: with none installed every
+line box has zero height, the UI renders blank, and even `element.innerText` returns `""`.
+
+Point the gates at a browser that is already installed instead (the system Chrome, a pinned
+copy) with Puppeteer's own variable — there is no Facilis-specific knob:
 
 ```bash
-sh scripts/dev/fetch-browser.sh          # or: pnpm ide:browser
+PUPPETEER_EXECUTABLE_PATH=/usr/bin/google-chrome pnpm ide:smoke
 ```
 
-No root, so the script downloads Debian's `chromium` **and its dependency closure**
-(~200 MB of `.deb`) with `apt-get download` into a private apt state, unpacks everything with
-`dpkg-deb -x` into `$FACILIS_TOOLING_DIR/browser/sysroot`, and adds:
-
-- `fonts-dejavu-core`, `fontconfig`, `fontconfig-config` — and a generated `fonts.conf`
-  pointing at the sysroot. **Fonts are load-bearing**: with none installed, every line box
-  has zero height, the UI renders blank, and even `element.innerText` returns `""`.
-- `browser/chrome/chrome` -> `sysroot/usr/lib/chromium/chromium` (Chromium 156).
-
-Use an existing browser instead:
-
-```bash
-FACILIS_CHROME=/usr/bin/chromium FACILIS_BROWSER_SYSROOT= \
-  pnpm ide:smoke
-```
-
-The smoke test sets `LD_LIBRARY_PATH`, `FONTCONFIG_FILE` and `HOME` for the browser itself,
-so no shell environment is required.
+Chrome is launched with `--no-sandbox`, `--disable-gpu` and `--disable-dev-shm-usage` (the
+last one for containers with a small `/dev/shm`); `FACILIS_CHROME_FLAGS_JSON` adds switches,
+for example `'["--host-resolver-rules=MAP studio.example 127.0.0.1"]'`.
 
 ## 4. Running the IDE
 
@@ -237,14 +236,14 @@ costs several GB of RAM, so the three IDE gates take an atomic slot lock
 `FACILIS_BROWSER_LOCK_WAIT_MS=<ms>` or fails naming the holder. Each run registers the process
 groups it spawned; the next run reaps those of a dead harness, and `pnpm ide:smoke:reap` does it
 on demand. The gate re-executes itself under `scripts/e2e-watchdog.mjs`, whose liveness pipe
-reaps the whole tree even when the harness is SIGKILLed, and the dev server and Chromium each run
-under their own watchdog. Every suite has a budget (`SMOKE_SUITE_<NAME>_TIMEOUT_MS`), every CDP
+reaps the whole tree even when the harness is SIGKILLed. The dev server runs under its own
+watchdog; Chrome is launched over a DevTools **pipe**, which closes with the gate process, so
+the browser exits even when the gate is SIGKILLed. Every suite has a budget (`SMOKE_SUITE_<NAME>_TIMEOUT_MS`), every CDP
 request times out (`CDP_TIMEOUT_MS`, default 30 s), and a global deadline
 (`SMOKE_DEADLINE_MS`, default 15 min) writes `report.json` and exits 124. The same lock and
 teardown apply to `ide:smoke:multitab` and `ide:smoke:prerender`.
 
-It drives the real UI over the Chrome DevTools Protocol (`scripts/dev/cdp.mjs`, no npm
-dependency) and asserts, in order: COOP/COEP headers, kernel online, home text rendered,
+It drives the real UI with Puppeteer (`scripts/dev/puppeteer.mjs`) and asserts, in order: COOP/COEP headers, kernel online, home text rendered,
 new-project dialog opens, project name filled, `Create` enabled, project created,
 `preview-paint` boot mark, preview iframe mounted, preview answers `200` with HTML,
 no page errors, no console errors, no failed requests. Exit code is non-zero on any failure.
@@ -329,7 +328,7 @@ layout to the operator (`scripts/dev/run-artifacts.mjs`).
 | `FACILIS_WRITE_TIMEOUT_MS` | `45000` | budget for each A8/A9 write-and-observe check |
 | `FACILIS_REBOOT_TIMEOUT_MS` | `120000` | budget for the A12 reboot/restore check |
 | `FACILIS_PROFILE_DIR` | unset (throwaway profile) | reuse one browser profile across local runs — OPFS keeps the package manager store and depcache, so iterations after the first skip the cold install. Never for CI/verdicts |
-| `FACILIS_CHROME` / `FACILIS_BROWSER_SYSROOT` / `FACILIS_FONTCONFIG` | from `browser/` | browser paths |
+| `PUPPETEER_EXECUTABLE_PATH` | Puppeteer's Chrome for Testing | Puppeteer's standard override: drive another browser binary (system Chrome, a pinned copy) |
 | `SMOKE_DEADLINE_MS` | `900000` | hard ceiling for the whole gate; on expiry it writes the report and exits 124 |
 | `SMOKE_SUITE_<NAME>_TIMEOUT_MS` | per suite (see `smoke-suites.mjs`) | budget for one suite; a timeout aborts the run |
 | `CDP_TIMEOUT_MS` | `30000` | budget for one Chrome DevTools Protocol request |
@@ -493,7 +492,7 @@ a server href that cannot match the client basename is a React #418 hydration fa
 | Symptom | Cause | Fix |
 |---|---|---|
 | `Blocked request. This host ("…") is not allowed.` | Vite 8 Host check | `FACILIS_DEV_HOST=<host> pnpm --filter @facilis.dev/ide dev …` |
-| UI renders but every text label is missing/blank | no system fonts for Chromium | `pnpm ide:browser`, or point `FACILIS_FONTCONFIG` at a `fonts.conf` |
+| UI renders but every text label is missing/blank | no fonts on the host (load-bearing: every line box measures zero) | install a font package (DejaVu/Noto) on the host or image |
 | `[pnpm] load failed (Failed to fetch)` | `ide/public/vendor/pnpm-pack.bin` missing | `pnpm ide:assets` |
 | `error when starting dev server: [facilis] failed to load …/facilis.config.ts` with no reason in the message | the project is pinned to a `@facilis.dev/*` version that predates a framework change (or is not on npm at all), or the IDE was built from stale package manifests: the in-VM config is validated by an older schema, so a section added since (e.g. `jobs`, D-107) is rejected at import by `defineConfig`, and the loader used to drop the schema error | the loader now prints the underlying cause (rerun `npm run dev` and read it). Redeploy so the pipeline publishes the committed versions and pins them, then **recreate the project** — packages are installed when the project is created. A project pinned below the IDE's per-package minimum is blocked at boot with an explicit update action instead (D-198) |
 | `manifest` warns `storage_*` and the file routes answer `503 storage_unavailable` | binary storage failed to boot: `storage_local_in_production` means a production build still has `storage.driver: "local"`; `storage_s3_credentials_missing` / `storage_secret_missing` mean the `FACILIS_S3_*` / `FACILIS_STORAGE_SECRET` env vars are absent; `storage_encryption_key_missing` / `storage_encryption_key_invalid` mean `storage.encryption.enabled` is on but `FACILIS_STORAGE_ENCRYPTION_KEY` is absent or the key, key id or retired-keys JSON is malformed; `storage_boot_failed` is an unexpected driver-construction failure (the dev log carries the cause) | set the variables in the deployment environment, or fix the driver configuration, and restart; the rest of the app keeps working, only the file routes degrade (SPEC §5.10, D-116/D-117) |
@@ -511,7 +510,8 @@ a server href that cannot match the client basename is a React #418 hydration fa
 ## 8. Cleaning up
 
 ```bash
-rm -rf /tmp/facilis-dev                    # toolchain + browser + smoke artifacts (~4 GB)
+rm -rf /tmp/facilis-dev                    # toolchain + smoke artifacts (~3 GB)
+npx puppeteer browsers clear               # Chrome for Testing cache (~170 MB)
 rm -rf ide/public/vendor                   # runtime assets (~7 MB, rebuilt by ide:assets)
 rm -rf vendor/vivari/packages/*/pkg        # kernel wasm, rebuilt by ide:wasm
 ```
@@ -863,7 +863,7 @@ Rules on a shared host:
   and cwd. Queue with `FACILIS_PG_E2E_LOCK_WAIT_MS=<ms>`; a slot whose holder pid is gone is
   reclaimed automatically, so a killed run does not wedge the next one.
 - **Never alongside the browser gates.** `pnpm ide:smoke` / `pnpm ide:smoke:multitab` boot
-  Chromium plus a WebContainer kernel per tab. The browser gates now serialise themselves on their
+  a browser plus a WebContainer kernel per tab. The browser gates now serialise themselves on their
   own host slot (`$TMPDIR/facilis-browser-e2e.lock`, §5), but keep them off a loaded box.
 - **Check the load first** (`cat /proc/loadavg`; a 16-core box is busy well before 16).
 - Every phase has a budget that kills the whole process group and names the phase, and the
