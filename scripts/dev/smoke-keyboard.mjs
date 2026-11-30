@@ -1,11 +1,11 @@
 // Keyboard acceptance for the accessibility work (#209, #212, #214, #218, #211, #217, #223).
 //
 // The IDE ships no jsdom, so focus movement cannot be unit-tested: this module is where the
-// claims become evidence. It drives the real UI through CDP on the page the other checks
+// claims become evidence. It drives the real UI through Puppeteer on the page the other checks
 // already booted (a project is open, an editor tab and a terminal exist) and asserts on
 // document.activeElement, which is the only honest witness of where the keyboard went.
 
-import { openPage } from "./cdp.mjs";
+import { openPage } from "./puppeteer.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -29,7 +29,7 @@ async function pressKey(page, key, code, keyCode, modifiers = 0) {
 const FOCUSED =
   "(() => { const el = document.activeElement; return el === null ? 'NONE' : (el.getAttribute('role') || el.tagName) + '|' + (el.id || '') + '|' + ((el.textContent || '').trim().slice(0, 40)); })()";
 
-export async function runKeyboardChecks({ page, client, devUrl, check, ARTIFACTS }) {
+export async function runKeyboardChecks({ page, browser, devUrl, check, ARTIFACTS }) {
   const checks = [];
   const record = (ok, label, detail = "") => {
     check(ok, label, detail);
@@ -179,7 +179,7 @@ export async function runKeyboardChecks({ page, client, devUrl, check, ARTIFACTS
   // Home covers the workspace: one inert frame, and Tab stays inside Home (issue #212/#217).
   // It runs in its OWN tab: leaving Home on the main page disposes Monaco and aborts its
   // pending worker fetch, which the run-wide failed-request probe would rightly report.
-  const homePage = await openPage(client, devUrl);
+  const homePage = await openPage(browser, devUrl);
   const homeInert = await waitFor(
     homePage,
     "Boolean(document.querySelector('[data-workspace-frame][inert]'))",

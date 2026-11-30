@@ -1,26 +1,30 @@
 #!/bin/sh
-# Install a headless Chromium for scripts/dev/smoke-ide.mjs without root.
+# Install Chrome for Testing for the IDE browser gates, without root (scripts/dev/puppeteer.mjs).
 #
-# The sandbox image has no browser, no system fonts and no writable $HOME, and we
-# cannot apt-get install as an unprivileged user. Debian/Ubuntu still lets us
-# *download* the packages and unpack them into a private sysroot, so the browser and
-# its shared libraries stay self-contained under FACILIS_TOOLING_DIR.
+# Puppeteer downloads the browser itself, pinned by the puppeteer version, into
+# $FACILIS_TOOLING_DIR/browser/puppeteer. What it cannot provide is the shared-library
+# closure and the fonts: the sandbox image has no browser libs, no system fonts and no
+# writable $HOME, and we cannot apt-get install as an unprivileged user. Debian/Ubuntu still
+# lets us *download* the packages and unpack them into a private sysroot, so the browser and
+# its libraries stay self-contained under FACILIS_TOOLING_DIR.
 #
 # Usage: scripts/dev/fetch-browser.sh
 # Env:   FACILIS_TOOLING_DIR (default /tmp/facilis-dev)
-#        FACILIS_CHROME / FACILIS_BROWSER_SYSROOT — bypass this script entirely with
-#        an existing chrome binary (then sysroot may stay empty).
-# Notes: Debian trixie checked; the chromium package is ~92 MB + ~110 MB of deps.
+#        FACILIS_CHROME / FACILIS_BROWSER_SYSROOT — bypass this script entirely with an
+#        existing chrome binary (then sysroot may stay empty).
+# Notes: Debian trixie checked; the dependency closure is ~200 MB of packages.
 set -eu
 
 TC=${FACILIS_TOOLING_DIR:-/tmp/facilis-dev}
 ROOT="$TC/browser"
 SYS="$ROOT/sysroot"
 APT="$ROOT/apt"
+REPO_ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 export APT_CONFIG="$ROOT/apt.conf"
+export PUPPETEER_CACHE_DIR="$ROOT/puppeteer"
 
 log() { printf '[browser] %s\n' "$*" >&2; }
-mkdir -p "$APT/lists/partial" "$APT/cache/archives/partial" "$SYS" "$ROOT/chrome" "$ROOT/home"
+mkdir -p "$APT/lists/partial" "$APT/cache/archives/partial" "$SYS" "$PUPPETEER_CACHE_DIR" "$ROOT/home"
 
 cat > "$APT_CONFIG" <<EOF
 Dir::State "$APT";
@@ -36,19 +40,24 @@ EOF
 log "downloading package lists"
 apt-get update -o Debug::NoLocking=true >&2
 
-log "downloading chromium + dependency closure (~200 MB)"
+# The chromium package is downloaded for its dependency closure only — distro packaging is the
+# authoritative list of the shared libraries a browser needs here — and is not unpacked:
+# the browser itself comes from Puppeteer below. unzip is Puppeteer's extractor on hosts that
+# do not ship the command (it prefers it over the optional yauzl module).
+UNZIP_PKG=""
+if ! command -v unzip >/dev/null 2>&1; then UNZIP_PKG="unzip"; fi
+log "downloading the browser's shared-library closure + fonts"
 apt-get -o Debug::NoLocking=true -o APT::Get::Download-Only=true install -y \
-  --no-install-recommends chromium >&2
-
-# Fonts matter: Chromium measures every line box from an installed font, so without
-# one the UI renders zero-height text and even innerText comes back empty.
-log "downloading fonts + fontconfig"
-apt-get -o Debug::NoLocking=true -o APT::Get::Download-Only=true install -y \
-  --no-install-recommends fonts-dejavu-core fontconfig fontconfig-config >&2
+  --no-install-recommends chromium fonts-dejavu-core fontconfig fontconfig-config $UNZIP_PKG >&2
 
 log "unpacking into $SYS"
 cd "$APT/cache/archives"
-for deb in *.deb; do dpkg-deb -x "$deb" "$SYS"; done
+for deb in *.deb; do
+  case "$deb" in
+    chromium_* | chromium-common_*) continue ;;
+  esac
+  dpkg-deb -x "$deb" "$SYS"
+done
 cd - >/dev/null
 
 # Point fontconfig at the private sysroot instead of the absent /usr/share/fonts.
@@ -63,10 +72,18 @@ cat > "$ROOT/fonts.conf" <<EOF
 EOF
 mkdir -p "$ROOT/fonts-cache"
 
-ln -sfn "$SYS/usr/lib/chromium/chromium" "$ROOT/chrome/chrome"
+if [ ! -x "$REPO_ROOT/node_modules/.bin/puppeteer" ]; then
+  log "puppeteer is not installed: run pnpm install first"
+  exit 1
+fi
 
-# Verify exactly the way the smoke test will launch it.
+log "downloading Chrome for Testing (puppeteer)"
+# A host without unzip extracts through the binary unpacked above.
+( cd "$REPO_ROOT" && PATH="$SYS/usr/bin:$PATH" pnpm exec puppeteer browsers install chrome >&2 )
+
+CHROME_BIN=$(cd "$REPO_ROOT" && node -e 'import("puppeteer").then(async (m) => process.stdout.write(await m.default.executablePath()))')
 export LD_LIBRARY_PATH="$SYS/usr/lib/x86_64-linux-gnu:$SYS/usr/lib/x86_64-linux-gnu/pulseaudio:$SYS/lib/x86_64-linux-gnu:$SYS/usr/lib"
 export FONTCONFIG_FILE="$ROOT/fonts.conf"
 export HOME="$ROOT/home"
-log "chrome version: $("$ROOT/chrome/chrome" --version 2>&1 | tail -1)"
+log "chrome for testing: $CHROME_BIN"
+log "chrome version: $("$CHROME_BIN" --version 2>&1 | tail -1)"

@@ -24,7 +24,8 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { launchChrome, openPage } from "./cdp.mjs";
+import { connect, openPage } from "./cdp.mjs";
+import { launchChrome } from "./puppeteer.mjs";
 import {
   compactDiag,
   createCpuTracker,
@@ -56,9 +57,6 @@ const BOOT_TIMEOUT_MS = Number(arg("boot-timeout", 180000));
 const MAX_STALLS = Number(arg("max-stalls", 4));
 const SAMPLING_US = Number(arg("sampling-us", 1000));
 const OUT = arg("out", path.join(TOOLING, "profile-artifacts", String(Date.now())));
-const CHROME = process.env.FACILIS_CHROME || path.join(TOOLING, "browser/chrome/chrome");
-const SYSROOT = process.env.FACILIS_BROWSER_SYSROOT || path.join(TOOLING, "browser/sysroot");
-const FONTCONFIG = process.env.FACILIS_FONTCONFIG || path.join(TOOLING, "browser/fonts.conf");
 const T0 = Date.now();
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const sinceT0 = () => Date.now() - T0;
@@ -131,7 +129,6 @@ async function main() {
   log("profile " + profileMode);
   const dev = await ensureDevServer();
   log("studio " + dev.url);
-  if (!fs.existsSync(CHROME)) throw new Error("chrome not found: " + CHROME + " (run scripts/dev/fetch-browser.sh)");
   // A backgrounded headless page must not be timer-throttled: the numbers are the point.
   const flags = JSON.parse(process.env.FACILIS_CHROME_FLAGS_JSON || "[]");
   for (const flag of ["--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows"]) {
@@ -140,6 +137,7 @@ async function main() {
   process.env.FACILIS_CHROME_FLAGS_JSON = JSON.stringify(flags);
 
   let chrome = null;
+  let client = null;
   let page = null;
   let tracker = null;
   let sampler = null;
@@ -155,19 +153,20 @@ async function main() {
   let stallBusy = false;
 
   try {
+    // The profiler needs flattened CDP sessions that Puppeteer's page API does not expose,
+    // so the browser is launched with a WebSocket endpoint and profiled over the raw client.
     chrome = await launchChrome({
-      chrome: CHROME,
+      pipe: false,
       profileDir,
       homeDir: path.join(OUT, "home"),
-      sysroot: fs.existsSync(SYSROOT) ? SYSROOT : "",
-      fontconfigFile: fs.existsSync(FONTCONFIG) ? FONTCONFIG : "",
     });
-    tracker = createCpuTracker(chrome.client, { outDir: OUT, samplingUs: SAMPLING_US });
-    chrome.client.on((message) => {
+    client = await connect(chrome.browser.wsEndpoint());
+    tracker = createCpuTracker(client, { outDir: OUT, samplingUs: SAMPLING_US });
+    client.on((message) => {
       if (message.method === "Debugger.paused") paused.set(message.sessionId, message.params);
     });
     pageOpenWall = Date.now();
-    page = await openPage(chrome.client, dev.url);
+    page = await openPage(client, dev.url);
     await tracker.trackPage(page.sessionId, dev.url);
     log("page open, profilers on");
 
@@ -203,7 +202,7 @@ async function main() {
         snapshot.diagUnavailable = shortError(caught);
       }
       try {
-        snapshot.stacks = await probeStacks(chrome.client, paused, tracker.targets());
+        snapshot.stacks = await probeStacks(client, paused, tracker.targets());
       } catch (caught) {
         snapshot.stacksError = shortError(caught);
       }
@@ -363,7 +362,7 @@ async function main() {
     });
     console.log("\n" + text + "\n");
     if (chrome) {
-      chrome.client.close();
+      client?.close();
       await chrome.stop(1_000);
     }
     stopDevServer(dev.child);

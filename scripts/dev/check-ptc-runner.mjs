@@ -7,7 +7,7 @@
 // Proves: the result comes back, the tool RPC round-trips, the worker's fetch is blocked
 // by CSP, a program that would loop for >30s is killed by the timeout guard, the iframe
 // main thread keeps relaying while the worker is stuck, and a fresh sandbox works after a
-// termination. Needs the repo Chromium (pnpm ide:browser, docs/DEV.md).
+// termination. Needs Chrome for Testing (pnpm ide:browser, docs/DEV.md).
 //
 // Usage: node scripts/dev/check-ptc-runner.mjs
 // Exit code 0 = every check passed.
@@ -16,14 +16,11 @@ import { createServer } from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { launchChrome, openPage } from "./cdp.mjs";
+import { launchChrome, openPage } from "./puppeteer.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const RUNNER_PAGE = path.join(REPO_ROOT, "ide/public/ptc-runner.html");
 const TOOLING = process.env.FACILIS_TOOLING_DIR || "/tmp/facilis-dev";
-const CHROME = process.env.FACILIS_CHROME || path.join(TOOLING, "browser/chrome/chrome");
-const SYSROOT = process.env.FACILIS_BROWSER_SYSROOT || path.join(TOOLING, "browser/sysroot");
-const FONTCONFIG = process.env.FACILIS_FONTCONFIG || path.join(TOOLING, "browser/fonts.conf");
 const ARTIFACTS = path.join(TOOLING, "ptc-runner-check");
 const CSP = "default-src 'none'; script-src 'unsafe-inline'; worker-src blob:";
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -233,24 +230,17 @@ function startServer() {
 }
 
 async function main() {
-  if (!fs.existsSync(CHROME)) {
-    console.error("no Chromium at " + CHROME + "; run `pnpm ide:browser` first (docs/DEV.md).");
-    process.exit(2);
-  }
   fs.rmSync(ARTIFACTS, { recursive: true, force: true });
   const served = await startServer();
   console.log("serving " + served.url + " (CSP: " + CSP + ")");
   let report = null;
   let page = null;
   const chrome = await launchChrome({
-    chrome: CHROME,
     profileDir: path.join(ARTIFACTS, "profile"),
     homeDir: path.join(ARTIFACTS, "home"),
-    sysroot: fs.existsSync(SYSROOT) ? SYSROOT : "",
-    fontconfigFile: fs.existsSync(FONTCONFIG) ? FONTCONFIG : "",
   });
   try {
-    page = await openPage(chrome.client, served.url);
+    page = await openPage(chrome.browser, served.url);
     const until = Date.now() + 40000;
     while (Date.now() < until) {
       report = await page.evaluate("window.__PTC_CHECK__ || null");
@@ -258,11 +248,6 @@ async function main() {
       await sleep(200);
     }
   } finally {
-    try {
-      chrome.client.close();
-    } catch {
-      /* already gone */
-    }
     try {
       await chrome.stop(1_000);
     } catch {

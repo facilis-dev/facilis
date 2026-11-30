@@ -10,13 +10,13 @@
 // is the narrow shell's default too, and the Run control is exercised only far enough to
 // prove it ASKS before starting anything.
 import path from "node:path";
-import { openPage } from "./cdp.mjs";
+import { openPage } from "./puppeteer.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const PROJECT_DIR = "/home/user/projects/facilis-mobile-smoke";
 
-export async function runMobileChecks({ client, devUrl, check, ARTIFACTS }) {
+export async function runMobileChecks({ browser, devUrl, check, ARTIFACTS }) {
   const checks = [];
   const record = (ok, label, detail = "") => {
     check(ok, label, detail);
@@ -31,14 +31,11 @@ export async function runMobileChecks({ client, devUrl, check, ARTIFACTS }) {
     return false;
   };
 
-  const page = await openPage(client, devUrl);
-  await page.send("Emulation.setDeviceMetricsOverride", {
-    width: 390,
-    height: 844,
-    deviceScaleFactor: 3,
-    mobile: true,
+  // Emulated before the first load, not after: the run gate caches its answer at module
+  // evaluation (run-consent.ts), so a later override would still take the desktop path.
+  const page = await openPage(browser, devUrl, {
+    viewport: { width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
   });
-  await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
 
   const ready = await waitFor(
     page,

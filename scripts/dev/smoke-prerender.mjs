@@ -2,7 +2,7 @@
 // scaling size — 50 public static pages in a full-stack (todo template) project.
 //
 // Standalone gate, same shape as scripts/dev/smoke-multitab.mjs: own check() accumulator,
-// own dev server, raw CDP via scripts/dev/cdp.mjs (no Playwright), artifact retention via
+// own dev server, Puppeteer via scripts/dev/puppeteer.mjs, artifact retention via
 // scripts/dev/run-artifacts.mjs, exit 1 on any FAIL.
 //
 // Flow:
@@ -34,7 +34,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { stopGroup } from "../e2e-process.mjs";
 import { acquireBrowserLock, spawnSupervised } from "./browser-gate.mjs";
-import { launchChrome, openPage } from "./cdp.mjs";
+import { launchChrome, openPage } from "./puppeteer.mjs";
 import { pruneSmokeArtifacts } from "./run-artifacts.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -64,9 +64,6 @@ const KEEP_ARTIFACTS = process.argv.includes("--keep-artifacts");
 // A dev build installs the workspace packages locally by default (issue #41, D-196);
 // FACILIS_IDE_LOCAL_PACKAGES=0 runs against a pinned npm release instead.
 const LOCAL_PACKAGES = process.env.FACILIS_IDE_LOCAL_PACKAGES !== "0";
-const CHROME = process.env.FACILIS_CHROME || path.join(TOOLING, "browser/chrome/chrome");
-const SYSROOT = process.env.FACILIS_BROWSER_SYSROOT || path.join(TOOLING, "browser/sysroot");
-const FONTCONFIG = process.env.FACILIS_FONTCONFIG || path.join(TOOLING, "browser/fonts.conf");
 const PROJECT_NAME = "prerender-smoke";
 const PROJECT_ROOT = "/home/user/projects/" + PROJECT_NAME;
 const ROUTE_COUNT = 50;
@@ -598,14 +595,9 @@ async function main() {
 
   const dev = await startDevServer();
   console.log("studio url: " + dev.url);
-  if (!fs.existsSync(CHROME))
-    throw new Error("chrome not found: " + CHROME + " (run scripts/dev/fetch-browser.sh)");
   const chrome = await launchChrome({
-    chrome: CHROME,
     profileDir: path.join(ARTIFACTS, "profile"),
     homeDir: path.join(ARTIFACTS, "home"),
-    sysroot: fs.existsSync(SYSROOT) ? SYSROOT : "",
-    fontconfigFile: fs.existsSync(FONTCONFIG) ? FONTCONFIG : "",
   });
   const diagnostics = {
     routes: ROUTE_COUNT,
@@ -615,7 +607,7 @@ async function main() {
   };
   let page = null;
   try {
-    page = await openPage(chrome.client, dev.url);
+    page = await openPage(chrome.browser, dev.url);
 
     // ---- 1. boot + create the full-stack project through the dialog --------------------
     check(await waitFor(page, KERNEL_READY, BOOT_TIMEOUT_MS, "kernel"), "IDE kernel boots");
@@ -902,7 +894,6 @@ async function main() {
       // Evidence only.
     }
   } finally {
-    chrome.client.close();
     await chrome.stop(1_000);
     await stopDevServer(dev.child);
     lock.release();
