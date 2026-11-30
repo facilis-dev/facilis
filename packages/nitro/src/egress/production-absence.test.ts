@@ -5,7 +5,7 @@
  * through the CLI path (createBuilder + buildApp, the one that runs Nitro's buildApp hook) and
  * greps the emitted artifact for the adapter's marker and its install function.
  *
- * The IDE-origin variable name is deliberately not asserted here any more: since D-232 the
+ * The IDE-origin variable name is deliberately not asserted here any more: since D-233 the
  * runtime-env resolver names it to ignore it (it is framework plumbing, not app config), so
  * the string can appear in a production boot that never reads it. The marker and the install
  * function are what "no adapter" means.

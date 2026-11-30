@@ -1,12 +1,12 @@
 # 📘 Facilis — Full Specification
 
-**Version:** 1.51 (the IDE's egress seam as framework plumbing, D-231/D-232)
+**Version:** 1.51 (the IDE's egress seam as framework plumbing, D-232/D-233)
 **Status:** Phases 0–4 are complete and verified (headless suites + the browser harness, `pnpm ide:smoke`); Phase 5 is retired (D-131) and Phase 6 (polish + demo) is in progress; Phase 7+ is the post-MVP backlog. The current state is in [`STATUS.md`](./STATUS.md); the phase table is §12.
 **Purpose:** Single source of truth for development
 
 **Changelog:**
 
-- v1.51 — The IDE's egress seam stays out of app config (D-231/D-232, issue #267). The two
+- v1.51 — The IDE's egress seam stays out of app config (D-232/D-233, issue #267). The two
   bridge strings D-229 defines moved to `packages/core/src/egress-origin.ts`, exported as
   `@facilis.dev/core/egress-origin`: an import-free module the IDE reads instead of the root
   barrel, whose `route.ts`/`sudo.ts` re-exports reach `@facilis.dev/db` and pulled Drizzle and
@@ -726,7 +726,7 @@ export type {
 
 **Browser-safe subpaths.** The root barrel re-exports `route.ts`/`sudo.ts`, whose values come
 from `@facilis.dev/db`, and `./config` imports zod, so a browser bundle must not import either
-(D-231). The modules a browser needs are exposed directly: `@facilis.dev/core/i18n`, and
+(D-232). The modules a browser needs are exposed directly: `@facilis.dev/core/i18n`, and
 `@facilis.dev/core/egress-origin` (the D-229 bridge strings, import-free). `ide/src` imports
 the egress strings from that subpath; `ide/src/browser-graph.test.ts` walks the IDE's import
 closure and fails on any `packages/db` module, unresolved `@facilis.dev/*` specifier or `node:`
@@ -1623,7 +1623,7 @@ pointing at `public`.
 
 **The boot validates `process.env` against the declarations (D-224).** A `FACILIS_*` name that
 maps to no `runtime` key is a fatal boot error, except the names the framework itself injects:
-the build-only switches and `FACILIS_IDE_ORIGIN`, the IDE's dev-only bridge origin (D-232).
+the build-only switches and `FACILIS_IDE_ORIGIN`, the IDE's dev-only bridge origin (D-233).
 They stay out of `runtime`, so an app can neither read nor shadow them.
 
 ### 7.2 `BlockManifest`

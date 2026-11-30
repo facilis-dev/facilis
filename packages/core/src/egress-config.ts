@@ -14,7 +14,7 @@ import { z } from "zod";
  * production boot installs nothing (D-229).
  */
 
-// The two bridge strings live in their own browser-safe module (D-231) and are re-exported
+// The two bridge strings live in their own browser-safe module (D-232) and are re-exported
 // here so every existing import path keeps working.
 export { EGRESS_BRIDGE_PREFIX, EGRESS_ORIGIN_ENV } from "./egress-origin.ts";
 
