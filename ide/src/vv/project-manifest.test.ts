@@ -1,7 +1,7 @@
 // The manifest env seam (D-229): the IDE origin must reach the project's dev-server
 // process, or the dev-only egress bridge cannot rewrite a declared call to it.
 import { afterEach, describe, expect, it } from "vitest";
-import { EGRESS_ORIGIN_ENV } from "@facilis.dev/core";
+import { EGRESS_ORIGIN_ENV } from "@facilis.dev/core/egress-origin";
 import { withIdeOrigin, type ProjectManifest } from "./project-manifest";
 
 const MANIFEST: ProjectManifest = {

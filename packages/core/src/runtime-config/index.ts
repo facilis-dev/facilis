@@ -16,7 +16,6 @@ export type {
 } from "./schema.ts";
 export {
   assertNoRuntimeProblems,
-  BUILD_ONLY_ENV,
   ENV_PREFIX,
   envNameFor,
   formatRuntimeProblems,
@@ -27,6 +26,7 @@ export {
   resolveRuntimeConfig,
   runtimeEnv,
 } from "./resolve.ts";
+export { BUILD_ONLY_ENV, FRAMEWORK_ENV } from "./ignored-env.ts";
 export type {
   EnvLike,
   RuntimeConfigProblem,

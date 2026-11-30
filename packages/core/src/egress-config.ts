@@ -14,19 +14,9 @@ import { z } from "zod";
  * production boot installs nothing (D-229).
  */
 
-/**
- * Where the IDE origin mounts the dev-only bridge (D-229). The project's adapter rewrites a
- * declared call to `<ide-origin><prefix>/<target-id>/<path>`; the IDE middleware owns exactly
- * that namespace, so both halves must agree on this string.
- */
-export const EGRESS_BRIDGE_PREFIX = "/__facilis/dev/egress";
-
-/**
- * The environment variable that carries the IDE origin into the project's dev-server process
- * (D-229). The IDE merges it into the run manifest's `env`, the kernel hands that to the run
- * shell, so the project's `process.env` has it with no vendor change.
- */
-export const EGRESS_ORIGIN_ENV = "FACILIS_IDE_ORIGIN";
+// The two bridge strings live in their own browser-safe module (D-232) and are re-exported
+// here so every existing import path keeps working.
+export { EGRESS_BRIDGE_PREFIX, EGRESS_ORIGIN_ENV } from "./egress-origin.ts";
 
 /** The methods a target may allow. `OPTIONS` is listed because a custom preflight is legal. */
 export const EGRESS_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] as const;

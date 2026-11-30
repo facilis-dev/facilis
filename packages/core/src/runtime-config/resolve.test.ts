@@ -107,6 +107,15 @@ describe("resolveRuntimeConfig", () => {
     expect(problems).toEqual([]);
   });
 
+  it("ignores the IDE's egress origin, which the framework injects (D-229)", () => {
+    const { runtime, problems } = resolveRuntimeConfig({
+      runtime: { logLevel: "info" },
+      env: { FACILIS_IDE_ORIGIN: "https://studio.acme.example" },
+    });
+    expect(problems).toEqual([]);
+    expect(runtime).not.toHaveProperty("ideOrigin");
+  });
+
   it("refuses to invent a value for a key the app never declared", () => {
     const { runtime } = resolveRuntimeConfig({ runtime: {}, env: { FACILIS_LOG_LEVEL: "debug" } });
     expect(runtime).not.toHaveProperty("logLevel");
