@@ -15,8 +15,8 @@ postinstall of the `puppeteer` dependency fetches the build pinned in `package.j
 it under `~/.cache/puppeteer` and is enabled in `pnpm-workspace.yaml` (`allowBuilds:
 puppeteer: true`). There is **no install script, no apt, no sysroot, no custom browser
 directory**: a gate runs on the host it was started on and needs what any Chrome needs — its
-shared libraries and a font. `FACILIS_CHROME` points the gates at a browser that is already
-installed (the system Chrome, a pinned copy) instead of Puppeteer's. CI skips the download
+shared libraries and a font. Choosing a different binary is Puppeteer's
+`PUPPETEER_EXECUTABLE_PATH`, not a variable of ours: the gates pass no `executablePath` at all. CI skips the download
 (`PUPPETEER_SKIP_DOWNLOAD=true`) because no gate runs there. Chrome is launched with
 `pipe: true`, so the DevTools pipe doubles as a liveness pipe: the browser exits with the
 gate, including under SIGKILL, where no `finally` can run. The raw CDP client stays only for

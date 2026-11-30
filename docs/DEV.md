@@ -163,10 +163,10 @@ both; a minimal image must provide them. **Fonts are load-bearing**: with none i
 line box has zero height, the UI renders blank, and even `element.innerText` returns `""`.
 
 Point the gates at a browser that is already installed instead (the system Chrome, a pinned
-copy):
+copy) with Puppeteer's own variable — there is no Facilis-specific knob:
 
 ```bash
-FACILIS_CHROME=/usr/bin/google-chrome pnpm ide:smoke
+PUPPETEER_EXECUTABLE_PATH=/usr/bin/google-chrome pnpm ide:smoke
 ```
 
 Chrome is launched with `--no-sandbox`, `--disable-gpu` and `--disable-dev-shm-usage` (the
@@ -328,7 +328,7 @@ layout to the operator (`scripts/dev/run-artifacts.mjs`).
 | `FACILIS_WRITE_TIMEOUT_MS` | `45000` | budget for each A8/A9 write-and-observe check |
 | `FACILIS_REBOOT_TIMEOUT_MS` | `120000` | budget for the A12 reboot/restore check |
 | `FACILIS_PROFILE_DIR` | unset (throwaway profile) | reuse one browser profile across local runs — OPFS keeps the package manager store and depcache, so iterations after the first skip the cold install. Never for CI/verdicts |
-| `FACILIS_CHROME` | Puppeteer's Chrome for Testing | drive another browser binary (system Chrome, a pinned copy) |
+| `PUPPETEER_EXECUTABLE_PATH` | Puppeteer's Chrome for Testing | Puppeteer's standard override: drive another browser binary (system Chrome, a pinned copy) |
 | `SMOKE_DEADLINE_MS` | `900000` | hard ceiling for the whole gate; on expiry it writes the report and exits 124 |
 | `SMOKE_SUITE_<NAME>_TIMEOUT_MS` | per suite (see `smoke-suites.mjs`) | budget for one suite; a timeout aborts the run |
 | `CDP_TIMEOUT_MS` | `30000` | budget for one Chrome DevTools Protocol request |

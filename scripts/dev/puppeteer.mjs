@@ -19,6 +19,7 @@
  * Chrome is launched with `pipe: true`: the DevTools pipe doubles as a liveness pipe, so Chrome
  * exits when this process dies — including SIGKILL, where no `finally` can run.
  */
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -137,6 +138,53 @@ function watchChildTargets(browser, collectors) {
 }
 
 /**
+ * A launch failure is either "no browser" or "browser cannot start on this host". The second one
+ * hides: with `pipe: true` a child that cannot even `exec` surfaces as `Target closed` on a
+ * protocol call, and the real diagnosis (a missing shared library) exists only in its stderr.
+ * Both are host setup, so name the fix instead of passing Puppeteer's message through.
+ */
+async function withLaunchHint(error) {
+  const message = String(error?.message ?? error);
+  if (/Could not find Chrome/i.test(message)) {
+    return new Error(
+      "Chrome for Testing is not installed: run `pnpm install` (Puppeteer downloads the build\n" +
+        "pinned in package.json), or set PUPPETEER_EXECUTABLE_PATH to a Chrome binary.\n" +
+        message,
+      { cause: error },
+    );
+  }
+  const missing = await missingLibrary();
+  if (!missing) return error;
+  return new Error(
+    "Chrome is installed but cannot start on this host — it is missing a shared library:\n" +
+      `  ${missing}\n` +
+      "Install the platform's Chrome dependencies (docs/DEV.md section 3), or set\n" +
+      "PUPPETEER_EXECUTABLE_PATH to a browser that runs; `ldd <chrome binary>` lists every gap.\n" +
+      message,
+    { cause: error },
+  );
+}
+
+/** Ask the binary itself: only a broken host answers with a shared-library line. */
+async function missingLibrary() {
+  // Puppeteer resolves the same two sources: the env override, else the downloaded build.
+  const binary = process.env.PUPPETEER_EXECUTABLE_PATH ?? (await puppeteer.executablePath());
+  if (!binary) return null;
+  try {
+    execFileSync(binary, ["--version"], { stdio: "pipe", timeout: 15_000 });
+    return null;
+  } catch (probe) {
+    const stderr = String(probe?.stderr ?? "");
+    return (
+      stderr
+        .split("\n")
+        .find((line) => /shared librar|shared object file/.test(line))
+        ?.trim() ?? null
+    );
+  }
+}
+
+/**
  * Launch Chrome for Testing. The returned handle mirrors the old raw-CDP one: `child` feeds the
  * run registry, `stop()` is the graceful teardown, `browser` is what the page helpers take.
  */
@@ -156,8 +204,10 @@ export async function launchChrome(options = {}) {
 
   let browser;
   try {
+    // No `executablePath`: Puppeteer resolves the binary itself — `PUPPETEER_EXECUTABLE_PATH`
+    // when that is set, otherwise the build its own postinstall downloaded. One knob, and it is
+    // Puppeteer's, so there is nothing of ours left to keep in step with it.
     browser = await puppeteer.launch({
-      executablePath: process.env.FACILIS_CHROME || undefined,
       pipe,
       headless: true,
       userDataDir,
@@ -166,15 +216,7 @@ export async function launchChrome(options = {}) {
       timeout: timeoutMs,
     });
   } catch (error) {
-    if (/Could not find Chrome/i.test(String(error?.message))) {
-      throw new Error(
-        "Chrome for Testing is not installed: run `pnpm install` (Puppeteer downloads\n" +
-          "the build pinned in package.json).\n" +
-          error.message,
-        { cause: error },
-      );
-    }
-    throw error;
+    throw await withLaunchHint(error);
   }
 
   const collectors = collectorsFor(browser);
