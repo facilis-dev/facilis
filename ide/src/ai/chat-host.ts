@@ -23,6 +23,7 @@ import { createGitCheckpoint } from "./git-checkpoint";
 import type { GitSafety } from "./types";
 import { ChatStore } from "./chat-store";
 import { createAnalyzerSyntaxChecker } from "./analyzer-syntax";
+import { createDevLogAccess } from "./dev-log-access";
 import { createGitAccess } from "./git-access";
 import { createGraphAccess } from "./graph-access";
 import { createGraphViewAccess } from "./graph-view-access";
@@ -247,6 +248,15 @@ function chatHost(controller: IdeController, mcp: McpSession): ChatHost {
       root: () => projectRoot(controller),
       status: (root) => devServerStatus(root, previewDevServerFacts(controller, root)),
       start: (root) => controller.runProject(root),
+    }),
+    // #258: the dev server's own output — the same bytes its run terminal renders. The
+    // controller stays untouched (it is at its file-length ratchet), so the seam reads the
+    // terminal session directly and answers data when nothing ran.
+    devLogs: createDevLogAccess({
+      root,
+      kernelReady: () => controller.getSnapshot().kernelReady,
+      tail: (rootPath, maxLines, maxChars) =>
+        controller.terminals.tailLog(rootPath, maxLines, maxChars),
     }),
     // D-171: the graph's visible view, so a program can focus it, search it and screenshot it.
     graphView: createGraphViewAccess(controller),

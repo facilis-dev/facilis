@@ -187,6 +187,7 @@ confined to the project root, and go through one policy function.
 | `preview_open` | `{ path }` | navigates the preview to a route (reloads) |
 | `preview_wait` | `{ selector?, ms? }` | waits for an element or a delay |
 | `preview_screenshot` | `{}` | JPEG of the page (html2canvas): shown to the user, sent to vision models (D-112) |
+| `dev_logs` | `{ lines? }` | the dev server's own output: the tail the run terminal renders (≤ 200 lines / 32 KB, ANSI-free, redacted) as `{ running, lines, truncated }`; read-only, no restart or kill (D-236) |
 | `graph_state` | `{}` | project graph: nodes (kind, label, position), edges (with manual bend), markdown notes, visibility (D-126) |
 | `graph_arrange` | `{ moves?, curves?, notes?, delete_notes?, hidden_edges?, collapsed? }` | applies a validated, capped arrangement to the committed graph state; the open panel reloads (D-126) |
 | `graph_highlight` | `{ nodes?, edges?, zoom? }` | focuses visible node/edge ids on the canvas (empty clears), opens the graph tab (D-171) |

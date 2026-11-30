@@ -192,6 +192,27 @@ describe("buildSystemPrompt with the PTC runtime", () => {
     );
   });
 
+  it("teaches the dev-server log only when dev_logs is registered", () => {
+    const devLogs = {
+      name: "dev_logs",
+      signature: "dev_logs({ lines? })",
+      description: "Tail of the dev-server output.",
+    };
+    const prompt = buildSystemPrompt(context({ tools: [...TOOLS, devLogs] }));
+    expect(prompt).toContain("## The dev server's own output (dev_logs)");
+    for (const token of [
+      "preview_state is not running",
+      "before asking the user to Run",
+      "read-only",
+      "truncated",
+    ]) {
+      expect(prompt).toContain(token);
+    }
+    expect(buildSystemPrompt(context({ tools: TOOLS }))).not.toContain(
+      "## The dev server's own output (dev_logs)",
+    );
+  });
+
   it("teaches how to get past the app's own login", () => {
     const preview = {
       name: "preview_state",

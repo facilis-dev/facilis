@@ -17,6 +17,7 @@ import { GRAPH_EDGE_KINDS } from "@/facilis/graph-layout";
 
 import type { GraphAccess } from "../graph-access";
 import type { PatchValidationHost } from "../patch-validation";
+import { createDevLogHandlers, type DevLogToolHost } from "./dev-log-tools";
 import { createGitHandlers } from "./git-tools";
 import { createGraphViewHandlers } from "./graph-view-tools";
 import { PtcToolError, type PtcJson } from "./protocol";
@@ -232,10 +233,11 @@ export function createGraphHandlers(access: GraphAccess): Record<string, Runtime
  * the newest such family and the router must stay under the 300-line source limit.
  */
 export function createRuntimeToolHandlers(
-  host: PatchValidationHost & TypecheckToolHost,
+  host: PatchValidationHost & TypecheckToolHost & DevLogToolHost,
 ): Readonly<Record<string, RuntimeToolHandler>> {
   return {
     ...(host.typecheck === undefined ? {} : createTypecheckHandlers(host.typecheck)),
+    ...(host.devLogs === undefined ? {} : createDevLogHandlers(host.devLogs)),
     ...(host.preview === undefined ? {} : createPreviewHandlers(host.preview)),
     ...(host.graph === undefined ? {} : createGraphHandlers(host.graph)),
     ...(host.graphView === undefined ? {} : createGraphViewHandlers(host.graphView)),

@@ -8,6 +8,7 @@ import { fetchManifest } from "@/facilis/manifest-client";
 
 import { validatePatchesWithHost, type PatchValidationHost } from "../patch-validation";
 import { argsOf, optionalInteger, optionalString, refuse, throwIfAborted, type Args } from "./args";
+import type { DevLogToolHost } from "./dev-log-tools";
 import { createRuntimeToolHandlers, type RuntimeToolHandler } from "./graph-tools";
 import {
   assertReadablePath,
@@ -234,7 +235,7 @@ function patchesArg(value: unknown): FilePatch[] {
 }
 
 export function createToolRouter(
-  host: PatchValidationHost & WriteToolHost & TypecheckToolHost,
+  host: PatchValidationHost & WriteToolHost & TypecheckToolHost & DevLogToolHost,
 ): PtcToolExecutor {
   let facts: Promise<Analysis> | null = null;
   const analysis = (): Promise<Analysis> =>

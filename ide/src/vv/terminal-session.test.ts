@@ -6,12 +6,8 @@
 
 import { describe, expect, it, vi } from "vitest";
 import type { KernelBridge } from "./kernel";
-import {
-  TerminalSession,
-  type TerminalHost,
-  type TerminalMeta,
-  type TerminalPatch,
-} from "./terminal-session";
+import { TerminalSession } from "./terminal-session";
+import type { TerminalHost, TerminalMeta, TerminalPatch } from "./terminal-types";
 
 // xterm needs a DOM to render; the session logic under test only drives the entry
 // lifecycle, so a headless stub stands in for the real terminal + fit addon.
@@ -127,5 +123,61 @@ describe("TerminalSession panel visibility (D-124)", () => {
     expect(state.panelTab).toBe("console");
     expect(state.panelCollapsed).toBe(true);
     expect(posts.some((p) => p.type === "term-close")).toBe(true);
+  });
+});
+
+describe("dev-server log tail (#258)", () => {
+  const ROOT = "/home/user/projects/alpha";
+
+  it("keeps the run shell's output for its project root", () => {
+    const { bridge } = makeBridge();
+    const { host } = makeHost(true);
+    const session = new TerminalSession(bridge, host);
+    const run = session.newShellTerminal({ cwd: ROOT, run: "npm run dev", activate: false });
+    session.writeTo(run, "VITE v8.3.5  ready in 412 ms\r\n");
+    session.writeTo(run, "[vite] Internal server error: Failed to resolve import\r\n");
+
+    const tail = session.tailLog(ROOT, 10, 1_000);
+    expect(tail).toMatchObject({ running: true, truncated: false });
+    expect(tail?.lines.join("\n")).toContain("Failed to resolve import");
+    // Another project's run is not this project's log.
+    expect(session.tailLog("/home/user/projects/beta", 10, 1_000)).toBeNull();
+  });
+
+  it("stays readable after the dev server exits, with running: false", () => {
+    const { bridge } = makeBridge();
+    const { host } = makeHost(true);
+    const session = new TerminalSession(bridge, host);
+    const run = session.newShellTerminal({ cwd: ROOT, run: "npm run dev", activate: false });
+    session.writeTo(run, "npm ERR! code ENOENT\r\n");
+    session.markExited(run, 1);
+
+    const tail = session.tailLog(ROOT, 10, 1_000);
+    expect(tail).toMatchObject({ running: false });
+    expect(tail?.lines.join("\n")).toContain("ENOENT");
+  });
+
+  it("reads the newest run for the root, not an older one", () => {
+    const { bridge } = makeBridge();
+    const { host } = makeHost(true);
+    const session = new TerminalSession(bridge, host);
+    const first = session.newShellTerminal({ cwd: ROOT, run: "npm run dev", activate: false });
+    session.writeTo(first, "first run\r\n");
+    session.closeTerminal(first);
+    const second = session.newShellTerminal({ cwd: ROOT, run: "npm run dev", activate: false });
+    session.writeTo(second, "second run\r\n");
+
+    expect(session.tailLog(ROOT, 10, 1_000)?.lines).toEqual(["second run"]);
+  });
+
+  it("keeps the console tab's kernel narration out of the dev-server log", () => {
+    const { bridge } = makeBridge();
+    const { host } = makeHost(true);
+    const session = new TerminalSession(bridge, host);
+    session.consoleWrite("kernel boot noise\r\n");
+    const run = session.newShellTerminal({ cwd: ROOT, run: "npm run dev", activate: false });
+    session.writeTo(run, "server output\r\n");
+
+    expect(session.tailLog(ROOT, 10, 1_000)?.lines).toEqual(["server output"]);
   });
 });
