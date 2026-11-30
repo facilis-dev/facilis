@@ -27,7 +27,8 @@ export const TOOL_SPECS: readonly PtcToolSpec[] = [
 
 /**
  * Tools that drive the running preview (D-111). They are registered only when the IDE has a
- * preview session; the handlers return `{ available: false }` while the app is not running.
+ * preview session; a call starts the app when nobody ever started it (D-231) and answers
+ * `{ available: false }` as data when it cannot run.
  */
 export const PREVIEW_TOOL_SPECS: readonly PtcToolSpec[] = [
   spec("preview_state", "preview_state()", "Running app: URL, title, viewport, visible text."),

@@ -3220,8 +3220,11 @@ phase-0 sandbox spike passed (`spikes/ptc-sandbox`, 21/21), the phase-1 chain an
 landed, and the runtime is the chat's only mode (D-103); the eval corpus and the browser matrix
 remain. D-111 adds the running-app preview tools (`preview_state`/`console`/`network`/`dom`/
 `click`/`fill`/`open`/`wait`/`screenshot`): the page's chobitsu CDP backend is the transport;
-they observe or reproduce runtime failures but never write the project. A screenshot is shown in
-the activity row and sent to the model only for a `vision` preset (D-112); the user's own
+they observe or reproduce runtime failures but never write the project. D-231 makes the first
+preview call of a tab start the app through Run's own path when nobody ever started it in that
+tab (bounded wait, the failure as data, a server the user stopped never restarted), so a
+verification loop needs no Run round trip. A screenshot is shown in the activity row and sent to
+the model only for a `vision` preset (D-112); the user's own
 screenshot pasted into the composer with Ctrl+V follows the same wire path (D-113). D-126 added
 the project-graph family (`graph_state`/`graph_arrange`): the graph is diagram state, so it is
 written directly and is not source. D-171 adds the graph-view tools (`graph_highlight`/

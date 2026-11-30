@@ -2,7 +2,7 @@
 
 # Decision index
 
-228 decisions, one file each (`D-0NN-<slug>.md`). The reading guide and the
+229 decisions, one file each (`D-0NN-<slug>.md`). The reading guide and the
 open items are in [`../DECISIONS.md`](../DECISIONS.md); a `D-0NN` reference anywhere resolves to
 the file whose name starts with that ID.
 
@@ -236,3 +236,4 @@ the file whose name starts with that ID.
 | [D-228](./D-228-the-first-turn-asks-a-one-time-brief-preset-role-scope-and-docs.md) | The first turn asks a one-time brief: preset, role scope, and docs | accepted | 2026-11-29 |
 | [D-229](./D-229-a-dev-only-egress-bridge-for-declared-server-side-calls.md) | A dev-only egress bridge for declared server-side calls | accepted | 2026-11-29 |
 | [D-230](./D-230-the-assistant-checks-types-with-the-ides-pinned-compiler-in-no-emit.md) | The assistant checks types with the IDE's pinned compiler, in no-emit mode | accepted | 2026-11-29 |
+| [D-231](./D-231-a-preview-call-starts-the-app-when-nobody-ever-started-it.md) | A preview call starts the app when nobody ever started it | accepted | 2026-11-29 |

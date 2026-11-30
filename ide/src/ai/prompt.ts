@@ -60,7 +60,7 @@ const PREVIEW_PROMPT = [
   "- The form's fields are in the page's own source (usually src/pages/login.tsx or register.tsx); generated inputs often have no name attribute, so select them by type or label.",
   "- An OAuth/SSO or two-factor step lives outside the preview frame: ask the user to complete it, then continue.",
   "- A redirect to the login route means the session ended: log in again before reporting the page as broken.",
-  '- { "available": false } means the app is not running: ask the user to Run it and retry; never guess the runtime state.',
+  '- The IDE starts the app for you when it was never started in this tab: do not ask the user to press Run. A { "available": false, "phase": "stopped" } result means the user stopped it: ask them to Run it, then retry. Any other { "available": false } carries the failure (or that it is still starting) as data: read it before proposing a fix, and never guess the runtime state.',
 ].join("\n");
 
 /** Teaches the project-graph tools when the host registers them (D-126/D-171). */
