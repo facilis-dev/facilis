@@ -508,30 +508,39 @@ export async function runPanelChecks({ page, check, ARTIFACTS }) {
   await sleep(1000);
   // The narrow shell can land on Preview when the viewport shrinks, and a late preview status
   // can re-open it: collapse it until the Code surface sticks, then re-open the graph tab.
+  // A late preview status can re-open Preview after the Code click, leaving the graph
+  // mounted but zero-sized while the screenshot still shows the app. Re-select the Code
+  // surface until the canvas actually owns its box instead of assuming one click sticks;
+  // the panel suite then fails only if the surface is genuinely broken.
+  let mobileOverview = null;
   for (let attempt = 0; attempt < 5; attempt++) {
     await page.evaluate("window.__ide.togglePreview(false)");
+    await sleep(250);
+    await page.evaluate(
+      "(() => { const b = document.querySelectorAll('[data-slot=\"mobile-shell-nav\"] button')[1]; if (b) b.click(); })()",
+    );
     await sleep(300);
-    if (await page.evaluate("window.__ide.getSnapshot().previewCollapsed")) break;
+    const codeSurface = await page.evaluate(
+      "(() => { const b = document.querySelectorAll('[data-slot=\"mobile-shell-nav\"] button')[1];" +
+        " return !!b && b.getAttribute('aria-pressed') === 'true' && window.__ide.getSnapshot().previewCollapsed; })()",
+    );
+    if (!codeSurface) continue;
+    await page.evaluate("window.__ide.openProjectGraph()");
+    await waitFor(
+      page,
+      "Boolean(document.querySelector('[data-testid=\"project-graph-canvas\"] canvas'))",
+      10000,
+    );
+    await sleep(400);
+    await page.evaluate(OVERVIEW_CLICK);
+    mobileOverview = await waitForGraphState(
+      page,
+      (state) => state.mode === "overview" && state.painted > 0,
+      5000,
+    );
+    if (mobileOverview.root !== null && mobileOverview.rootBox.width >= 120) break;
   }
-  // The narrow shell remembers its surface and may still be on Preview; the graph checks
-  // below read the Code surface, so select it explicitly instead of depending on last state.
-  await page.evaluate(
-    "document.querySelectorAll('[data-slot=\"mobile-shell-nav\"] button')[1].click()",
-  );
-  await sleep(300);
-  await page.evaluate("window.__ide.openProjectGraph()");
-  await waitFor(
-    page,
-    "Boolean(document.querySelector('[data-testid=\"project-graph-canvas\"] canvas'))",
-    15000,
-  );
-  await sleep(500);
-  await page.evaluate(OVERVIEW_CLICK);
-  const mobileOverview = await waitForGraphState(
-    page,
-    (state) => state.mode === "overview" && state.painted > 0,
-    15000,
-  );
+  mobileOverview ??= await graphSnapshot(page);
   console.log("mobile overview: " + JSON.stringify(mobileOverview));
   record(
     mobileOverview.root !== null &&
