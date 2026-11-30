@@ -193,6 +193,18 @@ export const TYPECHECK_TOOL_SPECS: readonly PtcToolSpec[] = [
 ];
 
 /**
+ * The dev server's own output (#258, D-236): the tail the run terminal already renders,
+ * read-only and bounded. Registered only when the IDE has a terminal session to read.
+ */
+export const DEV_LOG_TOOL_SPECS: readonly PtcToolSpec[] = [
+  spec(
+    "dev_logs",
+    "dev_logs({ lines? })",
+    "Tail of the dev-server output the terminal shows (≤ 200 lines / 32 KB, ANSI-free, secrets redacted) plus whether it is running: read it before asking the user to Run.",
+  ),
+];
+
+/**
  * The specs to advertise: the base tools plus the families whose runtime seam exists. Kept here
  * so the router stays under the 300-line limit and the prompt receives exactly the tools the
  * handlers can dispatch.
@@ -204,6 +216,7 @@ export function advertisedSpecs(
   hasWeb: boolean,
   hasWrites: boolean,
   hasTypecheck: boolean,
+  hasDevLogs: boolean,
 ): readonly PtcToolSpec[] {
   return [
     ...TOOL_SPECS,
@@ -213,6 +226,7 @@ export function advertisedSpecs(
     ...(hasWeb ? WEB_TOOL_SPECS : []),
     ...(hasWrites ? WRITE_TOOL_SPECS : []),
     ...(hasTypecheck ? TYPECHECK_TOOL_SPECS : []),
+    ...(hasDevLogs ? DEV_LOG_TOOL_SPECS : []),
   ];
 }
 
@@ -224,6 +238,7 @@ export function advertisedFor(host: {
   readonly web?: unknown;
   readonly writes?: unknown;
   readonly typecheck?: unknown;
+  readonly devLogs?: unknown;
 }): readonly PtcToolSpec[] {
   return advertisedSpecs(
     host.preview !== undefined,
@@ -232,10 +247,12 @@ export function advertisedFor(host: {
     host.web !== undefined,
     host.writes !== undefined,
     host.typecheck !== undefined,
+    host.devLogs !== undefined,
   );
 }
 
 export const ALL_TOOL_SPECS: readonly PtcToolSpec[] = advertisedSpecs(
+  true,
   true,
   true,
   true,

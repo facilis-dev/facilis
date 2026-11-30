@@ -3255,7 +3255,11 @@ remain. D-111 adds the running-app preview tools (`preview_state`/`console`/`net
 they observe or reproduce runtime failures but never write the project. D-231 makes the first
 preview call of a tab start the app through Run's own path when nobody ever started it in that
 tab (bounded wait, the failure as data, a server the user stopped never restarted), so a
-verification loop needs no Run round trip. A screenshot is shown in the activity row and sent to
+verification loop needs no Run round trip. D-236 adds `dev_logs`: the tail of the dev server's
+own output — the same chunks its run terminal renders, kept in a bounded ring and read as a
+capped tail (≤ 200 lines / 32 KB), ANSI-free and secret-redacted — plus whether the server is
+running, so a boot or compile failure is read from the log instead of guessed; it is read-only
+and never restarts or kills a server. A screenshot is shown in the activity row and sent to
 the model only for a `vision` preset (D-112); the user's own
 screenshot pasted into the composer with Ctrl+V follows the same wire path (D-113). D-126 added
 the project-graph family (`graph_state`/`graph_arrange`): the graph is diagram state, so it is

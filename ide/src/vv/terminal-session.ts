@@ -2,54 +2,16 @@
 // xterm entries, their Process Worker lifecycle and the kernel protocol; the
 // controller keeps the panel/tab snapshot (via TerminalHost) and the run phases.
 
-import type { Terminal } from "@xterm/xterm";
-import type { FitAddon } from "@xterm/addon-fit";
 import type { KernelBridge } from "./kernel";
+import { TerminalLog } from "./terminal-log";
+import type { TermEntry, TerminalHost, TerminalPatch } from "./terminal-types";
 import { terminalSize, wireTerminalResize } from "./terminal-size";
 import { createXterm, termThemeFor, type UiTheme } from "./terminal-theme";
 
+// The panel's contracts moved out at the file-length limit; keep the one import site working.
+export type { TermEntry, TerminalHost, TerminalMeta, TerminalPatch } from "./terminal-types";
+
 const ESC = "\x1b[";
-
-export interface TerminalMeta {
-  id: string;
-  label: string;
-  kind: "console" | "shell";
-  alive: boolean;
-}
-
-/** One xterm tab: its terminal, fit addon and Process Worker state. */
-export interface TermEntry {
-  term: Terminal;
-  fit: FitAddon;
-  kind: "console" | "shell";
-  label: string;
-  demo: string | null;
-  cwd: string | null;
-  run: string | null; // explicit VV_RUN (created/opened project run shells)
-  pid: number | null;
-  alive: boolean;
-  started: boolean;
-  opened: boolean;
-  openedAt: number;
-  pendingInput: string[];
-}
-
-/** A snapshot patch owned by the terminal panel. */
-export interface TerminalPatch {
-  terminals?: TerminalMeta[];
-  activeTermId?: string | null;
-  panelTab?: "console" | "terminal" | "ports";
-  panelCollapsed?: boolean;
-}
-
-/** What the terminal runtime needs from the controller. */
-export interface TerminalHost {
-  patch(patch: TerminalPatch): void;
-  activeTermId(): string | null;
-  panelTab(): "console" | "terminal" | "ports";
-  activeFolderRoot(): string | null;
-  theme(): UiTheme;
-}
 
 export interface ShellTerminalOptions {
   defer?: boolean;
@@ -82,6 +44,29 @@ export class TerminalSession {
     return this.entries.has(id);
   }
 
+  /**
+   * The tail of the newest run shell for a project root (#258, D-236): the dev server's own
+   * output, alive or already exited. Null when this project never ran here.
+   */
+  tailLog(
+    root: string,
+    maxLines: number,
+    maxChars: number,
+  ): { running: boolean; lines: string[]; truncated: boolean } | null {
+    const entry = this.runEntry(root);
+    if (entry === undefined) return null;
+    const tail = entry.log.tail(maxLines, maxChars);
+    return { running: entry.alive, lines: tail.lines, truncated: tail.truncated };
+  }
+
+  private runEntry(root: string): TermEntry | undefined {
+    // Map insertion order is the tab order: the newest run for this root wins.
+    for (const entry of [...this.entries.values()].reverse()) {
+      if (entry.kind === "shell" && entry.run !== null && entry.cwd === root) return entry;
+    }
+    return undefined;
+  }
+
   consoleWrite(chunk: string) {
     this.entries.get("console")?.term.write(chunk);
   }
@@ -108,6 +93,7 @@ export class TerminalSession {
       opened: false,
       openedAt: 0,
       pendingInput: [],
+      log: new TerminalLog(),
     });
     this.order.push("console");
   }
@@ -148,6 +134,7 @@ export class TerminalSession {
       opened: false,
       openedAt: 0,
       pendingInput: [],
+      log: new TerminalLog(),
     };
     this.entries.set(id, entry);
     this.order.push(id);
@@ -268,6 +255,7 @@ export class TerminalSession {
     if (!t) return 0;
     const bootMs = t.openedAt ? performance.now() - t.openedAt : 0;
     if (t.openedAt) t.openedAt = 0;
+    t.log.append(chunk); // the same bytes, kept for the read-only dev-log tool (#258)
     t.term.write(chunk);
     return bootMs;
   }

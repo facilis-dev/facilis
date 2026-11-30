@@ -2,7 +2,7 @@
 
 # Decision index
 
-233 decisions, one file each (`D-0NN-<slug>.md`). The reading guide and the
+234 decisions, one file each (`D-0NN-<slug>.md`). The reading guide and the
 open items are in [`../DECISIONS.md`](../DECISIONS.md); a `D-0NN` reference anywhere resolves to
 the file whose name starts with that ID.
 
@@ -241,3 +241,4 @@ the file whose name starts with that ID.
 | [D-233](./D-233-the-ides-environment-is-framework-plumbing-not-app-config.md) | The IDE's environment is framework plumbing, not app config | accepted | 2026-11-29 |
 | [D-234](./D-234-the-browser-gates-run-on-puppeteers-chrome-for-testing.md) | The browser gates run on Puppeteer's Chrome for Testing | accepted | 2026-11-30 |
 | [D-235](./D-235-every-generated-project-ships-a-build-guide-a-design-contract-and-a.md) | Every generated project ships a build guide, a design contract and a docs set | accepted | 2026-11-30 |
+| [D-236](./D-236-the-dev-log-reads-the-tail-the-run-terminal-already-renders.md) | The dev log reads the tail the run terminal already renders | accepted | 2026-11-30 |

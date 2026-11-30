@@ -5,6 +5,7 @@
 
 import type { Analysis, FilePatch, SyntaxChecker } from "@facilis.dev/ai";
 import type { PatchBridge } from "@/facilis/apply-patch";
+import type { DevLogAccess } from "./dev-log-access";
 import type { GraphViewAccess } from "./graph-view-access";
 import type { PreviewAccess } from "./preview-access";
 import type { WebAccess } from "./web-access";
@@ -38,6 +39,8 @@ export interface ChatHost {
   syntaxChecker?(): SyntaxChecker | null;
   /** The running preview, when the IDE has one (D-111): the preview tools drive the app. */
   preview?: PreviewAccess;
+  /** The dev server's own output (#258): the tail its run terminal already renders. */
+  devLogs?: DevLogAccess;
   /** The visible project graph (D-171): highlight/paths/screenshot act on the panel's ids. */
   graphView?: GraphViewAccess;
   /** The deployment's web reach (D-175): absent when the build has no web family. */

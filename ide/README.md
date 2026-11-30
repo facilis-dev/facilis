@@ -146,6 +146,9 @@ immediately.
     only the sidebar/preview toggles plus a Run/Stop twin. `runProject` no longer opens the
     panel or focuses a terminal; a failed start is reported in the status bar and in the empty
     preview (`PreviewEmptyState.tsx`), and `stopRun` closes only the terminal a run created.
+    The run terminal's bytes are also the dev-log source: `TerminalSession` keeps a bounded ring
+    of what it renders (`src/vv/terminal-log.ts`) for the read-only `dev_logs` tool (#258, D-236),
+    so a failed boot is explained from the server's own words rather than a Run round trip.
 
 Everything else is byte-identical to upstream at the pinned commit (`diff -r` with
 `vendor/vivari/packages/studio` shows exactly the files above).

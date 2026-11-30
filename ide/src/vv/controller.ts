@@ -220,7 +220,7 @@ export const DEMOS: DemoOption[] = [
   { id: "nest", title: "NestJS", runLabel: "npm run start:dev" },
 ];
 
-export type { TerminalMeta } from "./terminal-session";
+export type { TerminalMeta } from "./terminal-types";
 
 export interface PortInfo {
   port: number;
