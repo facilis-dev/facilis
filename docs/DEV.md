@@ -225,7 +225,23 @@ script call to keep it loopback-only; `pnpm ide:smoke` does exactly that for its
 ```bash
 pnpm ide:smoke                       # starts its own dev server (first free port from :5199)
 node scripts/dev/smoke-ide.mjs --url http://127.0.0.1:5173/   # use a running server
+node scripts/dev/smoke-ide.mjs --only=chat                    # one suite (plus its prerequisites)
+node scripts/dev/smoke-ide.mjs --skip=delete,mobile           # everything except these
+pnpm ide:smoke:status                # who holds the host slot, which runs are registered
+pnpm ide:smoke:reap                  # kill the groups of runs whose harness died
 ```
+
+**One run per host (issue #270).** A browser gate boots Chromium plus a WebContainer kernel and
+costs several GB of RAM, so the three IDE gates take an atomic slot lock
+(`$TMPDIR/facilis-browser-e2e.lock`): a second run queues with
+`FACILIS_BROWSER_LOCK_WAIT_MS=<ms>` or fails naming the holder. Each run registers the process
+groups it spawned; the next run reaps those of a dead harness, and `pnpm ide:smoke:reap` does it
+on demand. The gate re-executes itself under `scripts/e2e-watchdog.mjs`, whose liveness pipe
+reaps the whole tree even when the harness is SIGKILLed, and the dev server and Chromium each run
+under their own watchdog. Every suite has a budget (`SMOKE_SUITE_<NAME>_TIMEOUT_MS`), every CDP
+request times out (`CDP_TIMEOUT_MS`, default 30 s), and a global deadline
+(`SMOKE_DEADLINE_MS`, default 15 min) writes `report.json` and exits 124. The same lock and
+teardown apply to `ide:smoke:multitab` and `ide:smoke:prerender`.
 
 It drives the real UI over the Chrome DevTools Protocol (`scripts/dev/cdp.mjs`, no npm
 dependency) and asserts, in order: COOP/COEP headers, kernel online, home text rendered,
@@ -314,6 +330,12 @@ layout to the operator (`scripts/dev/run-artifacts.mjs`).
 | `FACILIS_REBOOT_TIMEOUT_MS` | `120000` | budget for the A12 reboot/restore check |
 | `FACILIS_PROFILE_DIR` | unset (throwaway profile) | reuse one browser profile across local runs — OPFS keeps the package manager store and depcache, so iterations after the first skip the cold install. Never for CI/verdicts |
 | `FACILIS_CHROME` / `FACILIS_BROWSER_SYSROOT` / `FACILIS_FONTCONFIG` | from `browser/` | browser paths |
+| `SMOKE_DEADLINE_MS` | `900000` | hard ceiling for the whole gate; on expiry it writes the report and exits 124 |
+| `SMOKE_SUITE_<NAME>_TIMEOUT_MS` | per suite (see `smoke-suites.mjs`) | budget for one suite; a timeout aborts the run |
+| `CDP_TIMEOUT_MS` | `30000` | budget for one Chrome DevTools Protocol request |
+| `FACILIS_VITE_HEAP_MB` | `4096` | `--max-old-space-size` for the gate's dev server |
+| `FACILIS_BROWSER_LOCK` / `FACILIS_BROWSER_LOCK_WAIT_MS` | shared slot / `0` | host slot path and queue time |
+| `FACILIS_BROWSER_RUNS_DIR` | `$TMPDIR/facilis-browser-runs` | run registry read by `ide:smoke:status`/`reap` |
 
 Reference runs on 16 cores: kernel online **0.6 s** against an already-warm dev server
 (**2.6 s** cold, while Vite is still transforming the app), preview painted **31-40 s** (in-VM
@@ -841,7 +863,8 @@ Rules on a shared host:
   and cwd. Queue with `FACILIS_PG_E2E_LOCK_WAIT_MS=<ms>`; a slot whose holder pid is gone is
   reclaimed automatically, so a killed run does not wedge the next one.
 - **Never alongside the browser gates.** `pnpm ide:smoke` / `pnpm ide:smoke:multitab` boot
-  Chromium plus a WebContainer kernel per tab. Run the two gates one after the other.
+  Chromium plus a WebContainer kernel per tab. The browser gates now serialise themselves on their
+  own host slot (`$TMPDIR/facilis-browser-e2e.lock`, §5), but keep them off a loaded box.
 - **Check the load first** (`cat /proc/loadavg`; a 16-core box is busy well before 16).
 - Every phase has a budget that kills the whole process group and names the phase, and the
   server runs under a watchdog that reaps its group when the harness dies — including SIGKILL,

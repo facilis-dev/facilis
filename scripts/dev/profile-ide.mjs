@@ -364,7 +364,7 @@ async function main() {
     console.log("\n" + text + "\n");
     if (chrome) {
       chrome.client.close();
-      chrome.child.kill("SIGKILL");
+      await chrome.stop(1_000);
     }
     stopDevServer(dev.child);
     process.exitCode = painted && !failure ? 0 : 1;
