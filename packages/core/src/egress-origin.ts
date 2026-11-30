@@ -1,5 +1,5 @@
 // The browser-safe half of the egress contract (D-229), kept separate so the IDE can read
-// it without entering the config surface (D-230).
+// it without entering the config surface (D-231).
 //
 // The IDE is a browser app: `packages/core/src/index.ts` reaches `@facilis.dev/db` through
 // `route.ts`/`sudo.ts`, and `egress-config.ts` imports zod. A value import of either from

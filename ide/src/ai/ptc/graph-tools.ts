@@ -21,11 +21,16 @@ import { createGitHandlers } from "./git-tools";
 import { createGraphViewHandlers } from "./graph-view-tools";
 import { PtcToolError, type PtcJson } from "./protocol";
 import { createPreviewHandlers } from "./preview-tools";
+import { createTypecheckHandlers, type TypecheckToolHost } from "./typecheck-tools";
 import { createWebHandlers } from "./web-tools";
 
 type Args = Record<string, unknown>;
+/** What the router passes a family handler alongside its arguments (D-230: the abort). */
+export interface RuntimeToolOptions {
+  signal?: AbortSignal;
+}
 /** A tool family handler: the router unwraps the arguments and formats refusals. */
-export type RuntimeToolHandler = (args: Args) => Promise<PtcJson>;
+export type RuntimeToolHandler = (args: Args, options?: RuntimeToolOptions) => Promise<PtcJson>;
 
 const MAX_MOVES = 500;
 const MAX_CURVES = 500;
@@ -227,9 +232,10 @@ export function createGraphHandlers(access: GraphAccess): Record<string, Runtime
  * the newest such family and the router must stay under the 300-line source limit.
  */
 export function createRuntimeToolHandlers(
-  host: PatchValidationHost,
+  host: PatchValidationHost & TypecheckToolHost,
 ): Readonly<Record<string, RuntimeToolHandler>> {
   return {
+    ...(host.typecheck === undefined ? {} : createTypecheckHandlers(host.typecheck)),
     ...(host.preview === undefined ? {} : createPreviewHandlers(host.preview)),
     ...(host.graph === undefined ? {} : createGraphHandlers(host.graph)),
     ...(host.graphView === undefined ? {} : createGraphViewHandlers(host.graphView)),

@@ -1,4 +1,4 @@
-# D-231 — The IDE's environment is framework plumbing, not app config
+# D-232 — The IDE's environment is framework plumbing, not app config
 **Status:** accepted (2026-11-29)
 
 **Context.** D-229 carries the IDE origin into a project's dev-server process as

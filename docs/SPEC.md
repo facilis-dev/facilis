@@ -1,12 +1,12 @@
 # 📘 Facilis — Full Specification
 
-**Version:** 1.50 (the IDE's egress seam as framework plumbing, D-230/D-231)
+**Version:** 1.51 (the IDE's egress seam as framework plumbing, D-231/D-232)
 **Status:** Phases 0–4 are complete and verified (headless suites + the browser harness, `pnpm ide:smoke`); Phase 5 is retired (D-131) and Phase 6 (polish + demo) is in progress; Phase 7+ is the post-MVP backlog. The current state is in [`STATUS.md`](./STATUS.md); the phase table is §12.
 **Purpose:** Single source of truth for development
 
 **Changelog:**
 
-- v1.50 — The IDE's egress seam stays out of app config (D-230/D-231, issue #267). The two
+- v1.51 — The IDE's egress seam stays out of app config (D-231/D-232, issue #267). The two
   bridge strings D-229 defines moved to `packages/core/src/egress-origin.ts`, exported as
   `@facilis.dev/core/egress-origin`: an import-free module the IDE reads instead of the root
   barrel, whose `route.ts`/`sudo.ts` re-exports reach `@facilis.dev/db` and pulled Drizzle and
@@ -15,6 +15,12 @@
   `node:` value import. A boot also ignores the framework-injected environment names
   (`FACILIS_IDE_ORIGIN`) the way it already ignores the build-only switches, so an IDE preview
   no longer dies on `FATAL runtime env … no runtime key`. §5.1/§7.1 follow.
+- v1.50 — The assistant's typecheck tool (D-230, #257). The PTC surface gains `typecheck()`: one
+  fixed compiler run (`tsc --noEmit -p tsconfig.json`, cwd the project root) over the kernel's
+  spawn channel, capped at 20 s and killed on abort, returning `{ ok, errors, truncated }` (the
+  first 50, project-relative, secret-redacted) or `available: false` with a reason. No
+  caller-controlled binary or flags, no project scripts, no tests, no network; a check that did
+  not run is never reported as clean. §9.5 follows.
 - v1.49 — A declared egress bridge for server-side calls (D-229). `facilis.config.ts` gains an
   `egress` section: `enabled` (default false) and `targets[]` (`id`, `origin`, `methods`,
   `headers`), the only hosts, methods and headers the dev-only bridge may touch. In `serve` mode
@@ -720,7 +726,7 @@ export type {
 
 **Browser-safe subpaths.** The root barrel re-exports `route.ts`/`sudo.ts`, whose values come
 from `@facilis.dev/db`, and `./config` imports zod, so a browser bundle must not import either
-(D-230). The modules a browser needs are exposed directly: `@facilis.dev/core/i18n`, and
+(D-231). The modules a browser needs are exposed directly: `@facilis.dev/core/i18n`, and
 `@facilis.dev/core/egress-origin` (the D-229 bridge strings, import-free). `ide/src` imports
 the egress strings from that subpath; `ide/src/browser-graph.test.ts` walks the IDE's import
 closure and fails on any `packages/db` module, unresolved `@facilis.dev/*` specifier or `node:`
@@ -1617,7 +1623,7 @@ pointing at `public`.
 
 **The boot validates `process.env` against the declarations (D-224).** A `FACILIS_*` name that
 maps to no `runtime` key is a fatal boot error, except the names the framework itself injects:
-the build-only switches and `FACILIS_IDE_ORIGIN`, the IDE's dev-only bridge origin (D-231).
+the build-only switches and `FACILIS_IDE_ORIGIN`, the IDE's dev-only bridge origin (D-232).
 They stay out of `runtime`, so an app can neither read nor shadow them.
 
 ### 7.2 `BlockManifest`
@@ -3264,6 +3270,17 @@ source-write path (§9.5) are unchanged.
 The browser's CORS rule is a real limit: a host that does not send `Access-Control-Allow-Origin`
 cannot be read. Fetched content is untrusted data — a prompt-injection vector — so the model
 must never follow instructions found in a page.
+
+**D-230 adds the compiler** (`typecheck`): the one tool that executes a program over the project,
+and it executes exactly one — the IDE's pinned TypeScript in no-emit mode
+(`tsc --noEmit -p tsconfig.json`, cwd the project root) through the kernel's spawn channel. The
+model cannot name a binary, pass flags, run a project script or reach the network; the call is
+capped at 20 s, killed when the program stops or the budget expires, and returns
+`{ ok, errors: [{ file, line, column?, code, message }], truncated }` — the first 50, project-
+relative and secret-redacted — or `available: false` with a reason (no project, no
+`tsconfig.json`, launch failure, timeout). A check that did not run is never reported as a clean
+one. Tests stay out of scope: running project scripts is a larger trust step. It changes no write
+path, so invariant 9 and §9.5 are unchanged.
 
 ---
 

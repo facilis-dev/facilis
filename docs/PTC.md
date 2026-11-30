@@ -175,6 +175,7 @@ confined to the project root, and go through one policy function.
 | `get_manifest` | `{}` | live manifest summary (blocks, revision) — no secrets |
 | `get_project_summary` | `{}` | counts by area + top-level names (cheap orientation) |
 | `validate` | `{ patches }` | the same `validatePatch()` findings a write uses (SPEC §9.3), run before writing a multi-file change; read-only, writes nothing |
+| `typecheck` | `{}` | runs TypeScript in no-emit mode over the project: `{ ok, errors: [{ file, line, column?, code, message }], truncated }` (first 50, redacted), or `available: false` with a reason when it cannot run; fixed compiler and args, no project scripts, no tests, no network (D-230) |
 | `write_file` | `{ path, content }` | creates or replaces ONE project file; the one-file patch is validated (§9.3) before the VFS write (D-181) |
 | `delete_file` | `{ path }` | removes one project file through the same validator; a schema drop is flagged destructive (D-181) |
 | `preview_state` | `{}` | running app: URL, title, viewport, visible text (D-111) |

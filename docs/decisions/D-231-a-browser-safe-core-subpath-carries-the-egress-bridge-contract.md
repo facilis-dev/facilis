@@ -1,4 +1,4 @@
-# D-230 — A browser-safe core subpath carries the egress bridge contract
+# D-231 — A browser-safe core subpath carries the egress bridge contract
 **Status:** accepted (2026-11-29)
 
 **Context.** D-229's bridge has two strings both halves must agree on: the environment variable
@@ -33,7 +33,7 @@ no ordering makes the barrel browser-safe.
 **Consequences.** A browser-safe entry module beside the server-side one is the pattern when IDE
 code needs a constant from a package that reaches Node or the database; the graph gate fails any
 new root-barrel import from `ide/src` transitively. The other half of the same seam — the
-project's runtime-env boot rejecting the injected origin — is D-231. The value must stay import-free to keep the
+project's runtime-env boot rejecting the injected origin — is D-232. The value must stay import-free to keep the
 entry safe, which the gate also enforces. `pnpm ide:smoke` now stops at a failed boot and prints
 the Vite overlay and the console text instead of dying on
 `Cannot read properties of undefined (reading 'getSnapshot')` in the next probe.

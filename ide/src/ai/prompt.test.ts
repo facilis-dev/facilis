@@ -171,6 +171,27 @@ describe("buildSystemPrompt with the PTC runtime", () => {
     expect(buildSystemPrompt(context({ tools: TOOLS }))).not.toContain("## The web (web tools)");
   });
 
+  it("teaches type checking only when the typecheck tool is registered", () => {
+    const typecheck = {
+      name: "typecheck",
+      signature: "typecheck()",
+      description: "Run TypeScript in no-emit mode.",
+    };
+    const prompt = buildSystemPrompt(context({ tools: [...TOOLS, typecheck] }));
+    expect(prompt).toContain("## Type checking (typecheck)");
+    for (const token of [
+      "before the final answer",
+      "empty error list",
+      "available: false",
+      "no scripts, no tests, no network",
+    ]) {
+      expect(prompt).toContain(token);
+    }
+    expect(buildSystemPrompt(context({ tools: TOOLS }))).not.toContain(
+      "## Type checking (typecheck)",
+    );
+  });
+
   it("teaches how to get past the app's own login", () => {
     const preview = {
       name: "preview_state",

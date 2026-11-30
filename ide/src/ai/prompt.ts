@@ -15,6 +15,7 @@ import { GIT_PROMPT } from "./prompt-git";
 import { MCP_PROMPT } from "./prompt-mcp";
 import { PATTERNS_PROMPT } from "./prompt-patterns";
 import { PTC_PROMPT } from "./prompt-ptc";
+import { TYPECHECK_PROMPT } from "./prompt-typecheck";
 import { WEB_PROMPT } from "./prompt-web";
 import { WRITE_PROMPT, WRITE_RESPONSE_CONTRACT } from "./prompt-write";
 
@@ -186,6 +187,9 @@ export function buildSystemPrompt(context: PromptContext): string {
     lines.push(PTC_PROMPT, describeTools(tools), "");
     if (writeMode) {
       lines.push(WRITE_PROMPT, "");
+    }
+    if (tools.some((tool) => tool.name === "typecheck")) {
+      lines.push(TYPECHECK_PROMPT, "");
     }
     if (tools.some((tool) => tool.name.startsWith("preview_"))) {
       lines.push(PREVIEW_PROMPT, "");
