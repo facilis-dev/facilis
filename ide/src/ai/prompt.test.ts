@@ -416,8 +416,35 @@ describe("buildSystemPrompt UI patterns (D-186)", () => {
     }
   });
 
-  it("never asks the user about style or placement", () => {
+  it("never asks the user about type, naming or placement", () => {
     const prompt = buildSystemPrompt(context());
-    expect(prompt).toContain("Decide style, naming and file placement yourself");
+    expect(prompt).toContain(
+      "Never ask about type, spacing, component choice, naming or file placement",
+    );
+    expect(prompt).not.toContain("Decide style, naming and file placement yourself");
+  });
+
+  // D-228: the one style question is the preset, asked once at project creation.
+  it("carries the one-time project brief next to the pattern defaults", () => {
+    const prompt = buildSystemPrompt(context());
+    for (const token of [
+      "## The project brief (once, at creation)",
+      "at most three closed questions",
+      "institutional (the default) or editorial",
+      "never an invented style",
+      "Role scope",
+      "never ask which authentication to use",
+      "Docs set",
+      "apply the defaults and name them in the final message",
+    ]) {
+      expect(prompt).toContain(token);
+    }
+  });
+
+  it("makes the brief first-turn only and file-backed", () => {
+    const prompt = buildSystemPrompt(context());
+    expect(prompt).toContain("its DESIGN.md names no preset");
+    expect(prompt).toContain("A later turn never re-asks");
+    expect(prompt).toContain("Write every answer into its file in the same turn");
   });
 });
