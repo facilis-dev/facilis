@@ -441,6 +441,22 @@ describe("buildSystemPrompt UI patterns (D-186)", () => {
     }
   });
 
+  // D-235: the docs are part of a non-trivial change, not a follow-up.
+  it("marks the project docs as part of a non-trivial change", () => {
+    const prompt = buildSystemPrompt(context());
+    expect(prompt).toContain("## Keep the docs true");
+    for (const token of [
+      "A non-trivial change updates the doc that describes it in the same turn",
+      "docs/ARCHITECTURE.md",
+      "docs/AUTH.md",
+      "DESIGN.md",
+      "Put the doc in the patch set, never offer it as a follow-up",
+      "A one-line copy, config or comment edit needs no doc change",
+    ]) {
+      expect(prompt).toContain(token);
+    }
+  });
+
   it("makes the brief first-turn only and file-backed", () => {
     const prompt = buildSystemPrompt(context());
     expect(prompt).toContain("its DESIGN.md names no preset");

@@ -17,6 +17,7 @@ import {
   fullstackPackageJson,
 } from "./fullstack-files";
 import { projectFileTemplates } from "./template-files";
+import { PROJECT_DOCS } from "./project-docs";
 
 /** The generated full-stack project, from examples/todo-app plus what only the IDE can write. */
 export function projectFiles(
@@ -27,5 +28,6 @@ export function projectFiles(
     packageJson: fullstackPackageJson(examplePackageJson()),
     readme: FULLSTACK_README,
     tsconfigInclude: FULLSTACK_TSCONFIG_INCLUDE,
+    docs: PROJECT_DOCS,
   });
 }

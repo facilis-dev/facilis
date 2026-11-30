@@ -15,6 +15,7 @@ import {
   fullstackPackageJson,
 } from "./fullstack-files";
 import { assembleTemplate } from "./template-files";
+import { PROJECT_DOCS } from "./project-docs";
 import { templateOverrides } from "./template-overrides";
 import type { FacilisManifest } from "./template-types";
 
@@ -78,6 +79,7 @@ export function createFacilisTemplate(): ProjectTemplate {
       packageJson: fullstackPackageJson,
       readme: FULLSTACK_README,
       tsconfigInclude: FULLSTACK_TSCONFIG_INCLUDE,
+      docs: PROJECT_DOCS,
     },
     overrides: templateOverrides(),
   });

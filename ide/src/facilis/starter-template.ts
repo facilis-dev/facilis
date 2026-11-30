@@ -16,6 +16,7 @@ import { exampleSources } from "./example-sources";
 import { FULLSTACK_TSCONFIG_INCLUDE, fullstackPackageJson } from "./fullstack-files";
 import { addVmNitro } from "./template-overrides";
 import { assembleTemplate } from "./template-files";
+import { PROJECT_DOCS } from "./project-docs";
 import type { FacilisManifest } from "./template-types";
 
 const EXAMPLE_DIR = "examples/starter-app/";
@@ -45,6 +46,14 @@ A Facilis starter app scaffolded by the Facilis IDE: Nitro + PGlite + React with
 standard login surface already wired (login, registration, session, logout) and nothing
 else. There is no demo page, table or job to delete — the authenticated dashboard is the
 place to start building.
+
+## Documentation
+
+[GUIDE.md](./GUIDE.md) is the build guide: the four project shapes, the vetrina and docs
+recipes, and the exact files a step touches. The project docs are
+[architecture](./docs/ARCHITECTURE.md), [auth](./docs/AUTH.md) and
+[decisions](./docs/DECISIONS.md); [DESIGN.md](./DESIGN.md) is the visual contract the
+assistant reads before writing UI.
 
 ## Package manager
 
@@ -87,6 +96,7 @@ export function createStarterTemplate(): ProjectTemplate {
       packageJson: fullstackPackageJson,
       readme: STARTER_README,
       tsconfigInclude: FULLSTACK_TSCONFIG_INCLUDE,
+      docs: PROJECT_DOCS,
     },
     overrides: { "facilis.config.ts": addVmNitro(config, EXAMPLE_DIR) },
   });

@@ -1,7 +1,9 @@
 # Design
 
-How this app looks. This file is what the assistant reads before writing UI (D-185): it refines
-the design rules in the system prompt for this project and cannot contradict them.
+How this app looks. Fill this in as the app grows: what it is for, the one action that matters
+on each screen, and any override of the contract below. The assistant reads this file before
+writing UI (D-185), so what you write here is what it follows; what you leave out stays the
+default.
 
 ## Tokens
 

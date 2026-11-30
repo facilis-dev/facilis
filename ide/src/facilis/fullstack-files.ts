@@ -39,6 +39,14 @@ Base UI, with shadcn-style components copied into src/components/ui, plus the AP
 and i18n catalogues from examples/todo-app. There is no UI kit package: the components live
 in the project.
 
+## Documentation
+
+[GUIDE.md](./GUIDE.md) is the build guide: the four project shapes, the vetrina and docs
+recipes, and the exact files a step touches. The project docs are
+[architecture](./docs/ARCHITECTURE.md), [auth](./docs/AUTH.md) and
+[decisions](./docs/DECISIONS.md); [DESIGN.md](./DESIGN.md) is the visual contract the
+assistant reads before writing UI.
+
 ## Package manager
 
 npm. The @facilis.dev/* packages install from the npm registry, each pinned to

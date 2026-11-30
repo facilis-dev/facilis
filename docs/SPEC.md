@@ -532,6 +532,11 @@ User chat ──→ AI (BYO key) ──→ AIResponse (JSON)
 ├── tsconfig.json
 ├── package.json                  scripts.dev = "vite dev"; @facilis.dev/* pinned exactly (D-166)
 ├── scripts/                      check-pm.mjs
+├── docs/                         project docs, full-stack templates only (D-235):
+│   ├── ARCHITECTURE.md           how the app is put together
+│   ├── AUTH.md                   roles, permissions, the auth surface
+│   └── DECISIONS.md              the choices this app made, and why
+├── GUIDE.md                      the build guide every template ships (D-235)
 ├── DESIGN.md                     the project's visual contract the AI reads (D-185)
 └── README.md
 ```
@@ -539,7 +544,11 @@ User chat ──→ AI (BYO key) ──→ AIResponse (JSON)
 **Note:** the generated tree **is** the template's example app (D-062), not a separate
 scaffold: the IDE inlines that source at build time and adds only the files the IDE owns —
 `.facilis/facilis.app.json`, the generated `package.json`, the standalone `tsconfig.json`,
-`.npmrc`, `README.md` and `scripts/check-pm.mjs` (D-168). The layout above is the full-stack
+`.npmrc`, `README.md` and `scripts/check-pm.mjs` (D-168), plus the documentation scaffolding
+(D-235): `GUIDE.md` in every template and the three `docs/` files in the two full-stack ones,
+each written from one module so the copies cannot drift; `DESIGN.md` comes from the example and
+all four templates ship the same token contract with its "fill this in" preamble. The layout
+above is the full-stack
 template (`examples/todo-app`), which also gets the liveness `ping` route, the HMR hint/style
 and the in-process Nitro runner. The static template (`examples/showcase-app`) is the same
 IDE-owned files over a plain Vite + React + Tailwind tree — no `server/`, `db/` or
@@ -548,7 +557,8 @@ only the build-time-only prerender plugin devDependency (D-202/D-168). The docum
 template (`examples/docs-app`) is the same static shape plus a content tree: Markdown/MDX
 pages under `src/content/docs/` whose frontmatter, file-derived routes, sidebar, prev/next
 links and page TOCs are an example-local convention (issue #163), with the same prerender
-declaration surface. The empty full-stack template (`examples/starter-app`) has the same
+declaration surface, and it ships no `docs/` set: a site has a content tree, not a
+maintainer's manual (D-235). The empty full-stack template (`examples/starter-app`) has the same
 layout and wrappers with the login-only
 surface — auth routes, pages, schema and migrations, no todo/file/job route or page — and gets
 the in-VM Nitro runner override. New

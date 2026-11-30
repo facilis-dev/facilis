@@ -100,6 +100,14 @@ describe("starter template", () => {
     expect(files).toHaveProperty("tsconfig.json");
     expect(files).toHaveProperty("README.md");
     expect(files).toHaveProperty("scripts/check-pm.mjs");
+    // The docs every template ships (D-235): the shared guide, the visual contract and the
+    // project docs set, from one module so the two full-stack kinds cannot drift.
+    expect(files).toHaveProperty("GUIDE.md");
+    expect(files).toHaveProperty("DESIGN.md");
+    expect(files).toHaveProperty("docs/ARCHITECTURE.md");
+    expect(files).toHaveProperty("docs/AUTH.md");
+    expect(files).toHaveProperty("docs/DECISIONS.md");
+
     const marker = JSON.parse(files[".facilis/facilis.app.json"]) as { template: string };
     expect(marker.template).toBe("facilis");
     const tsconfig = JSON.parse(files["tsconfig.json"]) as { include: string[] };

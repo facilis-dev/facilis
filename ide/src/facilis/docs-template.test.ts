@@ -121,6 +121,12 @@ describe("docs template", () => {
     expect(files).toHaveProperty("tsconfig.json");
     expect(files).toHaveProperty("README.md");
     expect(files).toHaveProperty("scripts/check-pm.mjs");
+    // The docs every template ships (D-235): the shared guide and the visual contract; a
+    // static project has a content tree, not a maintainer's docs set.
+    expect(files).toHaveProperty("GUIDE.md");
+    expect(files).toHaveProperty("DESIGN.md");
+    expect(files).not.toHaveProperty("docs/ARCHITECTURE.md");
+
     // Every variant keeps the marker's template value: admission asks "is this a Facilis
     // project", never which kind (app-manifest.ts, D-168).
     const marker = JSON.parse(files[".facilis/facilis.app.json"]) as { template: string };
