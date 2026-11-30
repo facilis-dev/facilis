@@ -2,16 +2,32 @@
 //
 // The PTC tools need friendly operations ("click this selector", "what is on screen") and a
 // strict JSON result; the CDP client (ide/src/vv/preview-cdp.ts) stays a transport. "The app is
-// not running" is reported as data, not as an exception, so the model can ask the user to Run.
+// not running" is reported as data, not as an exception — and since D-231 the first call of a
+// tab starts the app itself instead of spending a user round trip on Run.
 //
 // Nothing here writes to the project: clicks/typing act on the running app's own state.
 
+import type { DevServerStatus } from "@/vv/dev-server-status";
 import type { PreviewSession, PreviewTab } from "@/vv/preview-session";
+import { createPreviewStart } from "./preview-start";
 import type { PtcJson } from "./ptc/protocol";
+
+/** What a start needs from the IDE (#265): the open project and its dev server. */
+export interface PreviewRunControl {
+  root(): string | null;
+  status(root: string): DevServerStatus;
+  /** Start it exactly like the Run control, the framework gate included. */
+  start(root: string): void;
+}
 
 export interface PreviewAccess {
   /** The app is running and its preview frame is mounted. */
   available(): boolean;
+  /**
+   * Make the app inspectable (#265): start the dev server when nobody ever started it, then
+   * wait for the preview. Null when the tools may run; the refusal as data when they may not.
+   */
+  ensureRunning(): Promise<PtcJson | null>;
   state(): Promise<PtcJson>;
   console(): PtcJson;
   network(): PtcJson;
@@ -89,14 +105,40 @@ function fillExpression(selector: string, text: string): string {
   })()`;
 }
 
-export function createPreviewAccess(session: PreviewSession): PreviewAccess {
+export function createPreviewAccess(
+  session: PreviewSession,
+  run: PreviewRunControl | null = null,
+): PreviewAccess {
   const tab = (): PreviewTab | null => session.activePreviewTab();
   const evaluate = (expression: string): Promise<unknown> => session.cdp.evaluate(expression);
   const images: string[] = [];
+  const available = (): boolean => {
+    const current = tab();
+    return current !== null && session.cdp.mounted();
+  };
+  // Without a run seam (a host with no dev server) the old contract holds: not running is data.
+  const start =
+    run === null
+      ? null
+      : createPreviewStart({
+          available,
+          root: () => run.root(),
+          status: (root) => run.status(root),
+          start: (root) => run.start(root),
+        });
   return {
-    available() {
-      const current = tab();
-      return current !== null && session.cdp.mounted();
+    available,
+    async ensureRunning() {
+      if (start === null) {
+        return available()
+          ? null
+          : {
+              available: false,
+              phase: "never-started",
+              reason: "the project is not running: ask the user to Run it, then retry",
+            };
+      }
+      return start.ensureRunning();
     },
     async state() {
       return (await evaluate(stateExpression())) as PtcJson;

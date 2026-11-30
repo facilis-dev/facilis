@@ -10,6 +10,9 @@ import type { IdeController } from "@/vv/controller";
 import { CHECKPOINT_IDENTITY, loadGitIdentity } from "@/vv/git-config";
 import { isDiffTabId } from "@/vv/synthetic-tabs";
 import { previewSrcFor } from "@/vv/preview-url";
+import { devServerStatus, type ParkedRun } from "@/vv/dev-server-status";
+import { getFrameworkGate } from "@/facilis/framework-gate";
+import { getPendingRun } from "@/vv/run-consent";
 import { analyzePatches } from "@/facilis/patch-analysis";
 import { writeProjectAsset } from "@/facilis/vfs-write";
 import { webAccess as deploymentWebAccess } from "@/deploy/current";
@@ -167,6 +170,26 @@ function createGitSafety(controller: IdeController): GitSafety {
   };
 }
 
+/**
+ * The dev-server facts a preview call needs before it starts the app (#265): the snapshot's run
+ * narration plus the prompt a Run is parked on, which lives in its own store.
+ */
+function previewDevServerFacts(controller: IdeController, root: string) {
+  const snap = controller.getSnapshot();
+  const parkedRun: ParkedRun | null =
+    getFrameworkGate()?.root === root
+      ? "framework-gate"
+      : getPendingRun() === root
+        ? "consent"
+        : null;
+  return {
+    previewTabs: snap.previewTabs,
+    runPhase: snap.runPhase,
+    runFailed: snap.runFailed,
+    parkedRun,
+  };
+}
+
 function chatHost(controller: IdeController, mcp: McpSession): ChatHost {
   const root = (): string | null => projectRoot(controller);
   const relative = (absolute: string): string => {
@@ -219,7 +242,12 @@ function chatHost(controller: IdeController, mcp: McpSession): ChatHost {
     // facts the other rules read. Monaco is the editor's viewer, not the validator's parser.
     syntaxChecker: () => createAnalyzerSyntaxChecker(),
     // D-111: the running preview, so a program can inspect and drive the app itself.
-    preview: createPreviewAccess(controller.preview),
+    // D-231: the same seam starts the dev server when nobody ever did.
+    preview: createPreviewAccess(controller.preview, {
+      root: () => projectRoot(controller),
+      status: (root) => devServerStatus(root, previewDevServerFacts(controller, root)),
+      start: (root) => controller.runProject(root),
+    }),
     // D-171: the graph's visible view, so a program can focus it, search it and screenshot it.
     graphView: createGraphViewAccess(controller),
     // D-118: the project's MCP servers are discovered once, before a turn's tool list.

@@ -8,6 +8,7 @@ import { createToolRouter } from "./tools";
 function access(overrides: Partial<PreviewAccess> = {}): PreviewAccess {
   return {
     available: () => true,
+    ensureRunning: async () => null,
     state: async () => ({ url: "/", title: "Todos", readyState: "complete" }),
     console: () => ({ available: true, errors: [], warnings: [], exceptions: [], entries: [] }),
     network: () => ({ available: true, failures: [], recent: [], total: 0 }),
@@ -69,10 +70,72 @@ describe("preview tools", () => {
 
   it("reads the app state and reports a not-running app as data", async () => {
     await expect(call("preview_state", {})).resolves.toMatchObject({ title: "Todos" });
-    const offline = access({ available: () => false });
+    const offline = access({
+      available: () => false,
+      ensureRunning: async () => ({
+        available: false,
+        phase: "stopped",
+        reason: "the user stopped the dev server",
+      }),
+    });
     await expect(call("preview_state", {}, offline)).resolves.toMatchObject({
       available: false,
+      phase: "stopped",
     });
+  });
+
+  it("asks the access to start the app before a handler runs (#265)", async () => {
+    let ensured = 0;
+    let read = 0;
+    const starting = access({
+      available: () => false,
+      ensureRunning: async () => {
+        ensured += 1;
+        return null;
+      },
+      state: async () => {
+        read += 1;
+        return { title: "Todos" };
+      },
+    });
+    await expect(call("preview_state", {}, starting)).resolves.toMatchObject({ title: "Todos" });
+    expect(ensured).toBe(1);
+    expect(read).toBe(1);
+  });
+
+  it("returns the start refusal as data instead of running the tool", async () => {
+    let read = 0;
+    const failed = access({
+      available: () => false,
+      ensureRunning: async () => ({
+        available: false,
+        phase: "failed",
+        reason: "the dev server did not start: install failed",
+      }),
+      state: async () => {
+        read += 1;
+        return { title: "never" };
+      },
+    });
+    await expect(call("preview_state", {}, failed)).resolves.toMatchObject({
+      available: false,
+      phase: "failed",
+    });
+    expect(read).toBe(0);
+  });
+
+  it("validates arguments before it starts anything", async () => {
+    let ensured = 0;
+    const strict = access({
+      available: () => false,
+      ensureRunning: async () => {
+        ensured += 1;
+        return null;
+      },
+    });
+    await refusal(call("preview_click", { selector: "x".repeat(400) }, strict));
+    await refusal(call("preview_open", { path: "relative" }, strict));
+    expect(ensured).toBe(0);
   });
 
   it("clicks, fills and forwards the arguments", async () => {
