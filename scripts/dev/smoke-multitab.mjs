@@ -324,7 +324,6 @@ async function main() {
   console.log("studio url: " + dev.url);
   const chrome = await launchChrome({
     profileDir: path.join(ARTIFACTS, "profile"),
-    homeDir: path.join(ARTIFACTS, "home"),
   });
   const tabs = [];
   try {

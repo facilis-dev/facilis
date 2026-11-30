@@ -30,6 +30,10 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
+        # The browser gates do not run in CI; the standard Puppeteer postinstall would fetch a
+        # ~170 MB Chrome for nothing.
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "true"
         run: pnpm install --frozen-lockfile
 
       - name: Lint (oxlint + file length)

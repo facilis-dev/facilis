@@ -18,7 +18,7 @@ pnpm install
 
 pnpm ide:wasm          # Rust -> Wasm kernel (vendor/vivari/packages/{vfs,codec,crypto}/pkg)
 pnpm ide:assets        # ide/public/vendor/{npm-pack.bin,pnpm-pack.bin,sqlite/sqlite3.wasm}
-pnpm ide:browser       # Chrome for Testing (Puppeteer) + shared libs + fonts (no root)
+# the browser is Chrome for Testing: pnpm install downloads it (Puppeteer's postinstall)
 
 pnpm ide:dev          # vite dev on 0.0.0.0:5173 (reachable from another machine)
 pnpm ide:smoke        # headless acceptance: boot -> create React/TS project -> preview paints
@@ -40,11 +40,11 @@ facts the scripts are written against, verified 2026-10-25 on Debian 13 trixie:
 
 | Constraint | Consequence |
 |---|---|
-| uid 1000, no `sudo`; `apt-get install` impossible | browser + libraries are *downloaded* and unpacked into a private sysroot |
+| uid 1000, no `sudo`; `apt-get install` impossible | the toolchain downloads prebuilt artifacts; the gates need a host where Chrome can actually run |
 | `$HOME` not writable | rustup, cargo, zig, wasm-pack and fontconfig caches live in `FACILIS_TOOLING_DIR` |
 | no `cc`/`ld`/`crt1.o` | Rust build scripts need a host linker -> self-contained Zig `cc` |
 | no `xz`, no `python3` | Zig's `.tar.xz` is unpacked with a static busybox `xzcat` |
-| no browser, no system fonts | Chrome for Testing from Puppeteer + DejaVu fonts from Debian packages; without fonts the UI renders zero-height text |
+| no browser, no system fonts | Chrome for Testing is downloaded by Puppeteer's postinstall; fonts come from the host — with none, the UI renders zero-height text |
 | network reachable: npm registry, crates.io, github.com releases, ziglang.org, deb.debian.org | every download below is pinned and cached, and skipped when present |
 | `/tmp` writable, `/dev/shm` only 64 MB | the browser runs with `--disable-dev-shm-usage` |
 
@@ -149,38 +149,29 @@ A release build has no version env var: the pins come from the committed
 `vendor/locks/index.json` and `vendor/depcache/index.json` are **not** generated: the kernel
 logs a warning and installs every project from scratch (slower, still correct).
 
-## 3. Headless browser — `scripts/dev/fetch-browser.sh`
+## 3. Browser — Chrome for Testing via Puppeteer
+
+There is no browser install step: the gates drive the **Chrome for Testing** that Puppeteer
+downloads, at the version pinned by the `puppeteer` dependency in `package.json`. `pnpm
+install` runs that download (the standard Puppeteer postinstall), caches it under
+`~/.cache/puppeteer`, and skips it when the build is already cached. To test a newer Chrome,
+bump `puppeteer`, reinstall, and run the gates — nothing else changes.
+
+A gate runs **on the host it was started on**. It needs what any Chrome needs: the platform's
+shared libraries and a font. A normal developer machine (and `ubuntu-latest`) already has
+both; a minimal image must provide them. **Fonts are load-bearing**: with none installed every
+line box has zero height, the UI renders blank, and even `element.innerText` returns `""`.
+
+Point the gates at a browser that is already installed instead (the system Chrome, a pinned
+copy):
 
 ```bash
-sh scripts/dev/fetch-browser.sh          # or: pnpm ide:browser
+FACILIS_CHROME=/usr/bin/google-chrome pnpm ide:smoke
 ```
 
-The browser is **Chrome for Testing**, downloaded by Puppeteer at the version pinned in
-`package.json` into `$FACILIS_TOOLING_DIR/browser/puppeteer`. `pnpm install` does **not**
-download it (`allowBuilds: puppeteer: false`), so a dependency install stays offline-friendly
-and CI never pays for a browser no test asks for: run `pnpm ide:browser` when a browser gate
-needs one. To test a newer Chrome, bump the `puppeteer` version — nothing else changes.
-
-No root, so the script still downloads Debian's `chromium` **and its dependency closure**
-(~200 MB of `.deb`) with `apt-get download` into a private apt state. The chromium package
-itself is not unpacked — it is the authoritative list of shared libraries a browser needs on
-this distro — and everything else is unpacked with `dpkg-deb -x` into
-`$FACILIS_TOOLING_DIR/browser/sysroot`, plus:
-
-- `fonts-dejavu-core`, `fontconfig`, `fontconfig-config` — and a generated `fonts.conf`
-  pointing at the sysroot. **Fonts are load-bearing**: with none installed, every line box
-  has zero height, the UI renders blank, and even `element.innerText` returns `""`.
-- `unzip`, when the host has none: it is Puppeteer's extractor for the downloaded archive.
-
-Use an existing browser instead:
-
-```bash
-FACILIS_CHROME=/usr/bin/chromium FACILIS_BROWSER_SYSROOT= \
-  pnpm ide:smoke
-```
-
-The gates set `LD_LIBRARY_PATH`, `FONTCONFIG_FILE` and `HOME` for the browser itself, so no
-shell environment is required.
+Chrome is launched with `--no-sandbox`, `--disable-gpu` and `--disable-dev-shm-usage` (the
+last one for containers with a small `/dev/shm`); `FACILIS_CHROME_FLAGS_JSON` adds switches,
+for example `'["--host-resolver-rules=MAP studio.example 127.0.0.1"]'`.
 
 ## 4. Running the IDE
 
@@ -337,8 +328,7 @@ layout to the operator (`scripts/dev/run-artifacts.mjs`).
 | `FACILIS_WRITE_TIMEOUT_MS` | `45000` | budget for each A8/A9 write-and-observe check |
 | `FACILIS_REBOOT_TIMEOUT_MS` | `120000` | budget for the A12 reboot/restore check |
 | `FACILIS_PROFILE_DIR` | unset (throwaway profile) | reuse one browser profile across local runs — OPFS keeps the package manager store and depcache, so iterations after the first skip the cold install. Never for CI/verdicts |
-| `FACILIS_CHROME` / `FACILIS_BROWSER_SYSROOT` / `FACILIS_FONTCONFIG` | Puppeteer's Chrome; `browser/{sysroot,fonts.conf}` | override the executable, the shared-library sysroot, the fontconfig |
-| `PUPPETEER_CACHE_DIR` | `$FACILIS_TOOLING_DIR/browser/puppeteer` | where Puppeteer keeps Chrome for Testing (set by the driver before Puppeteer loads) |
+| `FACILIS_CHROME` | Puppeteer's Chrome for Testing | drive another browser binary (system Chrome, a pinned copy) |
 | `SMOKE_DEADLINE_MS` | `900000` | hard ceiling for the whole gate; on expiry it writes the report and exits 124 |
 | `SMOKE_SUITE_<NAME>_TIMEOUT_MS` | per suite (see `smoke-suites.mjs`) | budget for one suite; a timeout aborts the run |
 | `CDP_TIMEOUT_MS` | `30000` | budget for one Chrome DevTools Protocol request |
@@ -502,7 +492,7 @@ a server href that cannot match the client basename is a React #418 hydration fa
 | Symptom | Cause | Fix |
 |---|---|---|
 | `Blocked request. This host ("…") is not allowed.` | Vite 8 Host check | `FACILIS_DEV_HOST=<host> pnpm --filter @facilis.dev/ide dev …` |
-| UI renders but every text label is missing/blank | no system fonts for the browser | `pnpm ide:browser`, or point `FACILIS_FONTCONFIG` at a `fonts.conf` |
+| UI renders but every text label is missing/blank | no fonts on the host (load-bearing: every line box measures zero) | install a font package (DejaVu/Noto) on the host or image |
 | `[pnpm] load failed (Failed to fetch)` | `ide/public/vendor/pnpm-pack.bin` missing | `pnpm ide:assets` |
 | `error when starting dev server: [facilis] failed to load …/facilis.config.ts` with no reason in the message | the project is pinned to a `@facilis.dev/*` version that predates a framework change (or is not on npm at all), or the IDE was built from stale package manifests: the in-VM config is validated by an older schema, so a section added since (e.g. `jobs`, D-107) is rejected at import by `defineConfig`, and the loader used to drop the schema error | the loader now prints the underlying cause (rerun `npm run dev` and read it). Redeploy so the pipeline publishes the committed versions and pins them, then **recreate the project** — packages are installed when the project is created. A project pinned below the IDE's per-package minimum is blocked at boot with an explicit update action instead (D-198) |
 | `manifest` warns `storage_*` and the file routes answer `503 storage_unavailable` | binary storage failed to boot: `storage_local_in_production` means a production build still has `storage.driver: "local"`; `storage_s3_credentials_missing` / `storage_secret_missing` mean the `FACILIS_S3_*` / `FACILIS_STORAGE_SECRET` env vars are absent; `storage_encryption_key_missing` / `storage_encryption_key_invalid` mean `storage.encryption.enabled` is on but `FACILIS_STORAGE_ENCRYPTION_KEY` is absent or the key, key id or retired-keys JSON is malformed; `storage_boot_failed` is an unexpected driver-construction failure (the dev log carries the cause) | set the variables in the deployment environment, or fix the driver configuration, and restart; the rest of the app keeps working, only the file routes degrade (SPEC §5.10, D-116/D-117) |
@@ -520,7 +510,8 @@ a server href that cannot match the client basename is a React #418 hydration fa
 ## 8. Cleaning up
 
 ```bash
-rm -rf /tmp/facilis-dev                    # toolchain + browser + smoke artifacts (~4 GB)
+rm -rf /tmp/facilis-dev                    # toolchain + smoke artifacts (~3 GB)
+npx puppeteer browsers clear               # Chrome for Testing cache (~170 MB)
 rm -rf ide/public/vendor                   # runtime assets (~7 MB, rebuilt by ide:assets)
 rm -rf vendor/vivari/packages/*/pkg        # kernel wasm, rebuilt by ide:wasm
 ```

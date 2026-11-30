@@ -7,7 +7,7 @@
 // Proves: the result comes back, the tool RPC round-trips, the worker's fetch is blocked
 // by CSP, a program that would loop for >30s is killed by the timeout guard, the iframe
 // main thread keeps relaying while the worker is stuck, and a fresh sandbox works after a
-// termination. Needs Chrome for Testing (pnpm ide:browser, docs/DEV.md).
+// termination. Needs Chrome for Testing, which `pnpm install` downloads (docs/DEV.md).
 //
 // Usage: node scripts/dev/check-ptc-runner.mjs
 // Exit code 0 = every check passed.
@@ -237,7 +237,6 @@ async function main() {
   let page = null;
   const chrome = await launchChrome({
     profileDir: path.join(ARTIFACTS, "profile"),
-    homeDir: path.join(ARTIFACTS, "home"),
   });
   try {
     page = await openPage(chrome.browser, served.url);

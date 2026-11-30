@@ -19,7 +19,7 @@
 //      dev server keeps serving.
 //
 // Usage: node scripts/dev/smoke-prerender.mjs [--url http://127.0.0.1:5199/] [--keep-artifacts]
-// Prerequisites: pnpm ide:wasm / ide:assets / ide:browser (docs/DEV.md), and the IDE action
+// Prerequisites: pnpm ide:wasm / ide:assets (docs/DEV.md), and the IDE action
 // under test (prerender-run-action, preview-render-badge, the toasts) must have landed.
 //
 // UI contract assumed (issue #85 brief): testids prerender-run-action / preview-render-badge,
@@ -597,7 +597,6 @@ async function main() {
   console.log("studio url: " + dev.url);
   const chrome = await launchChrome({
     profileDir: path.join(ARTIFACTS, "profile"),
-    homeDir: path.join(ARTIFACTS, "home"),
   });
   const diagnostics = {
     routes: ROUTE_COUNT,

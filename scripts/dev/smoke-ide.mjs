@@ -5,7 +5,7 @@
 // Prerequisites (all reproducible, see docs/DEV.md):
 //   scripts/dev/build-kernel-wasm.sh   -> vendor/vivari/packages/{vfs,codec,crypto}/pkg
 //   scripts/dev/vendor-assets.sh       -> ide/public/vendor/{npm-pack.bin,sqlite/}
-//   scripts/dev/fetch-browser.sh       -> $FACILIS_TOOLING_DIR/browser/{puppeteer,sysroot}
+// The browser is Chrome for Testing, downloaded by `pnpm install` (docs/DEV.md §3).
 //
 // Usage: node scripts/dev/smoke-ide.mjs [--url http://127.0.0.1:5199/] [--keep-artifacts]
 // Retention: the newest SMOKE_KEEP_RUNS (default 5) dirs under the artifacts root are kept
@@ -346,7 +346,6 @@ async function main() {
 
     chrome = await launchChrome({
       profileDir: path.join(ARTIFACTS, "profile"),
-      homeDir: path.join(ARTIFACTS, "home"),
     });
     runRecord.track(chrome.child);
     cleanup.addSync(() => killGroupIfRunning(chrome.child));

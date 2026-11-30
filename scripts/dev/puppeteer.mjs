@@ -1,42 +1,30 @@
 /**
  * Puppeteer driver for the IDE browser gates (smoke, multitab, prerender, PTC check, profiler).
  *
- * Puppeteer owns the browser: `pnpm ide:browser` downloads Chrome for Testing and this module
- * launches it and exposes the page API the checks use, so the only code here is the local
- * delta:
+ * The browser is Puppeteer's own **Chrome for Testing**: `pnpm install` downloads the build
+ * pinned by the `puppeteer` dependency, and this module launches it and exposes the page
+ * surface the checks use. Nothing here installs a browser, downloads a package or builds an
+ * environment: a gate runs on the host it was started on, and the only assumptions are the ones
+ * every Chrome has (a writable profile directory, its system libraries, fonts).
  *
- *  - the launch environment: a private Debian sysroot for the shared libraries the sandbox
- *    image lacks, and a fontconfig so text has non-zero metrics (docs/DEV.md). Debian's own
- *    chromium is no longer installed — the browser now comes from Puppeteer;
- *  - the traffic collectors the smoke asserts on (console, page errors, failed requests,
- *    downloaded bytes). Web Workers need their own CDP session: the kernel installs packages
- *    and fetches manifests there, and a worker's Network events never reach the page session
- *    (issue #270);
+ * The delta the gates need is small:
+ *
+ *  - the traffic collectors (console, page errors, failed requests, downloaded bytes). Web
+ *    Workers need their own CDP session: the kernel installs packages and fetches manifests
+ *    there, and a worker's Network events never reach the page session;
  *  - a per-request timeout, so a wedged renderer fails the assertion that woke it instead of
- *    hanging the gate (issue #270).
+ *    hanging the gate (issue #270);
+ *  - the `beforeunload` dialog handling a headless Chrome still raises.
  *
- * Chrome is launched with `pipe: true`: the DevTools pipe doubles as a liveness pipe, so
- * Chrome exits when this process dies — including SIGKILL, where no `finally` can run. That is
- * the guarantee the old `--remote-debugging-port` + watchdog arrangement bought with more code.
+ * Chrome is launched with `pipe: true`: the DevTools pipe doubles as a liveness pipe, so Chrome
+ * exits when this process dies — including SIGKILL, where no `finally` can run.
  */
 import fs from "node:fs";
-import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { killGroup } from "../e2e-process.mjs";
+import puppeteer from "puppeteer";
 
-const TOOLING = process.env.FACILIS_TOOLING_DIR || "/tmp/facilis-dev";
-// Defaults match what scripts/dev/fetch-browser.sh installs; a host with its own browser can
-// override all three and skip the script entirely.
-const DEFAULT_SYSROOT =
-  process.env.FACILIS_BROWSER_SYSROOT || path.join(TOOLING, "browser/sysroot");
-const DEFAULT_FONTCONFIG =
-  process.env.FACILIS_FONTCONFIG || path.join(TOOLING, "browser/fonts.conf");
-// Puppeteer's cache lives beside the sysroot and fonts, so `rm -rf /tmp/facilis-dev` still
-// resets every toolchain artifact (docs/DEV.md §8). It must be set before Puppeteer is
-// imported: the module reads its configuration once, at evaluation.
-process.env.PUPPETEER_CACHE_DIR ??= path.join(TOOLING, "browser/puppeteer");
-const { default: puppeteer } = await import("puppeteer");
+import { killGroup } from "../e2e-process.mjs";
 
 /** A wedged renderer must fail its assertion, not hang the gate (issue #270). */
 const REQUEST_TIMEOUT_MS = Number(process.env.CDP_TIMEOUT_MS) || 30_000;
@@ -49,30 +37,6 @@ const BASE_FLAGS = [
   "--disable-breakpad",
   "--no-first-run",
 ];
-
-/** Shared-library dirs of the Debian sysroot prepared by scripts/dev/fetch-browser.sh. */
-function sysrootLibraryPath(sysroot) {
-  if (!sysroot) return "";
-  const dirs = [
-    path.join(sysroot, "usr/lib/x86_64-linux-gnu"),
-    path.join(sysroot, "usr/lib/x86_64-linux-gnu/pulseaudio"),
-    path.join(sysroot, "lib/x86_64-linux-gnu"),
-    path.join(sysroot, "usr/lib"),
-  ];
-  return dirs.join(":");
-}
-
-function launchEnv({ homeDir, sysroot, fontconfigFile }) {
-  const env = { ...process.env };
-  if (sysroot) {
-    env.LD_LIBRARY_PATH = [sysrootLibraryPath(sysroot), env.LD_LIBRARY_PATH]
-      .filter(Boolean)
-      .join(":");
-  }
-  if (fontconfigFile) env.FONTCONFIG_FILE = fontconfigFile;
-  if (homeDir) env.HOME = homeDir;
-  return env;
-}
 
 function withTimeout(promise, ms, label) {
   return new Promise((resolve, reject) => {
@@ -173,21 +137,11 @@ function watchChildTargets(browser, collectors) {
 }
 
 /**
- * Launch Chrome and keep the sysroot/fontconfig environment the sandbox needs. The returned
- * handle mirrors the old raw-CDP one: `child` feeds the run registry, `stop()` is the
- * graceful teardown, `browser` is what the page helpers take.
+ * Launch Chrome for Testing. The returned handle mirrors the old raw-CDP one: `child` feeds the
+ * run registry, `stop()` is the graceful teardown, `browser` is what the page helpers take.
  */
 export async function launchChrome(options = {}) {
-  const {
-    profileDir,
-    homeDir,
-    pipe = true,
-    timeoutMs = LAUNCH_TIMEOUT_MS,
-    // An absent sysroot is normal on a laptop with system libraries; the fontconfig file is
-    // generated by the install script, so a missing one just leaves the host's fonts.
-    sysroot = fs.existsSync(DEFAULT_SYSROOT) ? DEFAULT_SYSROOT : "",
-    fontconfigFile = fs.existsSync(DEFAULT_FONTCONFIG) ? DEFAULT_FONTCONFIG : "",
-  } = options;
+  const { profileDir, pipe = true, timeoutMs = LAUNCH_TIMEOUT_MS } = options;
   // FACILIS_PROFILE_DIR reuses one browser profile across local runs: OPFS keeps the kernel's
   // dependency snapshot and the package manager's store, so an iteration after the first does
   // not pay a cold install. The smoke's default stays a throwaway profile.
@@ -196,7 +150,6 @@ export async function launchChrome(options = {}) {
     fs.rmSync(userDataDir, { recursive: true, force: true });
   }
   if (userDataDir) fs.mkdirSync(userDataDir, { recursive: true });
-  if (homeDir) fs.mkdirSync(homeDir, { recursive: true });
   // Extra switches for experiments (e.g. hosting the studio behind another hostname).
   // JSON array so switches with spaces survive: '["--host-resolver-rules=MAP x 127.0.0.1"]'
   const extraFlags = JSON.parse(process.env.FACILIS_CHROME_FLAGS_JSON || "[]");
@@ -208,7 +161,6 @@ export async function launchChrome(options = {}) {
       pipe,
       headless: true,
       userDataDir,
-      env: launchEnv({ homeDir, sysroot, fontconfigFile }),
       args: [...BASE_FLAGS, ...extraFlags],
       protocolTimeout: REQUEST_TIMEOUT_MS,
       timeout: timeoutMs,
@@ -216,7 +168,8 @@ export async function launchChrome(options = {}) {
   } catch (error) {
     if (/Could not find Chrome/i.test(String(error?.message))) {
       throw new Error(
-        "Chrome for Testing is not installed: run `pnpm ide:browser` (docs/DEV.md).\n" +
+        "Chrome for Testing is not installed: run `pnpm install` (Puppeteer downloads\n" +
+          "the build pinned in package.json).\n" +
           error.message,
         { cause: error },
       );

@@ -158,7 +158,6 @@ async function main() {
     chrome = await launchChrome({
       pipe: false,
       profileDir,
-      homeDir: path.join(OUT, "home"),
     });
     client = await connect(chrome.browser.wsEndpoint());
     tracker = createCpuTracker(client, { outDir: OUT, samplingUs: SAMPLING_US });
