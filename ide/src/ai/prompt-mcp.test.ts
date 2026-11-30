@@ -11,6 +11,7 @@ function context(overrides: Partial<PromptContext> = {}): PromptContext {
     configFile: null,
     instructions: null,
     designFile: null,
+    projectDocs: [],
     tools: [],
     ...overrides,
   };

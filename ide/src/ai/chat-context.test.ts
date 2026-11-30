@@ -5,6 +5,7 @@ function host(
   options: {
     instructions?: string;
     design?: string;
+    docs?: Record<string, string>;
     active?: { path: string; content: string };
   } = {},
 ) {
@@ -15,7 +16,7 @@ function host(
       if (path === "AGENTS.md") return options.instructions ?? "";
       if (path === "DESIGN.md") return options.design ?? "";
       if (path === "facilis.config.ts") return "export const config = {};\n";
-      return "";
+      return options.docs?.[path] ?? "";
     },
     activeFile: async () => options.active ?? null,
     manifestBase: () => null,
@@ -79,5 +80,27 @@ describe("buildChatContext", () => {
   it("omits the design section when the project has no DESIGN.md", async () => {
     const result = await buildChatContext(host(), new AbortController().signal);
     expect(result.system).not.toContain("## Project design");
+  });
+
+  it("reads the project's own docs/ into the prompt (#259)", async () => {
+    const result = await buildChatContext(
+      host({
+        docs: {
+          "docs/ARCHITECTURE.md": "Nitro is a Vite plugin.",
+          "docs/AUTH.md": "Roles live in facilis.config.ts.",
+          "docs/DECISIONS.md": "D-001: PGlite.",
+        },
+      }),
+      new AbortController().signal,
+    );
+    expect(result.system).toContain("## Project docs");
+    expect(result.system).toContain("Nitro is a Vite plugin.");
+    expect(result.system).toContain("Roles live in facilis.config.ts.");
+    expect(result.system).toContain("D-001: PGlite.");
+  });
+
+  it("omits the docs section when the project ships no docs/", async () => {
+    const result = await buildChatContext(host(), new AbortController().signal);
+    expect(result.system).not.toContain("## Project docs");
   });
 });

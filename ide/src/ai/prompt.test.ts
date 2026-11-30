@@ -15,6 +15,7 @@ function context(overrides: Partial<PromptContext> = {}): PromptContext {
     configFile: { path: "facilis.config.ts", content: "export const config = {};" },
     instructions: null,
     designFile: null,
+    projectDocs: [],
     ...overrides,
   };
 }
@@ -117,6 +118,49 @@ describe("buildSystemPrompt with a project DESIGN.md", () => {
       context({ designFile: { path: "DESIGN.md", content: "x".repeat(2500) } }),
     );
     expect(prompt).toContain("[truncated]");
+  });
+});
+
+describe("buildSystemPrompt with the project's own docs (#259)", () => {
+  const DOCS = [
+    { path: "docs/ARCHITECTURE.md", content: "Nitro runs as a Vite plugin." },
+    { path: "docs/AUTH.md", content: "Roles are declared in facilis.config.ts." },
+    { path: "docs/DECISIONS.md", content: "D-001: PGlite over Postgres for the dev loop." },
+  ];
+
+  it("appends the docs path-labelled, in ARCHITECTURE, AUTH, DECISIONS order", () => {
+    const prompt = buildSystemPrompt(context({ projectDocs: DOCS }));
+    expect(prompt).toContain("## Project docs");
+    expect(prompt).toContain("These are this project's own decisions");
+    expect(prompt).toContain("update the file in the same turn");
+    expect(prompt).toContain("Nitro runs as a Vite plugin.");
+    expect(prompt.indexOf("### docs/ARCHITECTURE.md")).toBeGreaterThan(-1);
+    expect(prompt.indexOf("### docs/ARCHITECTURE.md")).toBeLessThan(
+      prompt.indexOf("### docs/AUTH.md"),
+    );
+    expect(prompt.indexOf("### docs/AUTH.md")).toBeLessThan(
+      prompt.indexOf("### docs/DECISIONS.md"),
+    );
+  });
+
+  it("omits the section when the project ships no docs", () => {
+    expect(buildSystemPrompt(context())).not.toContain("## Project docs");
+  });
+
+  it("caps each doc at 2000 characters and the set at 4000", () => {
+    const oversized = DOCS.map((doc) => ({ ...doc, content: "x".repeat(10_000) }));
+    const prompt = buildSystemPrompt(context({ projectDocs: oversized }));
+    const section = prompt.slice(
+      prompt.indexOf("## Project docs"),
+      prompt.indexOf("## Project context"),
+    );
+    const bodies = section.match(/x{100,}/g) ?? [];
+    expect(Math.max(...bodies.map((body) => body.length))).toBeLessThanOrEqual(2_000);
+    expect(bodies.reduce((total, body) => total + body.length, 0)).toBeLessThanOrEqual(4_000);
+    // The budget is spent by the first two files, so the log is not silently cut short.
+    expect(prompt).toContain("### docs/ARCHITECTURE.md");
+    expect(prompt).toContain("### docs/AUTH.md");
+    expect(prompt).not.toContain("### docs/DECISIONS.md");
   });
 });
 

@@ -11,6 +11,7 @@ import { DESIGN_PATH } from "./design";
 import { INSTRUCTIONS_PATH } from "./instructions";
 import type { PtcToolSpec } from "./ptc/protocol";
 import { buildSystemPrompt } from "./prompt";
+import { PROJECT_DOC_PATHS } from "./prompt-docs";
 import type { ChatContextInfo } from "./types";
 
 export interface ContextHost {
@@ -47,6 +48,13 @@ export async function buildChatContext(
   // Same rule as AGENTS.md: an open tab with unsaved edits is the current intent.
   const design =
     activeFile?.path === DESIGN_PATH ? activeFile.content : await host.read(DESIGN_PATH);
+  // The docs set is what an earlier turn decided; a static template has none, so an empty
+  // read is the normal case, not an error (#259).
+  const projectDocs = (
+    await Promise.all(
+      PROJECT_DOC_PATHS.map(async (path) => ({ path, content: await host.read(path) })),
+    )
+  ).filter((doc) => doc.content.length > 0);
   let manifest: Record<string, unknown> | null = null;
   let manifestRevision: string | null = null;
   const base = host.manifestBase();
@@ -67,6 +75,7 @@ export async function buildChatContext(
       instructions:
         instructions.length > 0 ? { path: INSTRUCTIONS_PATH, content: instructions } : null,
       designFile: design.length > 0 ? { path: DESIGN_PATH, content: design } : null,
+      projectDocs,
       tools: options.tools ?? [],
       writePolicy: aiWritePolicy,
     }),

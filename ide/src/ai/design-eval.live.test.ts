@@ -12,6 +12,7 @@ import { todoExampleSources } from "@/facilis/example-template";
 import { DESIGN_EVAL_CASES, scoreDesignAnswer } from "./design-eval";
 import { parseDesignAnswer, summarizeDesignEval, type DesignEvalRow } from "./design-eval-report";
 import { buildSystemPrompt } from "./prompt";
+import { PROJECT_DOC_PATHS } from "./prompt-docs";
 
 const ENABLED = import.meta.env.VITE_DESIGN_EVAL === "1";
 const SEEDS = Number(import.meta.env.VITE_DESIGN_EVAL_SEEDS ?? "3");
@@ -42,6 +43,9 @@ describe.skipIf(!ENABLED)("design eval (live)", () => {
         },
         instructions: null,
         designFile: { path: "DESIGN.md", content: files["DESIGN.md"] ?? "" },
+        projectDocs: PROJECT_DOC_PATHS.filter((path) => (files[path] ?? "").length > 0).map(
+          (path) => ({ path, content: files[path] ?? "" }),
+        ),
         tools: [],
         writePolicy: "open",
       });
