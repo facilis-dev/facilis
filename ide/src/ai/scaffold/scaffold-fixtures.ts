@@ -8,7 +8,9 @@
 import type { Analysis, FilePatch } from "@facilis.dev/ai";
 
 import { analyzeHostFiles } from "../analysis-fixtures";
-import type { ChatWrites, WriteOutcome } from "../chat-writes";
+import { finding, findingsOutcome } from "../chat-write-types";
+import type { ChatWrites, WriteDryRun, WriteOutcome } from "../chat-writes";
+import { countOccurrences, replaceAll, replaceOnce } from "../find-replace";
 import { findingsJson } from "../ptc/protocol";
 import { validatePatchesWithHost, type PatchValidationHost } from "../patch-validation";
 
@@ -213,6 +215,36 @@ export function scaffoldFixture(overrides: Readonly<Record<string, string>> = {}
     undoTurn: async () => ({ ok: true, errors: [] }),
     applyPending: async () => ({ ok: false, path: "", errors: [], warnings: [] }),
     applyPendingSurface: async () => ({ ok: false, path: "", errors: [], warnings: [] }),
+    // The scaffold writes whole files; the edit and dry-run tools land here as the turn's engine
+    // exposes them (#262), with the same exact-match contract so a later test can rely on them.
+    async editFile(path, find, replace, all = false): Promise<WriteOutcome> {
+      const current = sources.has(path) ? read(path) : "";
+      const count = countOccurrences(current, find);
+      if (count === 0 || (count > 1 && !all)) {
+        return findingsOutcome(path, [
+          finding("edit-find", path, "find must match once.", "Extend find or pass all: true."),
+        ]);
+      }
+      const next =
+        count > 1 ? replaceAll(current, find, replace) : replaceOnce(current, find, replace);
+      return writes.writeFile(path, next);
+    },
+    async validateWrite(path, content, signal): Promise<WriteDryRun> {
+      const patch: FilePatch = { path, content, action: sources.has(path) ? "update" : "create" };
+      const checked = await validatePatchesWithHost([patch], host, {
+        requiresConfirmation: true,
+        ...(signal === undefined ? {} : { signal }),
+      });
+      const { validation } = checked;
+      return {
+        ok: validation.ok,
+        path,
+        errors: findingsJson(validation.errors),
+        warnings: findingsJson(validation.warnings),
+        destructive: validation.destructive === true,
+        surface: (validation.surfaceRequests ?? []).length > 0,
+      };
+    },
     async writeFile(path, content): Promise<WriteOutcome> {
       const action = sources.has(path) ? "update" : "create";
       const checked = await validatePatchesWithHost([{ path, action, content }], host);
