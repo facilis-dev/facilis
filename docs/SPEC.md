@@ -1,11 +1,16 @@
 # 📘 Facilis — Full Specification
 
-**Version:** 1.51 (the IDE's egress seam as framework plumbing, D-232/D-233)
+**Version:** 1.52 (a project's app session survives a kernel restart, D-20261129-a-projects-app-session-survives-a-kernel-restart)
 **Status:** Phases 0–4 are complete and verified (headless suites + the browser harness, `pnpm ide:smoke`); Phase 5 is retired (D-131) and Phase 6 (polish + demo) is in progress; Phase 7+ is the post-MVP backlog. The current state is in [`STATUS.md`](./STATUS.md); the phase table is §12.
 **Purpose:** Single source of truth for development
 
 **Changelog:**
 
+- v1.52 — A project's app session survives a kernel restart (D-20261129-a-projects-app-session-survives-a-kernel-restart, issue #250). The IDE
+  snapshots the kernel's cookie jar per project and per port in `.facilis/session/cookies.json`
+  and the preview Service Worker replays it on the request (§10.7), so reopening a project after
+  a reload keeps the generated app logged in; a missing or corrupt snapshot is logged out, not a
+  boot error. No route, table or validator rule changes.
 - v1.51 — The IDE's egress seam stays out of app config (D-232/D-233, issue #267). The two
   bridge strings D-229 defines moved to `packages/core/src/egress-origin.ts`, exported as
   `@facilis.dev/core/egress-origin`: an import-free module the IDE reads instead of the root
@@ -3472,6 +3477,40 @@ await waitForPort(vivari, 5173)
 ```
 
 **Note from Nitro docs:** *"When using the Vite plugin, prefer `vite dev` over `nitro dev`; the Nitro CLI dev server does not support the Vite builder."* This is why the starter's `dev` script must be `vite dev`.
+
+### 10.7 App Session Snapshot
+
+The kernel keeps the app's cookies in memory, one jar per listening port, and the jar dies with
+the kernel (D-115). So an IDE reload or a reopened tab used to put the generated app back on its
+login screen although its data and its dev database were restored from the VFS (D-036, D-052).
+
+**A project's session is snapshotted per project and per port in `.facilis/session/cookies.json`
+and replayed by the preview Service Worker (D-20261129-a-projects-app-session-survives-a-kernel-restart).** The IDE is the only layer that can carry
+it: the jar is a field of the kernel instance inside the kernel worker and no `vv-*` op exposes
+it, while the preview Service Worker (`ide/public/sw.js`) already sees the request the jar
+answers and the response it harvests.
+
+- **Storage rules** are the kernel jar's own: identity is `(name, path)`, a `Path`-less cookie
+  takes RFC 6265's default-path (the directory of the request), `Max-Age` beats `Expires`,
+  `Max-Age=0` is a delete, and the bounds are 4096 bytes per cookie and 180 per jar
+  (`ide/src/vv/session-cookies.ts`).
+- **Write-through** on every `Set-Cookie` of a preview response; **restore** is a replay — the
+  Service Worker asks the page for the `Cookie` header of the request's path and the kernel
+  honours a caller-supplied header and skips its own jar. Nothing is cached on the Service Worker
+  side: `CacheStorage` is readable by every project on the origin, so a cookie must not go
+  there.
+- **Failure mode** is "logged out": a missing, corrupt or unreadable snapshot is an empty jar,
+  never a boot error, and the next `Set-Cookie` rewrites the file.
+- **Jars stay per project and per port.** Logout (the app's clearing `Set-Cookie`) empties the
+  snapshot; "Reset everything" and deleting the project remove it with the project's files.
+- **Scope.** Same-origin previews (mode A, the default) restore; the modes that route through the
+  persistent bridge port (B and C, `VITE_PREVIEW_ORIGIN` / `VITE_PREVIEW_WILDCARD_DOMAIN`) do not,
+  because the page that owns the snapshot is not on that channel.
+
+A session cookie is therefore a secret at rest in OPFS: the trade-off, its precedent (the project
+DB and data are already there, and the same-origin preview can read both, D-155/SEC-10) and the
+rollback are in D-20261129-a-projects-app-session-survives-a-kernel-restart. Acceptance: `ide/src/vv/session-cookies.test.ts`,
+`ide/src/vv/session-snapshots.test.ts`, `pnpm ide:smoke`.
 
 ---
 
