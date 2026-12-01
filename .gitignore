@@ -176,3 +176,6 @@ ide/public/vendor/
 .agents/
 .users/
 
+# Decision index: generated locally by `pnpm decisions:index`, never a merge surface
+docs/decisions/README.md
+

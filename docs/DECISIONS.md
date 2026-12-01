@@ -4,19 +4,27 @@ ADR-style log for Facilis. The contract lives in [`docs/SPEC.md`](./SPEC.md); th
 decisions taken **around** the spec (toolchain, conventions, ambiguities resolved) so they are not
 re-litigated or lost.
 
-Format: `D-0NN — title` · **status** (accepted / open) · context · decision · consequences.
+Format: `D-0NN — title` (legacy) or `D-YYYYMMDD-<slug> — title` (new) · **status** (accepted / open) · context · decision · consequences.
 
-**One file per decision.** Each entry is `D-0NN-<slug>.md` in [`docs/decisions/`](./decisions/),
-and [its index](./decisions/README.md) lists every ID with title, status and date. One entry per
-file is deliberate: the log used to be a single appended file, so every pair of branches conflicted
-there and two branches could take the same number (D-197 did, and became D-201). A `D-0NN`
-reference in code or docs resolves to the file whose name starts with that ID.
+**One file per decision.** Legacy entries are `D-0NN-<slug>.md`; new entries are
+`D-YYYYMMDD-<slug>.md` (UTC creation date) in [`docs/decisions/`](./decisions/). The date replaces
+the sequential "next number" so parallel branches never race for the same ID, and the index
+(`decisions/README.md`) is generated locally by `pnpm decisions:index` and **gitignored** — never
+committed, so it is never a merge conflict. A `D-…` reference in code or docs resolves to the file
+whose name starts with that ID (for new entries the ID includes the slug).
 
-**To add a decision.** Create `docs/decisions/D-<next>-<slug>.md` — `# D-0NN — title` as the first
-line, `**Status:** accepted (YYYY-MM-DD)` on the next one — then run `pnpm decisions:index`.
-`node scripts/check-decisions.mjs` (part of `pnpm lint`) rejects a duplicate number, a slug that
-does not match the title, and a stale index. This page is stable: it carries the reading guide and
-the open items, and adding a decision never edits it.
+**To add a decision.** Create `docs/decisions/D-<YYYYMMDD>-<slug>.md` (today's UTC date) —
+`# D-<YYYYMMDD>-<slug> — title` as the first line, `**Status:** accepted (YYYY-MM-DD)` on the next
+one. `node scripts/check-decisions.mjs` (part of `pnpm lint`) rejects a duplicate ID, an invalid
+date, and a slug that does not match the title. Run `pnpm decisions:index` to browse the local
+index; never commit it. This page is stable: it carries the reading guide and the open items, and
+adding a decision never edits it.
+
+**Rebasing a branch that still uses the old scheme.** Drop any change to
+`docs/decisions/README.md` (`git rm --cached docs/decisions/README.md` if the branch tracks it) —
+the index is now gitignored. If the branch's `D-0NN` number duplicates one already on `main`,
+rename the branch's file to `D-<YYYYMMDD>-<slug>.md`, update its heading and every reference to it,
+and re-run the gate.
 
 **Reading guide.** Start with the newest entries, from D-142 on; the rest is history that still
 explains the current code. A handful of decisions are superseded by a later one — D-017

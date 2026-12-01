@@ -1,15 +1,18 @@
 #!/usr/bin/env node
 /**
- * One file per decision: `docs/decisions/D-0NN-<slug>.md`.
+ * One file per decision: legacy `docs/decisions/D-0NN-<slug>.md`, new
+ * `docs/decisions/D-YYYYMMDD-<slug>.md` (UTC creation date).
  *
- * The log used to be a single file that every branch appended to, which made it the one file that
- * conflicted on every pair of pull requests — and let two branches take the same number (D-197
- * did). Splitting it removes the conflict; this gate keeps the numbering and the generated index
- * honest, because a duplicate number is a silent ambiguity, not a merge error.
+ * The log used to be a single appended file, then one file per decision with a sequential number
+ * and a committed index. Parallel branches still collided: both took the same "next" number, and
+ * every pair of PRs conflicted on the regenerated index. New decisions therefore carry a date
+ * instead of a counter (no shared allocator to race on), and the index is generated locally and
+ * gitignored — it is never a merge surface. This gate keeps the IDs honest: a duplicate is a silent
+ * ambiguity, not a merge error. Legacy D-0NN files keep their numbers and continuity check.
  *
  * Usage:
- *   node scripts/check-decisions.mjs           validate the files and the index
- *   node scripts/check-decisions.mjs --write   regenerate docs/decisions/README.md
+ *   node scripts/check-decisions.mjs           validate the decision files
+ *   node scripts/check-decisions.mjs --write   regenerate the local (gitignored) index
  */
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -17,7 +20,7 @@ import { pathToFileURL } from "node:url";
 
 /** Directory holding one file per decision, relative to the repository root. */
 export const DECISIONS_DIR = "docs/decisions";
-/** Generated index of that directory. */
+/** Local-only generated index of that directory (gitignored, never committed). */
 export const INDEX_NAME = "README.md";
 /**
  * Numbers that were never written, so the check may see them missing: D-104 was skipped, and
@@ -25,13 +28,24 @@ export const INDEX_NAME = "README.md";
  */
 export const ALLOWED_GAPS = new Set([104, 109]);
 
-const FILE_PATTERN = /^(D-(\d{3}))-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$/;
-const HEADING_PATTERN = /^# (D-\d{3}) — (.+)$/;
+const FILE_PATTERN = /^(D-(\d{3}|\d{8})-([a-z0-9]+(?:-[a-z0-9]+)*))\.md$/;
+const HEADING_PATTERN = /^# (D-\S+) — (.+)$/;
 const STATUS_PATTERN = /^\*\*Status:\*\* ([a-z]+)\b(.*)$/;
 const DATE_PATTERN = /\((\d{4}-\d{2}-\d{2})/;
 const DATE_WITHOUT_PARENS_PATTERN = /(\d{4}-\d{2}-\d{2})/;
 const STATUSES = new Set(["accepted", "superseded", "open", "resolved", "root"]);
 const SLUG_LIMIT = 70;
+
+/** A D-YYYYMMDD ID must carry a real calendar date. */
+function isRealDate(digits) {
+  const year = Number(digits.slice(0, 4));
+  const month = Number(digits.slice(4, 6));
+  const day = Number(digits.slice(6, 8));
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
+}
 
 /** kebab-case of a decision title: the suffix of its file name. */
 export function slugify(title) {
@@ -57,14 +71,20 @@ function firstStatus(lines) {
 function parseDecision(file, text, errors) {
   const match = FILE_PATTERN.exec(file);
   if (!match) {
-    errors.push(`${file}: the name must be D-0NN-<slug>.md`);
+    errors.push(`${file}: the name must be D-0NN-<slug>.md or D-YYYYMMDD-<slug>.md`);
     return null;
   }
-  const [, id, digits, slug] = match;
+  const [, stem, digits, slug] = match;
+  const dated = digits.length === 8;
+  if (dated && !isRealDate(digits)) {
+    errors.push(`${file}: ${digits} is not a real YYYYMMDD date`);
+    return null;
+  }
+  const id = dated ? stem : `D-${digits}`;
   const lines = text.split("\n");
   const heading = HEADING_PATTERN.exec(lines[0] ?? "");
   if (!heading) {
-    errors.push(`${file}: the first line must be "# D-0NN — title"`);
+    errors.push(`${file}: the first line must be "# ${id} — title"`);
     return null;
   }
   if (heading[1] !== id)
@@ -81,14 +101,14 @@ function parseDecision(file, text, errors) {
       `${file}: unknown status "${status.status}" (accepted, superseded, open, resolved, root)`,
     );
   }
-  const dated = DATE_PATTERN.exec(status.rest) ?? DATE_WITHOUT_PARENS_PATTERN.exec(status.rest);
+  const dateMatch = DATE_PATTERN.exec(status.rest) ?? DATE_WITHOUT_PARENS_PATTERN.exec(status.rest);
   return {
     id,
-    number: Number(digits),
+    number: dated ? null : Number(digits),
     title,
     slug,
     status: status.status,
-    date: dated?.[1] ?? null,
+    date: dateMatch?.[1] ?? null,
     file,
   };
 }
@@ -110,24 +130,33 @@ export function collectDecisions(dir) {
     const parsed = parseDecision(name, readFileSync(join(dir, name), "utf8"), errors);
     if (parsed) entries.push(parsed);
   }
-  const ordered = entries.toSorted((a, b) => a.number - b.number);
+  const ordered = entries.toSorted((a, b) => {
+    if (a.number !== null && b.number !== null) return a.number - b.number;
+    if (a.number !== null) return -1;
+    if (b.number !== null) return 1;
+    return a.id.localeCompare(b.id);
+  });
   return { entries: ordered, errors };
 }
 
-/** Problems with the numbering itself: a duplicate is an ambiguity, a gap is only reported if unlisted. */
+/** Problems with the IDs: a duplicate is an ambiguity; legacy numbers also keep continuity. */
 export function validateNumbering(entries) {
   const errors = [];
   const seen = new Map();
   for (const entry of entries) {
-    const other = seen.get(entry.number);
+    const other = seen.get(entry.id);
     if (other) {
       errors.push(`${entry.id} is used twice: ${other.file} and ${entry.file}`);
       continue;
     }
-    seen.set(entry.number, entry);
+    seen.set(entry.id, entry);
   }
   let expected = 1;
-  for (const number of [...seen.keys()].toSorted((a, b) => a - b)) {
+  const numbers = entries
+    .filter((entry) => entry.number !== null)
+    .map((entry) => entry.number)
+    .toSorted((a, b) => a - b);
+  for (const number of numbers) {
     if (number > expected && !ALLOWED_GAPS.has(expected)) {
       const from = `D-${String(expected).padStart(3, "0")}`;
       errors.push(`${from} is missing (numbers run ${expected}→${number} with a hole)`);
@@ -154,9 +183,12 @@ export function renderIndex(entries) {
     "",
     `${entries.length} decisions, one file each (` +
       "`D-0NN-<slug>.md`" +
-      `). The reading guide and the`,
-    "open items are in [`../DECISIONS.md`](../DECISIONS.md); a `D-0NN` reference anywhere resolves to",
-    "the file whose name starts with that ID.",
+      ` legacy, ` +
+      "`D-YYYYMMDD-<slug>.md`" +
+      ` new). The reading guide and the`,
+    "open items are in [`../DECISIONS.md`](../DECISIONS.md); a `D-…` reference anywhere resolves to",
+    "the file whose name starts with that ID. Generated locally by `pnpm decisions:index`;",
+    "gitignored — never commit this file.",
     "",
     "| ID | Decision | Status | Date |",
     "|---|---|---|---|",
@@ -177,18 +209,7 @@ export function main(argv = [], cwd = process.cwd()) {
     console.log(`decisions: wrote ${INDEX_NAME} for ${entries.length} decision(s)`);
     return 0;
   }
-  const indexed = join(dir, INDEX_NAME);
-  let current = null;
-  try {
-    current = readFileSync(indexed, "utf8");
-  } catch {
-    errors.push(`${DECISIONS_DIR}/${INDEX_NAME} is missing: run pnpm decisions:index`);
-  }
-  if (current !== null && current !== renderIndex(entries)) {
-    errors.push(`${DECISIONS_DIR}/${INDEX_NAME} is stale: run pnpm decisions:index`);
-  }
-  if (errors.length) return report(errors);
-  console.log(`decisions: ok (${entries.length} decision(s), index in sync)`);
+  console.log(`decisions: ok (${entries.length} decision(s))`);
   return 0;
 }
 
