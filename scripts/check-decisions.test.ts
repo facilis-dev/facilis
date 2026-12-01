@@ -88,11 +88,11 @@ describe("main", () => {
     "D-002-a-second-decision.md": decision("D-002", "A second decision"),
   };
 
-  it("fails on a missing index, then writes one and passes", () => {
+  it("passes without an index and writes one on demand", () => {
     const root = fixture(files);
-    expect(run([], root)).toBe(1);
-    expect(run(["--write"], root)).toBe(0);
     expect(run([], root)).toBe(0);
+    expect(run(["--write"], root)).toBe(0);
+    expect(fs.existsSync(path.join(root, "docs/decisions/README.md"))).toBe(true);
   });
 
   it("fails when a number is used twice", () => {
@@ -109,13 +109,42 @@ describe("main", () => {
     expect(run(["--write"], root)).toBe(1);
   });
 
-  it("fails on a stale index", () => {
+  it("ignores a stale index: it is generated locally, never committed", () => {
     const root = fixture(files);
     expect(run(["--write"], root)).toBe(0);
     fs.writeFileSync(
       path.join(root, "docs/decisions/D-003-a-late-decision.md"),
       decision("D-003", "A late decision"),
     );
+    expect(run([], root)).toBe(0);
+  });
+
+  it("accepts a dated ID and sorts it after the legacy numbers", () => {
+    const root = fixture({
+      ...files,
+      "D-20261201-a-dated-decision.md": decision("D-20261201-a-dated-decision", "A dated decision"),
+    });
+    expect(run([], root)).toBe(0);
+    const { entries } = collectDecisions(path.join(root, "docs/decisions"));
+    expect(entries.map((entry) => entry.id)).toEqual([
+      "D-001",
+      "D-002",
+      "D-20261201-a-dated-decision",
+    ]);
+  });
+
+  it("lets two decisions share a date without colliding", () => {
+    const root = fixture({
+      "D-20261201-one-topic.md": decision("D-20261201-one-topic", "One topic"),
+      "D-20261201-other-topic.md": decision("D-20261201-other-topic", "Other topic"),
+    });
+    expect(run([], root)).toBe(0);
+  });
+
+  it("rejects a dated ID that is not a real date", () => {
+    const root = fixture({
+      "D-20261399-not-a-date.md": decision("D-20261399-not-a-date", "Not a date"),
+    });
     expect(run([], root)).toBe(1);
   });
 

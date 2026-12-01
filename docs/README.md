@@ -16,7 +16,7 @@ Start with one of these three, depending on the question:
 | [SPEC.md](./SPEC.md) | The contract. If it disagrees with anything else, it wins. |
 | [STATUS.md](./STATUS.md) | Current state: implemented, open, retired, evidence. |
 | [DECISIONS.md](./DECISIONS.md) | Decision log: reading guide and the "Open" table (O-001…O-021). |
-| [decisions/](./decisions/README.md) | One file per decision (D-001…D-210) with a generated index; gated by `pnpm lint`. |
+| [decisions/](./decisions/) | One file per decision (legacy `D-0NN`, new `D-YYYYMMDD-<slug>`); validated by `pnpm lint`, index generated locally (gitignored). |
 | [../AGENTS.md](../AGENTS.md) | Conventions for working in this repository. |
 
 ## Environment and operation
@@ -74,7 +74,7 @@ feasibility study.
 
 - Every document starts with its declared status (implemented / accepted / proposed / historical).
 - A contract change updates SPEC.md and adds a decision in the same change — one file in
-  `decisions/` plus `pnpm decisions:index`, not an edit to the shared log; a move or rename
-  updates this map.
+  `decisions/` (`D-YYYYMMDD-<slug>.md`), not an edit to the shared log; the index is generated
+  locally and gitignored. A move or rename updates this map.
 - Historical material goes to **archive/** instead of being rewritten, so the reasoning survives
   without slowing a reader down.
