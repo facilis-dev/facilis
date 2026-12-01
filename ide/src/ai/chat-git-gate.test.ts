@@ -34,6 +34,7 @@ function fakeWrites(overrides: Partial<ChatWrites> = {}): ChatWrites {
       destructive: false,
       surface: false,
     }),
+    writeFiles: async () => ({ ok: true, files: [], destructive: false }),
     turnWrites: () => [],
     takeGateFailure: () => null,
     takeSchemaConfirmation: () => null,

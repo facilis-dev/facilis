@@ -1,10 +1,11 @@
 // The destructive-schema confirmation (D-193): the turn paused because a write would drop a
-// table or a column, so the user applies it or cancels the turn. The class resolves the promise
-// the turn loop awaits; nothing is written while the card is up.
+// table or a column, so the user applies it — one file, or the whole write_files batch it
+// holds — or cancels the turn. The class resolves the promise the turn loop awaits; nothing is
+// written while the card is up.
 //
 // Attached to the session like GitGateActions, because both are pauses the UI answers.
 
-import type { ChatState } from "./types";
+import type { BatchSchemaConfirmation, ChatState } from "./types";
 
 export interface SchemaConfirmHost {
   emit(patch: Partial<ChatState>): void;
@@ -20,8 +21,8 @@ export class SchemaConfirmActions {
   }
 
   /** Called by the turn loop: pause the turn until the user decides. */
-  pause(changes: readonly string[]): Promise<"apply" | "cancel"> {
-    this.deps.emit({ schemaConfirm: changes });
+  pause(confirmation: BatchSchemaConfirmation): Promise<"apply" | "cancel"> {
+    this.deps.emit({ schemaConfirm: confirmation });
     return new Promise((resolve) => {
       this.resolve = resolve;
     });

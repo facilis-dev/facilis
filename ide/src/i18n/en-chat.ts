@@ -139,6 +139,7 @@ export const chatEn = {
   "chat.schemaConfirm.title": "This schema change drops data",
   "chat.schemaConfirm.body":
     "The assistant wants to change db/schema.ts and the change removes a table or a column. Nothing has been written yet.",
+  "chat.schemaConfirm.files": "Files this confirmation writes",
   "chat.schemaConfirm.apply": "Apply the change",
   "chat.schemaConfirm.cancel": "Cancel",
   "chat.schemaConfirm.explanation":

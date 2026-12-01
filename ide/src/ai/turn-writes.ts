@@ -16,7 +16,7 @@ import type { SurfaceRequest } from "@facilis.dev/ai";
 
 import { appendTurn } from "./chat-session-types";
 import type { ChatWrites } from "./chat-writes";
-import type { AiChatTurn, ChatFailure, ChatGitGateFailure } from "./types";
+import type { AiChatTurn, BatchSchemaConfirmation, ChatFailure, ChatGitGateFailure } from "./types";
 
 /** The user's answer to the declaration card: confirm with (maybe edited) reasons, or decline. */
 export type SurfaceDecision =
@@ -25,7 +25,7 @@ export type SurfaceDecision =
 export interface GitGateStepInput {
   writes?: ChatWrites;
   pauseGitGate?: (failure: ChatGitGateFailure) => Promise<"continue" | "stop">;
-  pauseSchemaConfirm?: (changes: readonly string[]) => Promise<"apply" | "cancel">;
+  pauseSchemaConfirm?: (confirmation: BatchSchemaConfirmation) => Promise<"apply" | "cancel">;
   /** A write declares a non-standard capability: pause for the user's confirmation (D-226). */
   pauseSurfaceConfirm?: (requests: readonly SurfaceRequest[]) => Promise<SurfaceDecision>;
   signal: AbortSignal;
@@ -68,7 +68,7 @@ export async function settleWriteStep(
     const decision =
       input.pauseSchemaConfirm === undefined
         ? "cancel"
-        : await input.pauseSchemaConfirm(confirmation.changes);
+        : await input.pauseSchemaConfirm(confirmation);
     if (input.signal.aborted) return aborted("Cancelled by the user.");
     if (decision === "cancel") {
       return aborted("Paused: the user declined the destructive schema change.");

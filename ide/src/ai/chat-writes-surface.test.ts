@@ -158,7 +158,9 @@ describe("createChatWrites surface confirmation", () => {
     expect(h.applyCalls[0]?.patches[0]?.content).toBe(ROUTE);
     expect(validations.at(-1)).toEqual({ requiresConfirmation: true, confirmedSurface: true });
     expect(h.writes.takeSurfaceConfirmation()).toBeNull();
-    expect(h.writes.turnWrites()).toEqual([expect.objectContaining({ path: ROUTE_PATH })]);
+    expect(h.writes.turnWrites()).toEqual([
+      { files: [expect.objectContaining({ path: ROUTE_PATH })], destructive: false },
+    ]);
   });
 
   it("writes the reason the user edited", async () => {

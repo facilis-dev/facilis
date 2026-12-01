@@ -3091,9 +3091,10 @@ the runtime predicate tooling and tests use to tell a DSL value from a lookalike
 ### 9.1 Chat Architecture
 
 The chat runs on the **PTC tool runtime**: the model writes one JavaScript program per step against
-a tool registry that is read-only except for the validated write tools — `write_file`/`delete_file`/
-`edit_file` pass the §9.3 rules before they touch the VFS, and `validate_write` runs the same rules
-without one (D-101/D-103/D-181, D-20261201; design in [`PTC.md`](./PTC.md)).
+a tool registry that is read-only except for the validated write tools — `write_file`/`delete_file`,
+the atomic `write_files` batch and `edit_file` pass the §9.3 rules before they touch the VFS, and
+`validate_write` runs the same rules without one (D-101/D-103/D-181, D-20261201; design in
+[`PTC.md`](./PTC.md)).
 The answer never carries a patch set: a returned `patches` field is a contract violation, the
 turn reports the shape error and asks for the files through the tools (D-192). There is no
 proposal/Apply step. The older Model A (preloaded
@@ -3114,7 +3115,7 @@ Rules the AI must obey:
 8. Output is a single `AIResponse` JSON object; no prose outside: `{"message": string, "script"?: string}`. `message` is the turn's summary; a turn may instead (or also) carry a PTC `script`, which writes files before the answer. A patch set, a `continue` part or `requires_confirmation` is not part of the response (D-192)
 9. **Do not invent permissions or roles.** If a route needs a permission not declared in `facilis.config.ts`, add it to `config.auth.permissions` in the same turn and mention it in the summary. Same for new roles.
 10. **Every route carries a description:** one English sentence, max 120 characters (about two lines), saying what the route does and what it touches; keep it current when the route's contract (permission, inputs, `dbTables`/`dbColumns`) changes. It is source documentation shown in the graph and OpenAPI, never a `t()` key (D-129).
-11. **Change source through the write tools when they are registered.** `write_file`/`delete_file` write in dependency order — `facilis.config.ts` and `db/schema.ts` first, then server routes, then `src/` components and their `locales/` keys, deletions last — so a finding that something does not exist yet means its prerequisite has not been written (D-181).
+11. **Change source through the write tools when they are registered.** `write_file`/`delete_file` write in dependency order — `facilis.config.ts` and `db/schema.ts` first, then server routes, then `src/` components and their `locales/` keys, deletions last — so a finding that something does not exist yet means its prerequisite has not been written (D-181). A coherent multi-file change goes in ONE `write_files({ files })` call: it is validated as one patch set (the files see each other), applied all-or-nothing, and journaled as one entry (D-20261201).
     `edit_file({ path, find, replace, all? })` is the same path for a small change: `find` must occur
     **exactly once** in the file as the turn has rewritten it (extend it with surrounding context;
     `all: true` is the explicit replace-all), and the merged file goes through the same validator,
@@ -3259,7 +3260,11 @@ family `write_file`/`delete_file`: each call validates one file with §9.3 befor
 the clean-tree gate, and is the only source-write path; the final answer is the turn's summary
 (D-192). D-20261201 adds `edit_file` — an exact-once fragment replacement committed through that
 same path — and `validate_write`, the same validator against the turn's overlay with no write,
-journal entry or gate. Design and phases: [`PTC.md`](./PTC.md) — accepted as D-101; the
+journal entry or gate; it also adds `write_files({ files: [{ path, content } | { path, delete: true }] })`:
+one patch set validated in a single pass (so the files see each other), applied all-or-nothing —
+any finding, pending confirmation, analyzer outage or VFS failure writes nothing — with one
+journal entry (Undo is one action) and one clean-tree gate; a destructive entry pauses the whole
+batch for the user's confirmation. Design and phases: [`PTC.md`](./PTC.md) — accepted as D-101; the
 phase-0 sandbox spike passed (`spikes/ptc-sandbox`, 21/21), the phase-1 chain and trace UI
 landed, and the runtime is the chat's only mode (D-103); the eval corpus and the browser matrix
 remain. D-111 adds the running-app preview tools (`preview_state`/`console`/`network`/`dom`/

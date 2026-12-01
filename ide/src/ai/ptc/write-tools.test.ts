@@ -45,6 +45,7 @@ function fakeWrites(overrides: Partial<ChatWrites> = {}): ChatWrites {
     }),
     editFile: async (path, find, replace) => success(path, find + replace),
     validateWrite: async (path) => dryRun(path),
+    writeFiles: async () => ({ ok: true, files: [], destructive: false }),
     turnWrites: () => [],
     takeGateFailure: () => null,
     takeSchemaConfirmation: () => null,
@@ -93,11 +94,17 @@ describe("write tool advertisement", () => {
     const without = createToolRouter(host())
       .specs()
       .map((spec) => spec.name);
-    for (const name of ["write_file", "delete_file", "edit_file", "validate_write"]) {
+    for (const name of [
+      "write_file",
+      "delete_file",
+      "edit_file",
+      "validate_write",
+      "write_files",
+    ]) {
       expect(withWrites).toContain(name);
       expect(without).not.toContain(name);
     }
-    expect(withWrites).toHaveLength(without.length + 4);
+    expect(withWrites).toHaveLength(without.length + 5);
   });
 
   it("refuses a write call when the host has no engine", async () => {
@@ -226,6 +233,99 @@ describe("edit_file", () => {
       fakeWrites({ editFile: async () => findings }),
     );
     expect(result).toEqual(findings);
+  });
+});
+
+describe("write_files", () => {
+  const batch = {
+    ok: true as const,
+    destructive: false,
+    files: [
+      {
+        path: "src/a.ts",
+        ok: true as const,
+        action: "create" as const,
+        bytes: 1,
+        added: 1,
+        removed: 0,
+      },
+      {
+        path: "src/b.ts",
+        ok: true as const,
+        action: "delete" as const,
+        bytes: 0,
+        added: 0,
+        removed: 2,
+      },
+    ],
+  };
+
+  it("delegates the whole batch to the engine and returns its outcome as data", async () => {
+    const writeFiles = vi.fn(async () => batch);
+    const result = await call(
+      "write_files",
+      {
+        files: [
+          { path: "src/a.ts", content: "x" },
+          { path: "src/b.ts", delete: true },
+        ],
+      },
+      fakeWrites({ writeFiles }),
+    );
+    expect(writeFiles).toHaveBeenCalledWith([
+      { path: "src/a.ts", content: "x" },
+      { path: "src/b.ts", delete: true },
+    ]);
+    expect(result).toEqual(batch);
+  });
+
+  it("refuses malformed batches before the engine sees them", async () => {
+    const writes = fakeWrites();
+    expect((await refusal(call("write_files", null, writes))).message).toContain("JSON object");
+    expect((await refusal(call("write_files", {}, writes))).message).toContain("files must be");
+    expect((await refusal(call("write_files", { files: [] }, writes))).message).toContain(
+      "files must be",
+    );
+    const many = Array.from({ length: 26 }, (_, index) => ({
+      path: "src/f" + index + ".ts",
+      content: "x",
+    }));
+    expect((await refusal(call("write_files", { files: many }, writes))).message).toContain(
+      "at most",
+    );
+    expect(
+      (
+        await refusal(
+          call(
+            "write_files",
+            {
+              files: [
+                { path: "src/a.ts", content: "x" },
+                { path: "src/a.ts", content: "y" },
+              ],
+            },
+            writes,
+          ),
+        )
+      ).message,
+    ).toContain("more than once");
+    expect(
+      (
+        await refusal(
+          call(
+            "write_files",
+            { files: [{ path: "src/a.ts", content: "x", delete: true }] },
+            writes,
+          ),
+        )
+      ).message,
+    ).toContain("cannot carry content and delete");
+    expect(
+      (await refusal(call("write_files", { files: [{ path: "src/a.ts" }] }, writes))).message,
+    ).toContain("content must be a string");
+    expect(
+      (await refusal(call("write_files", { files: [{ path: 7, content: "x" }] }, writes))).message,
+    ).toContain("must be a non-empty string");
   });
 });
 

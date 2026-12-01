@@ -426,6 +426,31 @@ describe("buildSystemPrompt write tools (D-181)", () => {
     expect(prompt).toContain("write_file({ path, content })");
   });
 
+  it("teaches the atomic batch: one validation pass and all-or-nothing (#263)", () => {
+    const prompt = buildSystemPrompt(context({ tools: [writeSpec] }));
+    expect(prompt).toContain("write_files({ files:");
+    expect(prompt).toContain("ONE atomic change");
+    expect(prompt).toContain("SEE EACH OTHER");
+    expect(prompt).toContain("NOTHING is written");
+    expect(prompt).toContain("journaled as one entry");
+    expect(prompt).toContain("listing the files it would write");
+  });
+
+  it("includes the write section when only write_files is registered", () => {
+    const prompt = buildSystemPrompt(
+      context({
+        tools: [
+          {
+            name: "write_files",
+            signature: "write_files({ files })",
+            description: "Write several files.",
+          },
+        ],
+      }),
+    );
+    expect(prompt).toContain("## Writing files (write tools)");
+  });
+
   it("never ships the patch-set contract", () => {
     const prompt = buildSystemPrompt(context({ tools: [writeSpec] }));
     expect(prompt).toContain("## Response contract");

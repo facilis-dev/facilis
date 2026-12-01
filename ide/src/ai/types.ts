@@ -9,12 +9,14 @@ import type { SurfaceRequest } from "@facilis.dev/ai";
 
 import type { MessageKey } from "@/i18n";
 import type { PtcFailureKind, PtcTraceEntry } from "./ptc/protocol";
-import type { ChatGitGateState, ChatTurnWrite } from "./write-types";
+import type { BatchSchemaConfirmation, ChatGitGateState, ChatTurnWrite } from "./write-types";
 
 export type {
+  BatchSchemaConfirmation,
   ChatGitChange,
   ChatGitGateFailure,
   ChatGitGateState,
+  ChatTurnFileWrite,
   ChatTurnWrite,
   GitGate,
   GitSafety,
@@ -209,10 +211,10 @@ export interface ChatState {
   /** The clean-tree gate is waiting for the user's choice (the turn is paused). */
   gitGate: ChatGitGateState | null;
   /**
-   * A destructive schema write is waiting for the user's confirmation (D-193); the value is
-   * rule 15's list of drops. Nothing is written while it is set.
+   * A destructive write is waiting for the user's confirmation (D-193): rule 15's list of
+   * drops and every file the held write would land. Nothing is written while it is set.
    */
-  schemaConfirm: readonly string[] | null;
+  schemaConfirm: BatchSchemaConfirmation | null;
   /**
    * Declared non-standard capabilities waiting for the user's confirmation (D-226). Nothing is
    * written while it is set; the card edits the reasons and the write lands only on confirm.

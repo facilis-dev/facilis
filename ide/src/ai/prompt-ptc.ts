@@ -14,7 +14,7 @@ export const PTC_PROMPT = [
   "- The script is raw JavaScript inside the JSON string: no prose and no markdown fences.",
   "- Start with get_project_summary (cheap); read only the smallest slice you need with read_file; locate code with search and the get_* facts tools.",
   "- Before writing a multi-file change, call validate on the candidate patches (complete files) and fix what it reports; validate writes nothing.",
-  "- write_file/delete_file validate each file again before it writes, so the tool result is the feedback loop for a single write.",
+  "- write_file/delete_file/write_files validate again before they write (write_files validates the whole set once), so the tool result is the feedback loop for the write.",
   "You then receive one user turn with the result (or a typed failure that names the tool and its signature) and may run another program or answer with the normal AIResponse. There is no exploration quota; the final answer is accepted only once the framework's validation passes, so validate is your self-check, not a replacement.",
   "Tools:",
 ].join("\n");

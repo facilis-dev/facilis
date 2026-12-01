@@ -1,12 +1,10 @@
 // The refusals every write path shares before the analyzer runs (D-181, #262): a path outside
 // the project and content over the per-call cap are findings, not analysis work. Split out of
 // chat-writes.ts so the surgical edit and the validator dry run refuse exactly like write_file.
+// The cap itself lives in chat-write-types.ts, where the batch's preflight reads it too.
 
-import { finding, findingsOutcome, type WriteFindings } from "./chat-write-types";
+import { finding, findingsOutcome, MAX_WRITE_CHARS, type WriteFindings } from "./chat-write-types";
 import { isSafeProjectPath } from "./ptc/policy";
-
-/** One tool call cannot stream an unbounded file into the validator. */
-export const MAX_WRITE_CHARS = 200_000;
 
 /** The finding a write would return, or null when the write may be analyzed. */
 export function guardWrite(path: string, content: string | undefined): WriteFindings | null {

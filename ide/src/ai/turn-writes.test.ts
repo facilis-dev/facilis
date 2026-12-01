@@ -36,6 +36,7 @@ function fakeWrites(overrides: Partial<ChatWrites> = {}): ChatWrites {
       destructive: false,
       surface: false,
     }),
+    writeFiles: async () => ({ ok: true, files: [], destructive: false }),
     turnWrites: () => [],
     takeGateFailure: () => null,
     takeSchemaConfirmation: () => null,
@@ -72,7 +73,7 @@ const DROPS = ['drops table "todos"'] as const;
 
 function confirmedWrites(apply: () => Promise<{ ok: boolean }>): ChatWrites {
   return fakeWrites({
-    takeSchemaConfirmation: () => ({ changes: DROPS }),
+    takeSchemaConfirmation: () => ({ changes: DROPS, paths: ["db/schema.ts"] }),
     applyPending: async () => {
       const applied = await apply();
       return applied.ok
@@ -197,8 +198,8 @@ describe("settleWriteStep", () => {
         }),
         undefined,
         undefined,
-        async (changes) => {
-          confirmed = changes;
+        async (confirmation) => {
+          confirmed = confirmation.changes;
           return "apply";
         },
       ),

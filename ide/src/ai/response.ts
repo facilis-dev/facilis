@@ -94,7 +94,7 @@ export function parseAiResponse(raw: string, options: { truncated?: boolean } = 
   // one instruction that fixes it, instead of being silently ignored.
   if (parsed.patches !== undefined) {
     issues.push(
-      "patches: not part of the response; write every file with write_file/delete_file and answer with message (and an optional script)",
+      "patches: not part of the response; write every file with write_file/delete_file/write_files and answer with message (and an optional script)",
     );
   }
 

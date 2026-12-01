@@ -44,8 +44,9 @@ timings below are honest.
 
 ## What the script must not skip
 
-- The **validator** runs on every write: `validate` can pre-check a multi-file change, and
-  `write_file`/`delete_file` validate before `applyPatch()` (D-084). A rejected write returns its
+- The **validator** runs on every write: `validate` can pre-check a change still being shaped, and
+  the write tools validate before `applyPatch()` — one file, or a `write_files` batch validated in
+  a single pass and applied all-or-nothing (D-084/D-20261201). A rejected write returns its
   findings and nothing is written.
 - The **entity explorer** compares `db/schema.ts` with the live catalog (D-083): after a schema
   patch the Data view shows the drift disappear once the dev boot reconciles the declared schema
