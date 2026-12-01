@@ -3264,7 +3264,12 @@ journal entry or gate; it also adds `write_files({ files: [{ path, content } | {
 one patch set validated in a single pass (so the files see each other), applied all-or-nothing —
 any finding, pending confirmation, analyzer outage or VFS failure writes nothing — with one
 journal entry (Undo is one action) and one clean-tree gate; a destructive entry pauses the whole
-batch for the user's confirmation. Design and phases: [`PTC.md`](./PTC.md) — accepted as D-101; the
+batch for the user's confirmation. It also adds `scaffold`: it emits the invariant skeleton of one
+route or one page from the analyzer's own facts — router path, `defineAuthorizedHandler` with
+`dbTables`, Zod input, description and a working query for `kind: "route"`; the page, its
+`src/app.tsx` route entry, the layout's nav entry and the `t()` keys in every catalogue for
+`kind: "page"` — then validates the whole set with §9.3 and writes it through the write engine, so
+a scaffold has no path to the VFS of its own. Design and phases: [`PTC.md`](./PTC.md) — accepted as D-101; the
 phase-0 sandbox spike passed (`spikes/ptc-sandbox`, 21/21), the phase-1 chain and trace UI
 landed, and the runtime is the chat's only mode (D-103); the eval corpus and the browser matrix
 remain. D-111 adds the running-app preview tools (`preview_state`/`console`/`network`/`dom`/

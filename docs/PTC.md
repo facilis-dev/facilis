@@ -179,6 +179,7 @@ confined to the project root, and go through one policy function.
 | `write_file` | `{ path, content }` | creates or replaces ONE project file; the one-file patch is validated (§9.3) before the VFS write (D-181) |
 | `delete_file` | `{ path }` | removes one project file through the same validator; a schema drop is flagged destructive (D-181) |
 | `write_files` | `{ files: [{ path, content } \| { path, delete: true }] }` | several files as ONE atomic patch set (≤ 25): validated once so the files see each other, applied all-or-nothing with findings grouped per path, one journal entry and one gate; a destructive entry pauses the whole batch (D-20261201) |
+| `scaffold` | `{ kind: "route", method, path, table, permission }` or `{ kind: "page", path, title? }` | the invariant skeleton of one route (router path, `defineAuthorizedHandler` + `dbTables`, Zod input, description, working query) or one page (component, `app.tsx` route entry, nav entry, catalogue keys); validated as one patch set and written through `ChatWrites` (D-20261201) |
 | `preview_state` | `{}` | running app: URL, title, viewport, visible text (D-111) |
 | `preview_console` | `{}` | recent console errors/warnings and uncaught exceptions |
 | `preview_network` | `{}` | recent failed or non-2xx requests |
@@ -310,6 +311,18 @@ write re-issued after the commit succeeds. Every write that reached the VFS is j
 paths from HEAD — checkout for tracked files, delete for files the turn created. The model never
 stages, commits or discards to get around the gate; history stays the user's. Destructive schema
 changes are allowed once the gate passed and are flagged destructive.
+
+**The scaffold tool (D-20261201) is built on that path, not beside it.** `scaffold` derives one
+route file, or a page with its `app.tsx` route entry, its layout nav entry and its catalogue
+keys, from the analyzer's facts — the table's own columns, the page primitives the project
+ships, the route table and the layout it renders (`ide/src/ai/scaffold/`). It validates the
+WHOLE set with the same 24 rules before the first byte, then writes it through `ChatWrites`, so
+the clean-tree gate, the findings-as-data contract and the turn's undo journal apply unchanged.
+A refusal is data and names the fact to fix: the unknown table with the available tables, the
+undeclared permission with the declared ones, the path outside the router conventions or inside
+the framework's reserved list, the existing file, or the required column whose type has no Zod
+mapping. The skeleton is a start, not a review: the model reads the generated file and edits it
+for the real logic, copy and permissions.
 
 Never exposed to a program: shell, network (the `web_*` family runs on the host, D-175),
 `process.env`, `node_modules`, `.git` internals (the git tools use the SCM operations, never the

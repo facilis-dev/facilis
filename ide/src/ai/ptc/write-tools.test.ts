@@ -100,11 +100,12 @@ describe("write tool advertisement", () => {
       "edit_file",
       "validate_write",
       "write_files",
+      "scaffold",
     ]) {
       expect(withWrites).toContain(name);
       expect(without).not.toContain(name);
     }
-    expect(withWrites).toHaveLength(without.length + 5);
+    expect(withWrites).toHaveLength(without.length + 6);
   });
 
   it("refuses a write call when the host has no engine", async () => {

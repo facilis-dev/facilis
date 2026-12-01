@@ -25,6 +25,7 @@ import {
   type PtcToolCall,
   type PtcToolExecutor,
 } from "./protocol";
+import { createScaffoldToolHandlers } from "./scaffold-tools";
 import { SPEC_BY_NAME, TOOL_NAMES, advertisedFor } from "./tool-specs";
 import type { TypecheckToolHost } from "./typecheck-tools";
 import { createWriteToolHandlers, type WriteToolHost } from "./write-tools";
@@ -241,7 +242,12 @@ export function createToolRouter(
   const analysis = (): Promise<Analysis> =>
     (facts ??= host.analyze([]).then((result) => result.after));
   // D-111/D-126/D-139/D-181: these families exist only when the IDE provides their seam.
-  const extras = { ...createRuntimeToolHandlers(host), ...createWriteToolHandlers(host) };
+  const extras = {
+    ...createRuntimeToolHandlers(host),
+    ...createWriteToolHandlers(host),
+    // The scaffold writes through the same engine, so it shares the write family's gate.
+    ...createScaffoldToolHandlers(host, analysis),
+  };
   return {
     specs: () => advertisedFor(host),
     async execute(call: PtcToolCall, options: { signal?: AbortSignal }): Promise<PtcJson> {
