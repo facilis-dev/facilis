@@ -34,6 +34,7 @@ const ALLOWED: Readonly<Record<string, string>> = {
   "nitro/src/runtime/telemetry/rum-build-config.ts": "build-time RUM switch",
   "nitro/src/runtime/telemetry/runtime.ts": "injectable default for the export target",
   "nitro/src/vite-dev-metrics.ts": "build/serve plugin switch (D-200)",
+  "nitro/src/vite-preview-base.ts": "build/serve plugin switch (D-237)",
   "nitro/src/vite-public.ts": "build plugin: resolves the public section once per build (D-224)",
   "nitro/src/vite-rum.ts": "build plugin switch (D-209)",
 };
