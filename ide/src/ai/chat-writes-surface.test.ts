@@ -62,8 +62,8 @@ interface Harness {
   applyCalls: ApplyPatchInput[];
 }
 
-function harness(): Harness {
-  const sources = new Map([["package.json", PACKAGE]]);
+function harness(seed: ReadonlyMap<string, string> = new Map()): Harness {
+  const sources = new Map([["package.json", PACKAGE], ...seed]);
   const applyCalls: ApplyPatchInput[] = [];
   const safety: GitSafety = {
     gate: async () => CLEAN_GATE,
@@ -126,6 +126,27 @@ describe("createChatWrites surface confirmation", () => {
     });
     expect(pending?.requests[0]?.snippet).toContain("defineRawRoute");
     expect(validations[0]?.confirmedSurface).toBeUndefined();
+  });
+
+  it("pauses an edit that re-declares a capability, like write_file", async () => {
+    const h = harness(new Map([[ROUTE_PATH, ROUTE]]));
+    const outcome = await h.writes.editFile(
+      ROUTE_PATH,
+      'reason: "signed webhook endpoint",',
+      'reason: "verifies the Stripe signature",',
+    );
+    expect(outcome.ok).toBe(false);
+    expect(surfaceOf(outcome)?.requests).toHaveLength(1);
+    expect(h.applyCalls).toHaveLength(0);
+    expect(h.writes.turnWrites()).toHaveLength(0);
+    // No path bypasses the card: an edit issued while it is open is refused the same way.
+    const blocked = await h.writes.editFile(ROUTE_PATH, "export default", "export default");
+    expect(surfaceOf(blocked)?.requests).toHaveLength(1);
+    const applied = await h.writes.applyPendingSurface();
+    expect(applied).toMatchObject({ ok: true, path: ROUTE_PATH, action: "update" });
+    expect(h.applyCalls[0]?.patches[0]?.content).toContain(
+      'reason: "verifies the Stripe signature",',
+    );
   });
 
   it("applies the held write once confirmed and revalidates as confirmed", async () => {

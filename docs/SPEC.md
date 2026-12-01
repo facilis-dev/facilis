@@ -3086,8 +3086,9 @@ the runtime predicate tooling and tests use to tell a DSL value from a lookalike
 ### 9.1 Chat Architecture
 
 The chat runs on the **PTC tool runtime**: the model writes one JavaScript program per step against
-a tool registry that is read-only except for the validated write tools — `write_file`/`delete_file`
-pass the §9.3 rules before they touch the VFS (D-101/D-103/D-181; design in [`PTC.md`](./PTC.md)).
+a tool registry that is read-only except for the validated write tools — `write_file`/`delete_file`/
+`edit_file` pass the §9.3 rules before they touch the VFS, and `validate_write` runs the same rules
+without one (D-101/D-103/D-181, D-20261201; design in [`PTC.md`](./PTC.md)).
 The answer never carries a patch set: a returned `patches` field is a contract violation, the
 turn reports the shape error and asks for the files through the tools (D-192). There is no
 proposal/Apply step. The older Model A (preloaded
@@ -3109,7 +3110,11 @@ Rules the AI must obey:
 9. **Do not invent permissions or roles.** If a route needs a permission not declared in `facilis.config.ts`, add it to `config.auth.permissions` in the same turn and mention it in the summary. Same for new roles.
 10. **Every route carries a description:** one English sentence, max 120 characters (about two lines), saying what the route does and what it touches; keep it current when the route's contract (permission, inputs, `dbTables`/`dbColumns`) changes. It is source documentation shown in the graph and OpenAPI, never a `t()` key (D-129).
 11. **Change source through the write tools when they are registered.** `write_file`/`delete_file` write in dependency order — `facilis.config.ts` and `db/schema.ts` first, then server routes, then `src/` components and their `locales/` keys, deletions last — so a finding that something does not exist yet means its prerequisite has not been written (D-181).
-12. **A rejected write is feedback, not a repair round.** The tool returns its findings as data and writes nothing; the model reads the implicated files, fixes the call and retries in the same turn.
+    `edit_file({ path, find, replace, all? })` is the same path for a small change: `find` must occur
+    **exactly once** in the file as the turn has rewritten it (extend it with surrounding context;
+    `all: true` is the explicit replace-all), and the merged file goes through the same validator,
+    clean-tree gate, journal, Undo and D-193/D-226 confirmation cards (D-20261201).
+12. **A rejected write is feedback, not a repair round.** The tool returns its findings as data and writes nothing; the model reads the implicated files, fixes the call and retries in the same turn. `validate_write({ path, content })` runs the same rules against the turn's overlay BEFORE a risky write and answers `{ ok, errors, warnings, destructive, surface }`; it writes nothing, journals nothing and consumes no checkpoint (D-20261201).
 13. **Finish a write-tool turn with the normal `AIResponse`**: `message` is the summary that names every file written or deleted and what changed; the answer carries no file content and files already written are not re-emitted.
 14. **Never stage, commit or discard on your own initiative** — the user owns history and commit boundaries. A write refused by the clean-tree gate pauses the turn for the user's choice; the model never works around the gate, and the turn ends with nothing written if the user stops.
 15. **Destructive schema changes are allowed once the clean-tree gate passed:** they are flagged destructive (rule 15), explained in the summary, and the user can undo the turn.
@@ -3247,7 +3252,9 @@ analyzer facts, manifest; MCP servers and skill-scoped capabilities are the exte
 graph and git families write only non-source state) and returns lossless JSON. D-181 adds the write
 family `write_file`/`delete_file`: each call validates one file with §9.3 before it writes, behind
 the clean-tree gate, and is the only source-write path; the final answer is the turn's summary
-(D-192). Design and phases: [`PTC.md`](./PTC.md) — accepted as D-101; the
+(D-192). D-20261201 adds `edit_file` — an exact-once fragment replacement committed through that
+same path — and `validate_write`, the same validator against the turn's overlay with no write,
+journal entry or gate. Design and phases: [`PTC.md`](./PTC.md) — accepted as D-101; the
 phase-0 sandbox spike passed (`spikes/ptc-sandbox`, 21/21), the phase-1 chain and trace UI
 landed, and the runtime is the chat's only mode (D-103); the eval corpus and the browser matrix
 remain. D-111 adds the running-app preview tools (`preview_state`/`console`/`network`/`dom`/

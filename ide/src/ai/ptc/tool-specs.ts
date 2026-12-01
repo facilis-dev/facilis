@@ -177,6 +177,16 @@ export const WRITE_TOOL_SPECS: readonly PtcToolSpec[] = [
     "delete_file({ path })",
     "Delete one project file through the same validator; a schema drop is flagged destructive.",
   ),
+  spec(
+    "edit_file",
+    "edit_file({ path, find, replace, all? })",
+    "Replace an exact fragment of ONE file: find must occur exactly once (extend it with context; all: true replaces every occurrence). Same validator, gate, journal and confirmation cards as write_file.",
+  ),
+  spec(
+    "validate_write",
+    "validate_write({ path, content })",
+    "Dry-run the §9.3 validator on a whole file against the turn's overlay: { ok, errors, warnings, destructive, surface }. Writes nothing, journals nothing, consumes no checkpoint.",
+  ),
 ];
 
 /**

@@ -25,3 +25,27 @@ describe("WRITE_PROMPT declared surface", () => {
     expect(WRITE_PROMPT).toContain("a real, specific reason");
   });
 });
+
+describe("WRITE_PROMPT surgical edit and dry run (#262)", () => {
+  it("teaches edit_file for a small change and states the exact-once rule", () => {
+    for (const token of [
+      "edit_file({ path, find, replace, all? })",
+      "must occur exactly once",
+      "all: true replaces every occurrence",
+      "same validator, clean-tree gate, journal and confirmation cards",
+      "use write_file for a new file or a full rewrite",
+    ]) {
+      expect(WRITE_PROMPT).toContain(token);
+    }
+  });
+
+  it("teaches the dry run before a risky write and what it cannot do", () => {
+    for (const token of [
+      "validate_write({ path, content })",
+      "writes NOTHING",
+      "destructive: true or surface: true",
+    ]) {
+      expect(WRITE_PROMPT).toContain(token);
+    }
+  });
+});
