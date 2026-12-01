@@ -12,6 +12,12 @@ import type { WritePolicy } from "@facilis.dev/ai";
 import { describeTools, type PtcToolSpec } from "./ptc/protocol";
 import { DESIGN_PROMPT } from "./prompt-design";
 import { DEV_LOG_PROMPT } from "./prompt-dev-log";
+import {
+  PROJECT_DOC_CHAR_CAP,
+  PROJECT_DOCS_CHAR_CAP,
+  PROJECT_DOCS_INTRO,
+  type ProjectDoc,
+} from "./prompt-docs";
 import { GIT_PROMPT } from "./prompt-git";
 import { MCP_PROMPT } from "./prompt-mcp";
 import { PATTERNS_PROMPT } from "./prompt-patterns";
@@ -43,6 +49,8 @@ export interface PromptContext {
   instructions: { path: string; content: string } | null;
   /** The project's DESIGN.md, when it has one (D-185). */
   designFile: { path: string; content: string } | null;
+  /** The project's own docs (ARCHITECTURE, AUTH, DECISIONS), when the template shipped them (#259). */
+  projectDocs: readonly ProjectDoc[];
   /** PTC tool specs; empty only in tests (the chat always has the runtime, D-103). */
   tools?: readonly PtcToolSpec[];
   /** Rule 11's writable set this build enforces (D-167); defaults to `managed`. */
@@ -147,10 +155,12 @@ const MANAGED_WRITABLE_PATHS =
 const OPEN_WRITABLE_PATHS =
   "This open build lets the write tools write any project path except node_modules/, .git/, .facilis/, dist/, .turbo/, coverage/, the dependency manifest and lockfiles (package.json, package-lock.json, npm-shrinkwrap.json, pnpm-lock.yaml, yarn.lock), .npmrc, and AGENTS.md (only the IDE writes it). Root files (index.html, vite.config.ts, wrangler.jsonc, README.md) and .github/workflows/*.yml are writable, so a CI pipeline or deploy config is a normal write.";
 
+/** A truncation is its own line, so the cut is visible exactly where it happened. */
+const TRUNCATION = "\n[truncated]";
+
 function capped(text: string, cap: number): string {
   if (text.length <= cap) return text;
-  // A separate line, so the cut is visible exactly where it happened.
-  return `${text.slice(0, cap)}\n[truncated]`;
+  return `${text.slice(0, cap)}${TRUNCATION}`;
 }
 
 function manifestSection(manifest: Record<string, unknown> | null): string {
@@ -165,6 +175,20 @@ function manifestSection(manifest: Record<string, unknown> | null): string {
 
 function fence(code: string): string[] {
   return ["```", code, "```"];
+}
+
+/** The docs set under one total budget: ARCHITECTURE and AUTH fit, the log takes the rest. */
+function projectDocsLines(docs: readonly ProjectDoc[]): string[] {
+  const lines: string[] = [];
+  let budget = PROJECT_DOCS_CHAR_CAP;
+  for (const doc of docs) {
+    // Reserve the marker, so a truncated file still lands inside the total cap.
+    if (budget <= TRUNCATION.length) break;
+    const text = capped(doc.content, Math.min(PROJECT_DOC_CHAR_CAP, budget - TRUNCATION.length));
+    budget -= text.length;
+    lines.push("", `### ${doc.path}`, ...fence(text));
+  }
+  return lines;
 }
 
 export function buildSystemPrompt(context: PromptContext): string {
@@ -228,6 +252,10 @@ export function buildSystemPrompt(context: PromptContext): string {
       ...fence(capped(context.designFile.content, DESIGN_CHAR_CAP)),
       "",
     );
+  }
+
+  if (context.projectDocs.length > 0) {
+    lines.push("## Project docs", PROJECT_DOCS_INTRO, ...projectDocsLines(context.projectDocs), "");
   }
 
   lines.push("## Project context", "");

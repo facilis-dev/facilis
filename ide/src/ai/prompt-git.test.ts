@@ -15,6 +15,7 @@ function context(tools: readonly PtcToolSpec[]): PromptContext {
     configFile: null,
     instructions: null,
     designFile: null,
+    projectDocs: [],
     tools,
   };
 }
