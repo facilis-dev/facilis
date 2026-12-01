@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { ChatWrites, WriteOutcome } from "../chat-writes";
+import type { ChatWrites, WriteDryRun, WriteOutcome } from "../chat-writes";
 import type { PatchValidationHost } from "../patch-validation";
 import { isPtcToolError, type PtcJson } from "./protocol";
 import { createToolRouter } from "./tools";
@@ -18,6 +18,18 @@ function success(path: string, content: string): WriteOutcome {
   };
 }
 
+function dryRun(path: string, overrides: Partial<WriteDryRun> = {}): WriteDryRun {
+  return {
+    ok: true,
+    path,
+    errors: [],
+    warnings: [],
+    destructive: false,
+    surface: false,
+    ...overrides,
+  };
+}
+
 function fakeWrites(overrides: Partial<ChatWrites> = {}): ChatWrites {
   return {
     beginTurn: () => {},
@@ -31,6 +43,8 @@ function fakeWrites(overrides: Partial<ChatWrites> = {}): ChatWrites {
       added: 0,
       removed: 3,
     }),
+    editFile: async (path, find, replace) => success(path, find + replace),
+    validateWrite: async (path) => dryRun(path),
     turnWrites: () => [],
     takeGateFailure: () => null,
     takeSchemaConfirmation: () => null,
@@ -79,11 +93,11 @@ describe("write tool advertisement", () => {
     const without = createToolRouter(host())
       .specs()
       .map((spec) => spec.name);
-    expect(withWrites).toContain("write_file");
-    expect(withWrites).toContain("delete_file");
-    expect(without).not.toContain("write_file");
-    expect(without).not.toContain("delete_file");
-    expect(withWrites).toHaveLength(without.length + 2);
+    for (const name of ["write_file", "delete_file", "edit_file", "validate_write"]) {
+      expect(withWrites).toContain(name);
+      expect(without).not.toContain(name);
+    }
+    expect(withWrites).toHaveLength(without.length + 4);
   });
 
   it("refuses a write call when the host has no engine", async () => {
@@ -147,6 +161,102 @@ describe("write_file", () => {
     expect(
       (await refusal(call("write_file", { path: "src/a.ts", content: 1 }, fakeWrites()))).message,
     ).toContain("content must be");
+  });
+});
+
+describe("edit_file", () => {
+  it("delegates path, find, replace and all to the engine", async () => {
+    const editFile = vi.fn(async (path: string, find: string, replace: string) =>
+      success(path, find + replace),
+    );
+    const result = await call(
+      "edit_file",
+      { path: "src/a.ts", find: "const a = 1;", replace: "const a = 2;", all: true },
+      fakeWrites({ editFile }),
+    );
+    expect(editFile).toHaveBeenCalledWith("src/a.ts", "const a = 1;", "const a = 2;", true);
+    expect(result).toEqual(success("src/a.ts", "const a = 1;const a = 2;"));
+
+    // `all` is optional: an omitted flag is exactly-once, never replace-all.
+    await call(
+      "edit_file",
+      { path: "src/a.ts", find: "a", replace: "b" },
+      fakeWrites({ editFile }),
+    );
+    expect(editFile).toHaveBeenLastCalledWith("src/a.ts", "a", "b", false);
+  });
+
+  it("refuses malformed arguments", async () => {
+    expect((await refusal(call("edit_file", null, fakeWrites()))).message).toContain("JSON object");
+    expect(
+      (await refusal(call("edit_file", { path: "src/a.ts", replace: "b" }, fakeWrites()))).message,
+    ).toContain("find must be");
+    expect(
+      (await refusal(call("edit_file", { path: "src/a.ts", find: "", replace: "b" }, fakeWrites())))
+        .message,
+    ).toContain("find must be");
+    expect(
+      (await refusal(call("edit_file", { path: "src/a.ts", find: "a" }, fakeWrites()))).message,
+    ).toContain("replace must be");
+    expect(
+      (
+        await refusal(
+          call(
+            "edit_file",
+            { path: "src/a.ts", find: "a", replace: "b", all: "yes" },
+            fakeWrites(),
+          ),
+        )
+      ).message,
+    ).toContain("all must be a boolean");
+  });
+
+  it("returns a not-found refusal as data instead of throwing", async () => {
+    const findings: WriteOutcome = {
+      ok: false,
+      path: "src/a.ts",
+      errors: [
+        { rule: "edit-find-not-found", file: "src/a.ts", message: "missing", fix_hint: "read it" },
+      ],
+      warnings: [],
+    };
+    const result = await call(
+      "edit_file",
+      { path: "src/a.ts", find: "nope", replace: "x" },
+      fakeWrites({ editFile: async () => findings }),
+    );
+    expect(result).toEqual(findings);
+  });
+});
+
+describe("validate_write", () => {
+  it("delegates to the dry run and returns its answer as data", async () => {
+    const validateWrite = vi.fn(async (path: string) =>
+      dryRun(path, { ok: false, destructive: true, surface: true }),
+    );
+    const result = await call(
+      "validate_write",
+      { path: "db/schema.ts", content: "export const x = 1;\n" },
+      fakeWrites({ validateWrite }),
+    );
+    expect(validateWrite).toHaveBeenCalledWith("db/schema.ts", "export const x = 1;\n");
+    expect(result).toEqual({
+      ok: false,
+      path: "db/schema.ts",
+      errors: [],
+      warnings: [],
+      destructive: true,
+      surface: true,
+    });
+  });
+
+  it("refuses malformed arguments", async () => {
+    expect(
+      (await refusal(call("validate_write", { path: "src/a.ts" }, fakeWrites()))).message,
+    ).toContain("content must be");
+    expect(
+      (await refusal(call("validate_write", { content: "x" }, fakeWrites()))).message,
+    ).toContain("path must be");
   });
 });
 

@@ -125,6 +125,25 @@ function findingRules(outcome: WriteOutcome): string[] {
   );
 }
 
+function findingMessage(outcome: WriteOutcome): string {
+  if (outcome.ok || !("errors" in outcome)) return "";
+  return outcome.errors
+    .map((entry) =>
+      typeof entry === "object" && entry !== null && !Array.isArray(entry) && "message" in entry
+        ? String(entry.message)
+        : "",
+    )
+    .join(" ");
+}
+
+function dryRunRules(dry: { errors: readonly unknown[] }): string[] {
+  return dry.errors.flatMap((entry) =>
+    typeof entry === "object" && entry !== null && !Array.isArray(entry) && "rule" in entry
+      ? [String(entry.rule)]
+      : [],
+  );
+}
+
 const DIRTY: ChatGitGateFailure = {
   code: "dirty-tree",
   changes: [{ path: "src/App.tsx", letter: "M" }],
@@ -295,6 +314,179 @@ function schemaHarness(extra: Partial<ChatWritesHost> = {}): Harness {
   );
 }
 
+describe("createChatWrites edit_file", () => {
+  it("replaces an exact fragment and journals the merged file", async () => {
+    const h = harness();
+    const outcome = await h.writes.editFile(APP_PATH, "() => null", "() => 42");
+    expect(outcome).toEqual({
+      ok: true,
+      path: APP_PATH,
+      action: "update",
+      bytes: "export const App = () => 42;\n".length,
+      destructive: false,
+      added: 1,
+      removed: 1,
+    });
+    expect(h.applyCalls[0]?.patches).toEqual([
+      { path: APP_PATH, action: "update", content: "export const App = () => 42;\n" },
+    ]);
+    expect(h.writes.turnWrites()).toEqual([
+      { path: APP_PATH, action: "update", destructive: false, added: 1, removed: 1 },
+    ]);
+    expect(await h.writes.undoTurn()).toEqual({ ok: true, errors: [] });
+    expect(h.restores).toEqual([[APP_PATH]]);
+  });
+
+  it("anchors on this turn's earlier write, not the disk", async () => {
+    const h = harness();
+    await h.writes.writeFile("src/value.ts", "export const one = 1;\n");
+    const outcome = await h.writes.editFile("src/value.ts", "one = 1", "one = 2");
+    expect(outcome).toMatchObject({ ok: true, path: "src/value.ts", action: "update" });
+    expect(h.applyCalls[1]?.patches[0]?.content).toBe("export const one = 2;\n");
+  });
+
+  it("refuses a file that does not exist", async () => {
+    const h = harness();
+    const outcome = await h.writes.editFile("src/missing.ts", "a", "b");
+    expect(findingRules(outcome)).toEqual(["edit-file-missing"]);
+    expect(h.analyzes).toHaveLength(0);
+    expect(h.applyCalls).toHaveLength(0);
+  });
+
+  it("names the line count and the closest lines when find matches nothing", async () => {
+    const h = harness();
+    const outcome = await h.writes.editFile(
+      APP_PATH,
+      "export const Application = () => null;",
+      "x",
+    );
+    expect(findingRules(outcome)).toEqual(["edit-find-not-found"]);
+    const message = findingMessage(outcome);
+    expect(message).toContain("(1 lines)");
+    expect(message).toContain("closest lines");
+    expect(message).toContain("export const App = () => null;");
+    expect(h.applyCalls).toHaveLength(0);
+  });
+
+  it("says so when no line resembles the fragment", async () => {
+    const h = harness();
+    const outcome = await h.writes.editFile(APP_PATH, 'pgTable("posts"', "x");
+    expect(findingMessage(outcome)).toContain("no line in the file resembles the fragment");
+  });
+
+  it("refuses an ambiguous find and names the count", async () => {
+    const h = harness({
+      files: () => [APP_PATH],
+      read: async () => "const a = 1;\nconst a = 1;\n",
+    });
+    const outcome = await h.writes.editFile(APP_PATH, "const a = 1;", "const a = 2;");
+    expect(findingRules(outcome)).toEqual(["edit-find-ambiguous"]);
+    expect(findingMessage(outcome)).toContain("2 times");
+    expect(h.analyzes).toHaveLength(0);
+    expect(h.applyCalls).toHaveLength(0);
+  });
+
+  it("replaces every occurrence with all: true", async () => {
+    const h = harness({
+      files: () => [APP_PATH],
+      read: async () => "const a = 1;\nconst a = 1;\n",
+    });
+    const outcome = await h.writes.editFile(APP_PATH, "const a = 1;", "const a = 2;", true);
+    expect(outcome).toMatchObject({ ok: true, path: APP_PATH, action: "update" });
+    expect(h.applyCalls[0]?.patches[0]?.content).toBe("const a = 2;\nconst a = 2;\n");
+  });
+
+  it("refuses an unsafe path and an over-cap result before validating", async () => {
+    const unsafe = harness();
+    expect(findingRules(await unsafe.writes.editFile("../outside.ts", "a", "b"))).toEqual([
+      "file-path-allowed",
+    ]);
+    const overCap = harness({ files: () => [APP_PATH], read: async () => "seed\n" });
+    expect(
+      findingRules(await overCap.writes.editFile(APP_PATH, "seed", "x".repeat(MAX_WRITE_CHARS))),
+    ).toEqual(["file-content-cap"]);
+    expect(overCap.analyzes).toHaveLength(0);
+    expect(overCap.applyCalls).toHaveLength(0);
+  });
+});
+
+describe("createChatWrites validateWrite", () => {
+  it("returns the findings a refused write_file would, writing and journaling nothing", async () => {
+    const h = harness({
+      syntaxChecker: () => ({
+        check: async () => [{ line: 1, column: 1, message: "Unexpected token" }],
+      }),
+    });
+    const dry = await h.writes.validateWrite("src/broken.ts", "export const = ;\n");
+    expect(dry).toMatchObject({
+      ok: false,
+      path: "src/broken.ts",
+      destructive: false,
+      surface: false,
+    });
+    expect(dryRunRules(dry)).toContain("ts-parse");
+    expect(h.applyCalls).toHaveLength(0);
+    expect(h.writes.turnWrites()).toHaveLength(0);
+    expect(h.writes.takeSchemaConfirmation()).toBeNull();
+    expect(h.writes.takeSurfaceConfirmation()).toBeNull();
+  });
+
+  it("never consumes the clean-tree checkpoint", async () => {
+    const h = harness();
+    const dry = await h.writes.validateWrite("src/a.ts", "export const a = 1;\n");
+    expect(dry.ok).toBe(true);
+    expect(h.gateCalls()).toBe(0);
+    await h.writes.writeFile("src/a.ts", "export const a = 1;\n");
+    expect(h.gateCalls()).toBe(1);
+  });
+
+  it("validates against this turn's overlay", async () => {
+    const h = harness();
+    await h.writes.writeFile("src/value.ts", "export const one = 1;\n");
+    const dry = await h.writes.validateWrite("src/value.ts", "export const one = 2;\n");
+    expect(dry.ok).toBe(true);
+    expect(h.analyzes.at(-1)?.overlay).toEqual([
+      { path: "src/value.ts", action: "create", content: "export const one = 1;\n" },
+    ]);
+  });
+
+  it("reports the confirmation a real write would need", async () => {
+    const h = schemaHarness();
+    const block =
+      'export const todos = pgTable("todos", {\n  id: uuid("id").primaryKey(),\n  title: text("title").notNull(),\n});\n';
+    const dry = await h.writes.validateWrite("db/schema.ts", SCHEMA.replace(block, ""));
+    expect(dry).toMatchObject({ ok: true, destructive: true, surface: false });
+    expect(h.applyCalls).toHaveLength(0);
+    expect(h.writes.turnWrites()).toHaveLength(0);
+  });
+
+  it("refuses an unsafe path and an over-cap content as findings", async () => {
+    const h = harness();
+    const unsafe = await h.writes.validateWrite("../outside.ts", "x");
+    expect(dryRunRules(unsafe)).toEqual(["file-path-allowed"]);
+    const overCap = await h.writes.validateWrite("src/a.ts", "x".repeat(MAX_WRITE_CHARS + 1));
+    expect(dryRunRules(overCap)).toEqual(["file-content-cap"]);
+    expect(h.analyzes).toHaveLength(0);
+  });
+
+  it("reports an analyzer outage without ending the turn as one", async () => {
+    const h = harness(
+      {},
+      {
+        analyze: () => {
+          throw new Error("analyzer worker did not become ready");
+        },
+      },
+    );
+    const dry = await h.writes.validateWrite("src/a.ts", "export const a = 1;\n");
+    expect(dry.ok).toBe(false);
+    expect(dryRunRules(dry)).toEqual(["project-analysis"]);
+    // A read-only check changes no turn state: the write that follows still decides the outage.
+    expect(h.writes.outage()).toBe(false);
+    expect(h.applyCalls).toHaveLength(0);
+  });
+});
+
 describe("createChatWrites schema confirmation", () => {
   it("holds a destructive write for the user and writes nothing", async () => {
     const h = schemaHarness();
@@ -304,6 +496,40 @@ describe("createChatWrites schema confirmation", () => {
     expect(h.applyCalls).toHaveLength(0);
     expect(h.writes.turnWrites()).toHaveLength(0);
     expect(h.writes.takeSchemaConfirmation()?.changes).toContain('drops table "todos"');
+  });
+
+  it("pauses an edit that drops a table and applies the merged file once confirmed", async () => {
+    const h = schemaHarness();
+    const block =
+      'export const todos = pgTable("todos", {\n  id: uuid("id").primaryKey(),\n  title: text("title").notNull(),\n});\n';
+    const outcome = await h.writes.editFile("db/schema.ts", block, "");
+    expect(outcome).toMatchObject({ ok: false, path: "db/schema.ts" });
+    expect("confirmation" in outcome && outcome.confirmation.changes).toContain(
+      'drops table "todos"',
+    );
+    expect(h.applyCalls).toHaveLength(0);
+    const applied = await h.writes.applyPending();
+    expect(applied).toMatchObject({ ok: true, path: "db/schema.ts", action: "update" });
+    expect(h.applyCalls[0]?.patches[0]?.content).not.toContain('pgTable("todos"');
+    expect(h.writes.turnWrites()).toEqual([
+      expect.objectContaining({ path: "db/schema.ts", action: "update", destructive: true }),
+    ]);
+  });
+
+  it("refuses an edit while a confirmation is pending", async () => {
+    const h = schemaHarness();
+    await h.writes.deleteFile("db/schema.ts");
+    const blocked = await h.writes.editFile(
+      "db/schema.ts",
+      'title: text("title")',
+      'title: text("title").notNull()',
+    );
+    expect(blocked).toMatchObject({ ok: false, path: "db/schema.ts" });
+    expect("confirmation" in blocked && blocked.confirmation.changes).toContain(
+      'drops table "todos"',
+    );
+    expect(h.applyCalls).toHaveLength(0);
+    expect(h.writes.turnWrites()).toHaveLength(0);
   });
 
   it("applies the held write once confirmed and records the consent", async () => {

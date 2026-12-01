@@ -18,21 +18,24 @@ import type { FilePatch, SurfaceRequest } from "@facilis.dev/ai";
 
 import { applyPatch } from "@/facilis/apply-patch";
 
+import { editFileIn, validateWriteIn, type EditDeps } from "./chat-edit";
 import { applyConfirmedWrite, type ApplyConfirmedDeps } from "./chat-write-confirm";
+import { guardWrite, MAX_WRITE_CHARS } from "./chat-write-guards";
 import { persistWrite, type PersistDeps } from "./chat-write-persist";
 import {
   finding,
   findingsOutcome,
   type ChatWritesHost,
+  type WriteDryRun,
   type WriteOutcome,
 } from "./chat-write-types";
 import { validatePatchesWithHost } from "./patch-validation";
-import { isSafeProjectPath } from "./ptc/policy";
 import { applySurfaceReasons } from "./surface-reason";
 import type { ChatGitGateFailure, ChatTurnWrite } from "./types";
 
 export type {
   ChatWritesHost,
+  WriteDryRun,
   WriteFindings,
   WriteGitRefusal,
   WriteOutcome,
@@ -41,14 +44,24 @@ export type {
   WriteSurfaceConfirmation,
 } from "./chat-write-types";
 
-/** One tool call cannot stream an unbounded file into the validator. */
-export const MAX_WRITE_CHARS = 200_000;
+/** The per-call content cap lives with the pre-analysis guards the edit tool shares (#262). */
+export { MAX_WRITE_CHARS };
 
 export interface ChatWrites {
   /** Reset the turn: journal, overlay, the gate cache, the confirmation and the outage. */
   beginTurn(): void;
   writeFile(path: string, content: string, signal?: AbortSignal): Promise<WriteOutcome>;
   deleteFile(path: string, signal?: AbortSignal): Promise<WriteOutcome>;
+  /** Replace an exact fragment of one file; the same commit path as writeFile (#262). */
+  editFile(
+    path: string,
+    find: string,
+    replace: string,
+    all?: boolean,
+    signal?: AbortSignal,
+  ): Promise<WriteOutcome>;
+  /** The findings a write would produce; nothing is written, journaled or gated (#262). */
+  validateWrite(path: string, content: string, signal?: AbortSignal): Promise<WriteDryRun>;
   turnWrites(): readonly ChatTurnWrite[];
   /** The pending gate failure, returned once (the turn loop pauses on it). */
   takeGateFailure(): ChatGitGateFailure | null;
@@ -158,30 +171,8 @@ export function createChatWrites(host: ChatWritesHost, deps: ChatWritesDeps = {}
       }
       gated = true;
     }
-    if (!isSafeProjectPath(path)) {
-      return findingsOutcome(path, [
-        finding(
-          "file-path-allowed",
-          path,
-          "Write paths must be relative to the project root: " + JSON.stringify(path),
-          "Use a project-relative path with no leading slash and no '..' or '.' segment.",
-        ),
-      ]);
-    }
-    if (content !== undefined && content.length > MAX_WRITE_CHARS) {
-      return findingsOutcome(path, [
-        finding(
-          "file-content-cap",
-          path,
-          "The content is " +
-            content.length +
-            " characters; one write carries at most " +
-            MAX_WRITE_CHARS +
-            ".",
-          "Write the file in smaller pieces or keep each write under the cap.",
-        ),
-      ]);
-    }
+    const guard = guardWrite(path, content);
+    if (guard !== null) return guard;
     const root = host.root();
     if (root === null) {
       return findingsOutcome(path, [
@@ -219,6 +210,14 @@ export function createChatWrites(host: ChatWritesHost, deps: ChatWritesDeps = {}
     return persistWrite(persistDeps, patch, validation, checked.context, root, signal);
   }
 
+  const editDeps: EditDeps = {
+    host,
+    overlay: () => overlay,
+    exists: existsInTurn,
+    current: beforeImage,
+    commit,
+  };
+
   return {
     beginTurn,
     writeFile(path, content, signal) {
@@ -226,6 +225,12 @@ export function createChatWrites(host: ChatWritesHost, deps: ChatWritesDeps = {}
     },
     deleteFile(path, signal) {
       return commit(path, "delete", undefined, signal);
+    },
+    editFile(path, find, replace, all = false, signal) {
+      return editFileIn(editDeps, path, find, replace, all, signal);
+    },
+    validateWrite(path, content, signal) {
+      return validateWriteIn(editDeps, path, content, signal);
     },
     turnWrites: () => journal,
     takeGateFailure() {

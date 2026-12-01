@@ -1,11 +1,16 @@
-// write_file / delete_file for the PTC runtime (D-181).
+// write_file / delete_file / edit_file / validate_write for the PTC runtime (D-181, #262).
 //
 // Thin by design: this module only refuses malformed arguments. Policy, validation, the git
 // gate and the turn journal all live in chat-writes.ts, which the chat session shares so the
 // tools' writes and the turn's Undo are the same records. A refused write is DATA (the model
 // reads the findings and repairs the call); only a malformed call throws.
 
-import type { ChatWrites, WriteOutcome } from "../chat-writes";
+import {
+  MAX_WRITE_CHARS,
+  type ChatWrites,
+  type WriteDryRun,
+  type WriteOutcome,
+} from "../chat-writes";
 import type { RuntimeToolHandler } from "./graph-tools";
 import { PtcToolError, type PtcJson } from "./protocol";
 
@@ -46,8 +51,33 @@ function contentOf(args: Args): string {
   return content;
 }
 
+/** An empty `find` would match everywhere, so it is a malformed call, not a finding. */
+function findOf(args: Args): string {
+  const find = args["find"];
+  if (typeof find !== "string" || find.length === 0 || find.length > MAX_WRITE_CHARS) {
+    refuse("find must be a non-empty string of at most " + MAX_WRITE_CHARS + " characters");
+  }
+  return find;
+}
+
+/** The replacement may be empty: deleting a fragment is a legitimate edit. */
+function replaceOf(args: Args): string {
+  const replace = args["replace"];
+  if (typeof replace !== "string" || replace.length > MAX_WRITE_CHARS) {
+    refuse("replace must be a string of at most " + MAX_WRITE_CHARS + " characters");
+  }
+  return replace;
+}
+
+function allOf(args: Args): boolean {
+  const all = args["all"];
+  if (all === undefined) return false;
+  if (typeof all !== "boolean") refuse("all must be a boolean");
+  return all;
+}
+
 /** The engine already returns plain JSON; the round trip keeps the sandbox boundary honest. */
-function json(outcome: WriteOutcome): PtcJson {
+function json(outcome: WriteOutcome | WriteDryRun): PtcJson {
   return JSON.parse(JSON.stringify(outcome)) as PtcJson;
 }
 
@@ -64,6 +94,15 @@ export function createWriteToolHandlers(
     async delete_file(rawArgs) {
       const args = argsOf(rawArgs);
       return json(await writes.deleteFile(pathOf(args)));
+    },
+    async edit_file(rawArgs) {
+      const args = argsOf(rawArgs);
+      const path = pathOf(args);
+      return json(await writes.editFile(path, findOf(args), replaceOf(args), allOf(args)));
+    },
+    async validate_write(rawArgs) {
+      const args = argsOf(rawArgs);
+      return json(await writes.validateWrite(pathOf(args), contentOf(args)));
     },
   };
 }

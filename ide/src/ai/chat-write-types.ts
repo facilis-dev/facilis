@@ -89,6 +89,21 @@ export type WriteOutcome =
   | WriteSchemaConfirmation
   | WriteSurfaceConfirmation;
 
+/**
+ * The validator's answer for a write that was NOT applied (#262): the same findings write_file
+ * would return, plus the two pauses a real write would hit before it lands.
+ */
+export interface WriteDryRun {
+  ok: boolean;
+  path: string;
+  errors: PtcJson[];
+  warnings: PtcJson[];
+  /** Rule 15's predicate: the write drops a table or a column (D-193). */
+  destructive: boolean;
+  /** The write declares a non-standard capability, so it would pause for confirmation (D-226). */
+  surface: boolean;
+}
+
 export function finding(
   rule: string,
   path: string,
