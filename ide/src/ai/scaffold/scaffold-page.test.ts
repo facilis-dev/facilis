@@ -6,7 +6,8 @@ import { validatePatchesWithHost } from "../patch-validation";
 import { insertRouteEntry, insertNavEntry, layoutTarget } from "./scaffold-entries";
 import { insertLocaleKeys } from "./scaffold-locales";
 import { scaffoldPage } from "./scaffold";
-import { scaffoldFixture, SCAFFOLD_SOURCES, type ScaffoldFixture } from "./scaffold-fixtures";
+import { SCAFFOLD_SOURCES } from "./scaffold-fixture-project";
+import { scaffoldFixture, type ScaffoldFixture } from "./scaffold-fixtures";
 import { pageTarget, planPage } from "./scaffold-page";
 
 function deps(fixture: ScaffoldFixture) {

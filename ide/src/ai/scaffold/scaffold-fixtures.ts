@@ -8,171 +8,20 @@
 import type { Analysis, FilePatch } from "@facilis.dev/ai";
 
 import { analyzeHostFiles } from "../analysis-fixtures";
+import { groupBatchFindings } from "../chat-write-batch";
 import { finding, findingsOutcome } from "../chat-write-types";
-import type { ChatWrites, WriteDryRun, WriteOutcome } from "../chat-writes";
+import type {
+  BatchWriteFile,
+  ChatWrites,
+  WriteDryRun,
+  WriteFilesOutcome,
+  WriteOutcome,
+} from "../chat-writes";
 import { countOccurrences, replaceAll, replaceOnce } from "../find-replace";
 import { findingsJson } from "../ptc/protocol";
 import { validatePatchesWithHost, type PatchValidationHost } from "../patch-validation";
 
-const CONFIG = `import { defineConfig } from "@facilis.dev/core";
-
-export default defineConfig({
-  auth: {
-    permissions: ["todos:read", "todos:write"],
-    roles: { admin: ["*"], user: ["todos:read", "todos:write"] },
-    defaultRole: "user",
-  },
-});
-`;
-
-const SCHEMA = `import { boolean, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { ownerIsolationPolicy, tenantColumn, tenantIsolationPolicy } from "@facilis.dev/db";
-
-export const todos = pgTable(
-  "todos",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    tenantId: tenantColumn(),
-    ownerId: uuid("owner_id").notNull(),
-    title: text("title").notNull(),
-    done: boolean("done").notNull().default(false),
-    dueDate: timestamp("due_date", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  () => [tenantIsolationPolicy(), ownerIsolationPolicy()],
-).enableRLS();
-`;
-
-const APP = `import { Route, Routes } from "react-router-dom";
-import { AppLayout } from "./layouts/app-layout.tsx";
-import { RequireAuth, SessionProvider } from "./lib/session.tsx";
-import { TodosPage } from "./pages/todos.tsx";
-
-export function App() {
-  return (
-    <SessionProvider>
-      <Routes>
-        <Route element={<AppLayout />}>
-          <Route
-            path="/todos"
-            element={
-              <RequireAuth>
-                <TodosPage />
-              </RequireAuth>
-            }
-          />
-        </Route>
-        <Route path="*" element={<TodosPage />} />
-      </Routes>
-    </SessionProvider>
-  );
-}
-`;
-
-const LAYOUT = `import { NavLink, Outlet } from "react-router-dom";
-import { t } from "../lib/i18n.tsx";
-
-export function AppLayout() {
-  return (
-    <div className="flex min-h-screen flex-col">
-      <nav aria-label={t("nav.primary")}>
-        <NavLink
-          className={({ isActive }) => (isActive ? "font-semibold" : "text-muted-foreground")}
-          to="/todos"
-        >
-          <span>{t("nav.todos")}</span>
-        </NavLink>
-      </nav>
-      <main>
-        <Outlet />
-      </main>
-    </div>
-  );
-}
-`;
-
-const SESSION = `import type { ReactNode } from "react";
-
-export function SessionProvider(props: { children: ReactNode }) {
-  return props.children;
-}
-
-export function RequireAuth(props: { children: ReactNode }) {
-  return props.children;
-}
-`;
-
-const I18N = `export function t(key: string): string {
-  return key;
-}
-`;
-
-const PAGE = `import type { ReactNode } from "react";
-
-export function Page(props: { title: string; description?: string; children: ReactNode }) {
-  return (
-    <section>
-      <h1>{props.title}</h1>
-      {props.children}
-    </section>
-  );
-}
-`;
-
-const EMPTY = `export function EmptyState(props: { title: string; description?: string }) {
-  return <p>{props.title}</p>;
-}
-`;
-
-const TODOS_PAGE = `import { Page } from "../components/ui/page.tsx";
-import { t } from "../lib/i18n.tsx";
-
-export function TodosPage() {
-  return <Page title={t("todos.title")}>Nothing here yet.</Page>;
-}
-`;
-
-const LOCALES = JSON.stringify(
-  { "nav.primary": "Primary", "nav.todos": "Todos", "todos.title": "Todos" },
-  null,
-  2,
-).concat("\n");
-
-const PACKAGE = JSON.stringify(
-  {
-    name: "scaffold-fixture",
-    private: true,
-    type: "module",
-    dependencies: {
-      "@facilis.dev/core": "workspace:*",
-      "@facilis.dev/db": "workspace:*",
-      "drizzle-orm": "0.45.4",
-      react: "19.3.1",
-      "react-router-dom": "7.18.5",
-      zod: "4.6.7",
-    },
-  },
-  null,
-  2,
-);
-
-const TSCONFIG = JSON.stringify({ compilerOptions: { paths: { "~/*": ["./*"] } } }, null, 2);
-
-export const SCAFFOLD_SOURCES: Readonly<Record<string, string>> = {
-  "facilis.config.ts": CONFIG,
-  "db/schema.ts": SCHEMA,
-  "package.json": PACKAGE,
-  "tsconfig.json": TSCONFIG,
-  "locales/en.json": LOCALES,
-  "locales/it.json": LOCALES,
-  "src/app.tsx": APP,
-  "src/layouts/app-layout.tsx": LAYOUT,
-  "src/lib/i18n.tsx": I18N,
-  "src/lib/session.tsx": SESSION,
-  "src/components/ui/page.tsx": PAGE,
-  "src/components/ui/empty-state.tsx": EMPTY,
-  "src/pages/todos.tsx": TODOS_PAGE,
-};
+import { SCAFFOLD_SOURCES } from "./scaffold-fixture-project";
 
 export interface ScaffoldFixture {
   readonly host: PatchValidationHost & { readonly writes: ChatWrites };
@@ -278,6 +127,46 @@ export function scaffoldFixture(overrides: Readonly<Record<string, string>> = {}
         added: 0,
         removed: 1,
       };
+    },
+    // write_files (#263): one validator pass over the set, then all-or-nothing application.
+    async writeFiles(files, signal): Promise<WriteFilesOutcome> {
+      const patches: FilePatch[] = files.map((file) =>
+        "delete" in file
+          ? { path: file.path, action: "delete" }
+          : {
+              path: file.path,
+              action: sources.has(file.path) ? "update" : "create",
+              content: file.content,
+            },
+      );
+      const checked = await validatePatchesWithHost(patches, host, {
+        requiresConfirmation: true,
+        ...(signal === undefined ? {} : { signal }),
+      });
+      const { validation } = checked;
+      if (!validation.ok) {
+        return {
+          ok: false,
+          ...groupBatchFindings(
+            files.map((file) => file.path),
+            validation.errors,
+            validation.warnings,
+          ),
+        };
+      }
+      const written: BatchWriteFile[] = patches.map((patch) => {
+        if (patch.action === "delete") sources.delete(patch.path);
+        else sources.set(patch.path, patch.content ?? "");
+        return {
+          path: patch.path,
+          ok: true,
+          action: patch.action,
+          bytes: patch.content?.length ?? 0,
+          added: patch.action === "delete" ? 0 : 1,
+          removed: patch.action === "delete" ? 1 : 0,
+        };
+      });
+      return { ok: true, files: written, destructive: validation.destructive === true };
     },
   };
   return {
