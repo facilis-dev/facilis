@@ -194,7 +194,7 @@ function projectDocsLines(docs: readonly ProjectDoc[]): string[] {
 export function buildSystemPrompt(context: PromptContext): string {
   const files = context.files.toSorted();
   const tools = context.tools ?? [];
-  const writeMode = tools.some((tool) => tool.name === "write_file");
+  const writeMode = tools.some((tool) => tool.name === "write_file" || tool.name === "write_files");
   const lines: string[] = [SYSTEM_PROMPT, ""];
 
   // The writable set is a build fact, so it follows the deployment profile (D-167) rather

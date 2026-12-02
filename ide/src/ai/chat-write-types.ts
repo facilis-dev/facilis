@@ -17,6 +17,7 @@ import type { PatchBridge } from "@/facilis/apply-patch";
 
 import { findingsJson, type PtcJson } from "./ptc/protocol";
 import type { ChatGitGateFailure, GitSafety } from "./types";
+import type { BatchSchemaConfirmation } from "./write-types";
 
 /** What the engine needs from the chat host; the analyzer and git seams belong to the host. */
 export interface ChatWritesHost {
@@ -67,8 +68,8 @@ export interface WriteGitRefusal {
 export interface WriteSchemaConfirmation {
   ok: false;
   path: string;
-  /** Rule 15's own wording, e.g. `drops column "todos.title"`. */
-  confirmation: { changes: readonly string[] };
+  /** Rule 15's own wording, e.g. `drops column "todos.title"`, and the files it would write. */
+  confirmation: { changes: readonly string[]; paths: readonly string[] };
 }
 
 /**
@@ -81,6 +82,8 @@ export interface WriteSurfaceConfirmation {
   /** The declaration sites, with the exact snippet and generated reason the card shows. */
   surface: { requests: readonly SurfaceRequest[] };
 }
+
+export type { BatchSchemaConfirmation } from "./write-types";
 
 export type WriteOutcome =
   | WriteSuccess
@@ -103,6 +106,32 @@ export interface WriteDryRun {
   /** The write declares a non-standard capability, so it would pause for confirmation (D-226). */
   surface: boolean;
 }
+/** One tool call cannot stream an unbounded file into the validator. */
+export const MAX_WRITE_CHARS = 200_000;
+
+/** One file of a write_files batch: written, or refused with the findings for that path. */
+export type BatchWriteFile =
+  | {
+      path: string;
+      ok: true;
+      action: FilePatch["action"];
+      bytes: number;
+      added: number;
+      removed: number;
+    }
+  | { path: string; ok: false; errors: PtcJson[]; warnings: PtcJson[] };
+
+/**
+ * write_files' result (#263): ONE outcome for the whole set. On success every path is listed
+ * once with its stats; on a refusal every path is listed once with its own findings (empty when
+ * no finding names it) and nothing was written. A pause lists the paths it holds.
+ */
+export type WriteFilesOutcome =
+  | { ok: true; files: readonly BatchWriteFile[]; destructive: boolean }
+  | { ok: false; files: readonly BatchWriteFile[]; errors: PtcJson[]; warnings: PtcJson[] }
+  | { ok: false; files: readonly string[]; git: ChatGitGateFailure }
+  | { ok: false; files: readonly string[]; confirmation: BatchSchemaConfirmation }
+  | { ok: false; files: readonly string[]; surface: { requests: readonly SurfaceRequest[] } };
 
 export function finding(
   rule: string,

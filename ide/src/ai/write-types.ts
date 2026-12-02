@@ -27,14 +27,36 @@ export interface ChatGitGateState {
   error: string | null;
 }
 
-/** One source file the AI wrote in the live turn (summary and Undo). */
-export interface ChatTurnWrite {
+/**
+ * A destructive write held for the user's confirmation (D-193): rule 15's wording, plus every
+ * file the held write — one file, or a write_files batch — would land.
+ */
+export interface BatchSchemaConfirmation {
+  /** Rule 15's own wording, e.g. `drops column "todos.title"`. */
+  changes: readonly string[];
+  /** Every path the confirmation releases; the card lists them. */
+  paths: readonly string[];
+}
+
+/** One file a journal record wrote (the git-changes footer and Undo read these). */
+export interface ChatTurnFileWrite {
   path: string;
   action: "create" | "update" | "delete";
-  /** A dropped table/column (rule 15) is part of this write. */
-  destructive: boolean;
   added: number;
   removed: number;
+}
+
+/**
+ * One journal record: ONE tool call. `write_file`/`delete_file` journal one file;
+ * `write_files` journals its whole batch as one record, because the batch is one atomic write
+ * (#263): Undo is one action and the footer counts the call once, while every file it wrote
+ * stays visible.
+ */
+export interface ChatTurnWrite {
+  /** The files this call wrote, in patch order; never empty. */
+  files: readonly ChatTurnFileWrite[];
+  /** The call drops a table or a column (rule 15); the footer must keep saying so. */
+  destructive: boolean;
 }
 
 /** The clean-tree gate result: HEAD to undo to, or the reason the AI may not write. */

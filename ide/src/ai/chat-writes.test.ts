@@ -192,7 +192,10 @@ describe("createChatWrites write_file", () => {
     expect(input?.requiresConfirmation).toBe(true);
     expect(input?.context).toBeDefined();
     expect(h.writes.turnWrites()).toEqual([
-      { path: "src/value.ts", action: "create", destructive: false, added: 1, removed: 0 },
+      {
+        files: [{ path: "src/value.ts", action: "create", added: 1, removed: 0 }],
+        destructive: false,
+      },
     ]);
   });
 
@@ -331,7 +334,10 @@ describe("createChatWrites edit_file", () => {
       { path: APP_PATH, action: "update", content: "export const App = () => 42;\n" },
     ]);
     expect(h.writes.turnWrites()).toEqual([
-      { path: APP_PATH, action: "update", destructive: false, added: 1, removed: 1 },
+      {
+        files: [{ path: APP_PATH, action: "update", added: 1, removed: 1 }],
+        destructive: false,
+      },
     ]);
     expect(await h.writes.undoTurn()).toEqual({ ok: true, errors: [] });
     expect(h.restores).toEqual([[APP_PATH]]);
@@ -512,7 +518,10 @@ describe("createChatWrites schema confirmation", () => {
     expect(applied).toMatchObject({ ok: true, path: "db/schema.ts", action: "update" });
     expect(h.applyCalls[0]?.patches[0]?.content).not.toContain('pgTable("todos"');
     expect(h.writes.turnWrites()).toEqual([
-      expect.objectContaining({ path: "db/schema.ts", action: "update", destructive: true }),
+      {
+        files: [expect.objectContaining({ path: "db/schema.ts", action: "update" })],
+        destructive: true,
+      },
     ]);
   });
 
@@ -547,7 +556,10 @@ describe("createChatWrites schema confirmation", () => {
     expect(applied).toMatchObject({ ok: true, path: "db/schema.ts", action: "delete" });
     expect(h.applyCalls[0]?.patches).toEqual([{ path: "db/schema.ts", action: "delete" }]);
     expect(h.writes.turnWrites()).toEqual([
-      expect.objectContaining({ path: "db/schema.ts", action: "delete", destructive: true }),
+      {
+        files: [expect.objectContaining({ path: "db/schema.ts", action: "delete" })],
+        destructive: true,
+      },
     ]);
     const marker = written.find((entry) => entry.path.endsWith("schema-approvals.json"));
     expect(JSON.parse(marker?.contents ?? "{}")).toEqual({ approved: ['drops table "todos"'] });

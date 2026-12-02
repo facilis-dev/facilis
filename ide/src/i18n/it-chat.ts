@@ -140,6 +140,7 @@ export const chatIt: Partial<Record<MessageKey, string>> = {
   "chat.schemaConfirm.title": "Questa modifica allo schema elimina dati",
   "chat.schemaConfirm.body":
     "L'assistente vuole modificare db/schema.ts e la modifica elimina una tabella o una colonna. Non è ancora stato scritto nulla.",
+  "chat.schemaConfirm.files": "File scritti da questa conferma",
   "chat.schemaConfirm.apply": "Applica la modifica",
   "chat.schemaConfirm.cancel": "Annulla",
   "chat.schemaConfirm.explanation":

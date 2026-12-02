@@ -10,16 +10,21 @@ import { ChatGitChangesFooterView, type ChatGitChangeRow } from "./ChatGitChange
 const LIST_ID = "chat-git-changes-list";
 
 function write(path: string, destructive = false): ChatTurnWrite {
-  return { path, action: "update", destructive, added: 3, removed: 1 };
+  return { files: [{ path, action: "update", added: 3, removed: 1 }], destructive };
 }
 
 /** Alternating rows: half carry a turn write (line counts), half are SCM-only changes. */
 function rows(count: number, destructive = false): ChatGitChangeRow[] {
   return Array.from({ length: count }, (_, index) => {
     const path = `src/file-${String(index + 1).padStart(2, "0")}.ts`;
-    return index % 2 === 0
-      ? { path, letter: "M", write: write(path, destructive && index === 0) }
-      : { path, letter: "A" };
+    if (index % 2 !== 0) return { path, letter: "A" };
+    const record = write(path, destructive && index === 0);
+    return {
+      path,
+      letter: "M",
+      write: record.files[0],
+      ...(record.destructive ? { destructive: true } : {}),
+    };
   });
 }
 

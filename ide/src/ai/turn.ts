@@ -29,6 +29,7 @@ import { settleWriteStep, type SurfaceDecision } from "./turn-writes";
 import type {
   AiChatTurn,
   AiSettings,
+  BatchSchemaConfirmation,
   ChatFailure,
   ChatGitGateFailure,
   ChatTraceCall,
@@ -56,7 +57,7 @@ export interface TurnInput {
   /** A write hit the clean-tree gate: pause the turn until the user commits or stops. */
   pauseGitGate?: (failure: ChatGitGateFailure) => Promise<"continue" | "stop">;
   /** A write drops a table or a column: pause the turn for the user's confirmation (D-193). */
-  pauseSchemaConfirm?: (changes: readonly string[]) => Promise<"apply" | "cancel">;
+  pauseSchemaConfirm?: (confirmation: BatchSchemaConfirmation) => Promise<"apply" | "cancel">;
   /** A write declares a non-standard capability: pause for the user's confirmation (D-226). */
   pauseSurfaceConfirm?: (requests: readonly SurfaceRequest[]) => Promise<SurfaceDecision>;
   /** Streams the provider's visible reasoning for the current call (D-110). */

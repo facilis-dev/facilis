@@ -72,8 +72,9 @@ Notes:
 ## 4. Write path
 
 - provider output is untrusted text (`ide/src/ai/response.ts`); source changes go through the
-  validated write tools `write_file`/`delete_file` (D-181). The answer never carries file content
-  or a patch set (D-192).
+  validated write tools `write_file`/`delete_file`, or one atomic `write_files` batch for a
+  coherent multi-file change (D-181/D-20261201). The answer never carries file content or a patch
+  set (D-192).
 - every write goes through `applyPatch` and the validator (invariant 9), and requires a clean git
   tree with `HEAD` as the turn's checkpoint (`ide/src/ai/chat-writes.ts`,
   `ide/src/ai/git-checkpoint.ts`).
@@ -119,10 +120,11 @@ The live registry is the PTC one ([`PTC.md`](./PTC.md)): `list_files`, `read_fil
 `get_schema`, `get_routes`, `get_config`, `get_manifest`, `get_project_summary`, `validate`, the
 preview family (D-111), the project-graph family (D-126), the git family (D-139), the host-side web
 family (`web_fetch`, `web_image`, `web_download`, deployment-gated, D-175), the validated source
-writes (`write_file`, `delete_file`, D-181) and the MCP client's `mcp_<server>_<tool>` namespace
-(D-118). Tool output is data. A tool call is never a capability
-grant: source writes still go through the validator — per file through the write tools, with
-`validate` as the pre-write check for a multi-file change; the answer never carries a patch set
+writes (`write_file`, `delete_file`, `write_files`, D-181/D-20261201) and the MCP client's
+`mcp_<server>_<tool>` namespace (D-118). Tool output is data. A tool call is never a capability
+grant: source writes still go through the validator — one file, or one atomic batch that is
+validated in a single pass — with `validate` as the pre-write check for a change still being
+shaped; the answer never carries a patch set
 (D-192). Every call is logged.
 
 ## 8. Skills

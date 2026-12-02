@@ -18,8 +18,11 @@ function harness(): { actions: SchemaConfirmActions; state(): ChatState } {
 describe("SchemaConfirmActions", () => {
   it("shows the drops and resolves apply", async () => {
     const h = harness();
-    const decision = h.actions.pause(['drops table "todos"']);
-    expect(h.state().schemaConfirm).toEqual(['drops table "todos"']);
+    const decision = h.actions.pause({ changes: ['drops table "todos"'], paths: ["db/schema.ts"] });
+    expect(h.state().schemaConfirm).toEqual({
+      changes: ['drops table "todos"'],
+      paths: ["db/schema.ts"],
+    });
     h.actions.apply();
     await expect(decision).resolves.toBe("apply");
     expect(h.state().schemaConfirm).toBeNull();
@@ -27,7 +30,10 @@ describe("SchemaConfirmActions", () => {
 
   it("resolves cancel and clears the card", async () => {
     const h = harness();
-    const decision = h.actions.pause(['drops column "todos.title"']);
+    const decision = h.actions.pause({
+      changes: ['drops column "todos.title"'],
+      paths: ["db/schema.ts"],
+    });
     h.actions.cancel();
     await expect(decision).resolves.toBe("cancel");
     expect(h.state().schemaConfirm).toBeNull();
@@ -35,7 +41,7 @@ describe("SchemaConfirmActions", () => {
 
   it("ignores a second answer for the same pause", async () => {
     const h = harness();
-    const decision = h.actions.pause(['drops table "todos"']);
+    const decision = h.actions.pause({ changes: ['drops table "todos"'], paths: ["db/schema.ts"] });
     h.actions.cancel();
     h.actions.apply();
     await expect(decision).resolves.toBe("cancel");

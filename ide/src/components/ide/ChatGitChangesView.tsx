@@ -18,7 +18,7 @@ import TriangleAlert from "~icons/lucide/triangle-alert";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ChatSession } from "@/ai/chat-session";
-import type { ChatState, ChatTurnWrite } from "@/ai/types";
+import type { ChatState, ChatTurnFileWrite, ChatTurnWrite } from "@/ai/types";
 import type { IdeController } from "@/vv/controller";
 import type { ChangeLetter, RepoState } from "@/vv/scm-session";
 import { t } from "@/i18n";
@@ -35,11 +35,13 @@ const LETTER_CLASS: Record<ChangeLetter, string> = {
 export interface ChatGitChangeRow {
   path: string;
   letter: ChangeLetter;
-  write?: ChatTurnWrite;
+  write?: ChatTurnFileWrite;
+  /** The turn call that wrote this path dropped a table or a column (rule 15). */
+  destructive?: boolean;
 }
 
 /** The write's action as a git letter; the journal is the fresh source before SCM re-walks. */
-function letterOf(write: ChatTurnWrite): ChangeLetter {
+function letterOf(write: ChatTurnFileWrite): ChangeLetter {
   switch (write.action) {
     case "create":
       return "A";
@@ -61,12 +63,21 @@ function rowsOf(repo: RepoState, writes: readonly ChatTurnWrite[]): ChatGitChang
     if (!byPath.has(change.path))
       byPath.set(change.path, { path: change.path, letter: change.letter });
   }
-  for (const write of writes) {
-    const existing = byPath.get(write.path);
-    if (existing === undefined) {
-      byPath.set(write.path, { path: write.path, letter: letterOf(write), write });
-    } else if (existing.write === undefined) {
-      existing.write = write;
+  // A journal record is one tool call: a write_files batch lists its files individually.
+  for (const record of writes) {
+    for (const write of record.files) {
+      const existing = byPath.get(write.path);
+      if (existing === undefined) {
+        byPath.set(write.path, {
+          path: write.path,
+          letter: letterOf(write),
+          write,
+          ...(record.destructive ? { destructive: true } : {}),
+        });
+      } else {
+        if (existing.write === undefined) existing.write = write;
+        if (record.destructive) existing.destructive = true;
+      }
     }
   }
   return [...byPath.values()].toSorted((a, b) => a.path.localeCompare(b.path));
@@ -96,7 +107,7 @@ export function ChatGitChangesFooterView({
   const title = t("chat.git.title", { n: changes.length });
   const toggleLabel = expanded ? t("chat.git.collapse") : t("chat.git.expand");
   // A destructive write must stay visible even when its row is collapsed away.
-  const destructive = changes.some((change) => change.write?.destructive === true);
+  const destructive = changes.some((change) => change.destructive === true);
 
   return (
     <div className="border-t bg-card px-2 py-1.5 text-xs" aria-label={title}>
@@ -157,7 +168,7 @@ export function ChatGitChangesFooterView({
                 <span className="text-destructive">-{change.write.removed}</span>
               </span>
             )}
-            {change.write?.destructive === true && (
+            {change.destructive === true && (
               <span
                 className="inline-flex shrink-0 items-center gap-0.5 rounded bg-destructive/10 px-1 text-[9px] font-medium text-destructive"
                 title={t("chat.git.destructiveHint")}

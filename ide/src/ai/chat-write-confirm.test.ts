@@ -56,6 +56,7 @@ function harness(): Harness {
   const deps = {
     host,
     overlay: () => [] as readonly FilePatch[],
+    before: async () => null,
     persist: {
       bridge: host.bridge,
       apply: async (input: { patches: readonly FilePatch[] }) => {
@@ -69,7 +70,6 @@ function harness(): Harness {
           errors: [],
         };
       },
-      before: async () => null,
       manifestBase: () => null,
       record: () => {},
     },
@@ -82,10 +82,14 @@ describe("applyConfirmedWrite", () => {
   it("refuses to write a declaration the user has not confirmed", async () => {
     const h = harness();
     const outcome = await applyConfirmedWrite(h.deps, {
-      patch: { path: PATH, action: "update", content: DECLARING },
+      patches: [{ path: PATH, action: "update", content: DECLARING }],
     });
     expect(outcome.ok).toBe(false);
-    expect("errors" in outcome && outcome.errors).toContainEqual(
+    const file =
+      outcome.ok || "git" in outcome || "confirmation" in outcome || "surface" in outcome
+        ? undefined
+        : outcome.files[0];
+    expect(file !== undefined && !file.ok && file.errors).toContainEqual(
       expect.objectContaining({ rule: "surface-confirmation" }),
     );
     expect(h.applied).toHaveLength(0);
@@ -94,10 +98,10 @@ describe("applyConfirmedWrite", () => {
   it("writes it once the surface confirmation is recorded", async () => {
     const h = harness();
     const outcome = await applyConfirmedWrite(h.deps, {
-      patch: { path: PATH, action: "update", content: DECLARING },
+      patches: [{ path: PATH, action: "update", content: DECLARING }],
       confirmedSurface: true,
     });
-    expect(outcome).toMatchObject({ ok: true, path: PATH });
+    expect(outcome).toMatchObject({ ok: true, files: [{ path: PATH, ok: true }] });
     expect(h.applied).toEqual([{ path: PATH, action: "update", content: DECLARING }]);
   });
 });

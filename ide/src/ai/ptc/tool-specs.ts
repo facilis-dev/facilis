@@ -163,8 +163,10 @@ export const WEB_TOOL_SPECS: readonly PtcToolSpec[] = [
 
 /**
  * Source writes through the §9.3 validator (D-181). Registered only when the chat has the
- * incremental write engine: each call validates one file against the project as the turn has
- * rewritten it, and the clean-tree gate is the turn's consent.
+ * incremental write engine: each call validates its patch set against the project as the turn
+ * has rewritten it, and the clean-tree gate is the turn's consent. write_files sends several
+ * files as ONE atomic set (#263): they see each other, any finding writes nothing, and the
+ * batch is one journal entry.
  */
 export const WRITE_TOOL_SPECS: readonly PtcToolSpec[] = [
   spec(
@@ -186,6 +188,11 @@ export const WRITE_TOOL_SPECS: readonly PtcToolSpec[] = [
     "validate_write",
     "validate_write({ path, content })",
     "Dry-run the §9.3 validator on a whole file against the turn's overlay: { ok, errors, warnings, destructive, surface }. Writes nothing, journals nothing, consumes no checkpoint.",
+  ),
+  spec(
+    "write_files",
+    "write_files({ files: [{ path, content } | { path, delete: true }] })",
+    "Write SEVERAL project files as ONE atomic patch set (≤ 25): the files see each other, any finding writes NOTHING (findings grouped per path), one journal entry for Undo. Use it for a route plus its i18n key plus the component that calls it.",
   ),
 ];
 

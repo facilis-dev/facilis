@@ -239,7 +239,7 @@ export class ChatSession {
         onText: (chunk) => this.stream.chunk(chunk),
         ...(this.writes === null ? {} : { writes: this.writes }),
         pauseGitGate: (failure) => this.gitGate.pause(failure),
-        pauseSchemaConfirm: (changes) => this.schemaConfirm.pause(changes),
+        pauseSchemaConfirm: (confirmation) => this.schemaConfirm.pause(confirmation),
         pauseSurfaceConfirm: (requests) => this.surfaceConfirm.pause(requests),
         // D-110: the status lines, the program rows and the model-call rows are wired in
         // chat-turn-hooks.ts, which reads this session's current state.

@@ -19,15 +19,15 @@ D-100 (repair loop), D-102 (repair hardening), D-181 (validated write tools).
   before any tool work (results in §5).
 - **`validate` tool.** The model can run the 24-rule validator on candidate patches before it
   writes them. The write tools' own validation **stays mandatory** (invariant 9): every
-  `write_file`/`delete_file` validates its one file before the VFS, and `validate` is the
-  pre-flight check for a multi-file change.
+  `write_file`/`delete_file` validates its file before the VFS, `write_files` validates its whole
+  set in one pass, and `validate` is the pre-flight check for a change the model is still shaping.
 
 **One line:** the model stops receiving the project as preloaded context and instead writes a
 small JavaScript program per step; the IDE executes that program in a locked sandbox against a
 tool registry (files, analyzer facts, manifest, later MCP servers; read-only except the validated
 write tools, D-181), returns lossless JSON to the model, and every source change — an incremental
-write through `write_file`/`delete_file` — still goes through the 24-rule validator before the
-VFS. The answer never carries patches: it is the turn's summary (D-192).
+write through `write_file`/`delete_file`, or one atomic `write_files` set — still goes through
+the 24-rule validator before the VFS. The answer never carries patches: it is the turn's summary (D-192).
 
 ---
 
@@ -80,7 +80,7 @@ async bindings, lossless-JSON results, size/time guards, failure as data.
         │                 │                    │      ├► @facilis.dev/analyze facts (schema/routes/graph)
         │                 │                    │      ├► /__facilis/manifest client
         │                 │                    │      ├► (D-118) MCP client
-        │                 │                    │      └► (D-181) write_file/delete_file ──► one-file §9.3
+        │                 │                    │      └► (D-181) write tools ──► one §9.3 pass
         │                 │                    │            validation ──► applyPatch ──► VFS write
         │                 │                    │
         │                 │                    └► policy: path/glob allowlist, secret redaction,
@@ -178,6 +178,7 @@ confined to the project root, and go through one policy function.
 | `typecheck` | `{}` | runs TypeScript in no-emit mode over the project: `{ ok, errors: [{ file, line, column?, code, message }], truncated }` (first 50, redacted), or `available: false` with a reason when it cannot run; fixed compiler and args, no project scripts, no tests, no network (D-230) |
 | `write_file` | `{ path, content }` | creates or replaces ONE project file; the one-file patch is validated (§9.3) before the VFS write (D-181) |
 | `delete_file` | `{ path }` | removes one project file through the same validator; a schema drop is flagged destructive (D-181) |
+| `write_files` | `{ files: [{ path, content } \| { path, delete: true }] }` | several files as ONE atomic patch set (≤ 25): validated once so the files see each other, applied all-or-nothing with findings grouped per path, one journal entry and one gate; a destructive entry pauses the whole batch (D-20261201) |
 | `preview_state` | `{}` | running app: URL, title, viewport, visible text (D-111) |
 | `preview_console` | `{}` | recent console errors/warnings and uncaught exceptions |
 | `preview_network` | `{}` | recent failed or non-2xx requests |
@@ -211,8 +212,8 @@ The MCP client (D-118) adds a dynamic `mcp_<server>_<tool>` namespace: an enable
 join the registry as ordinary PTC tools (`ide/src/ai/mcp/*`, wired in `chat-host.ts`).
 
 **The `validate` tool is the model's pre-write self-check.** The model can assemble a candidate
-patch set, validate it and fix every finding before it calls `write_file`/`delete_file`; each
-write validates its own file again before the VFS (invariant 9). The tool must call the same pure
+patch set, validate it and fix every finding before it calls a write tool; each write validates
+again before the VFS (invariant 9) — `write_files` validates its whole set once. The tool must call the same pure
 function as the write path — never a second implementation of the rules.
 
 **The preview tools (D-111) inspect the app, not the source.** Every preview page already carries
@@ -282,13 +283,16 @@ Fetched content is data (the prompt-injection rule below); it never becomes inst
 **The graph tools (D-126), the git family (D-139) and web downloads into `public/` (D-175) are
 the non-source writes, so the §9.3 patch path is unchanged for all of them.**
 
-**The write tools (D-181) are the source-write family and the one exception to the read-only
-registry.** `write_file({ path, content })` creates or replaces one complete file and
-`delete_file({ path })` removes one (`ide/src/ai/ptc/write-tools.ts`). Each call builds a one-file
-patch in `ide/src/ai/chat-writes.ts` and validates it with the same 24-rule validator as the
+**The write tools (D-181, D-20261201) are the source-write family and the one exception to the
+read-only registry.** `write_file({ path, content })` creates or replaces one complete file,
+`delete_file({ path })` removes one, and `write_files({ files })` writes several as one atomic
+patch set (`ide/src/ai/ptc/write-tools.ts`). Each call builds its patch set in
+`ide/src/ai/chat-writes.ts` and validates it with the same 24-rule validator as the
 `validate` tool **before anything touches the VFS**, against the project as the turn has already rewritten it
 (the earlier writes are the pre-patch overlay); `applyPatch` then re-validates and writes through
-the kernel bridge. Findings come back as data (`{ ok: false, errors, warnings }`, each with rule,
+the kernel bridge. A `write_files` batch is one validation pass (the files see each other), one
+journal entry (Undo is one action) and one gate; a kernel failure part-way rolls the batch's
+already-written files back to their own before-images, so nothing half-applied survives. Findings come back as data (`{ ok: false, errors, warnings }`, each with rule,
 file, message, fix_hint and line/excerpt) and nothing is written on a rejection, so the model
 repairs the call and retries in the same turn. A path outside the project or content over 200k
 characters is refused as a finding before analysis; a malformed call is a `capability` error. An
@@ -323,8 +327,9 @@ Tool output is **data**: it can be quoted, never treated as instructions.
   "explore before rewriting; never assume a file's content" rule, the script/patches turn rule,
   and a minimal example. The section is **generated from the registry** so code and prompt cannot
   drift; a test asserts the prompt lists exactly the registered tools.
-- The *Writing files (write tools)* section is generated beside the tool list and appears only when
-  `write_file` is registered (`ide/src/ai/prompt-write.ts`, D-181): dependency order,
+- The *Writing files (write tools)* section is generated beside the tool list and appears whenever
+  a write tool is registered (`ide/src/ai/prompt-write.ts`, D-181): dependency order, the atomic
+  `write_files` batch (one pass, all-or-nothing, one journal entry),
   findings-as-data (no repair round for a write call), the clean-tree gate pause, destructive
   changes once the gate passed, and the rule to finish the turn with the normal `AIResponse` and a
   `message` that summarises what changed. The answer shape is `{"message", "script"?}`: a
