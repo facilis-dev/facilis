@@ -1,4 +1,5 @@
 import type {
+  ExternalNodeData,
   GraphNode,
   PageFact,
   PageNodeData,
@@ -14,7 +15,7 @@ import type {
   WorkflowFact,
   WorkflowNodeData,
 } from "./types.ts";
-import { pageId, routeId, tableId, viewId, workflowId } from "./graph-ids.ts";
+import { externalId, pageId, routeId, tableId, viewId, workflowId } from "./graph-ids.ts";
 import { collectEdges } from "./graph-edges.ts";
 
 export interface GraphInput {
@@ -141,6 +142,11 @@ function pageNode(page: PageFact, id: string, screens: ScreenFacts): GraphNode {
   };
 }
 
+function externalNode(origin: string): GraphNode {
+  const data: ExternalNodeData = { kind: "external", origin, unknown: false };
+  return { id: externalId(origin), kind: "external", label: origin, sourceFile: null, data };
+}
+
 function collectNodes(input: GraphInput): GraphNode[] {
   const nodes: GraphNode[] = [];
   const tableNames = new Set<string>();
@@ -180,6 +186,11 @@ function collectNodes(input: GraphInput): GraphNode[] {
     workflowIds.add(id);
     nodes.push(workflowNode(workflow));
   }
+  const origins = new Set<string>();
+  for (const page of input.pages) {
+    for (const call of page.externalCalls) origins.add(call.origin);
+  }
+  for (const origin of origins) nodes.push(externalNode(origin));
   return nodes;
 }
 

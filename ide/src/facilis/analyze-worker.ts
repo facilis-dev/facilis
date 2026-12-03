@@ -6,6 +6,7 @@
 
 import { analyzeProject } from "@facilis.dev/analyze";
 import { isAnalyzeRequest, type AnalyzeWorkerMessage } from "./analyze-protocol";
+import { IDE_TRANSPORT } from "./analysis-transport";
 import { createBrowserOxcParser } from "./oxc-browser";
 
 // The IDE's app tsconfig uses the DOM lib, not the webworker one, so the dedicated worker
@@ -37,7 +38,10 @@ scope.addEventListener("message", (event) => {
   }
   try {
     const files = new Map<string, string>(request.files.map(([path, source]) => [path, source]));
-    send({ type: "result", analysis: analyzeProject({ files, parser }) });
+    send({
+      type: "result",
+      analysis: analyzeProject({ files, parser, transport: IDE_TRANSPORT }),
+    });
   } catch (error) {
     send({ type: "error", message: error instanceof Error ? error.message : String(error) });
   }

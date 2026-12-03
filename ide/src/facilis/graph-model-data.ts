@@ -6,6 +6,7 @@ import type { ColumnFact, GraphNode, RouteInputFact } from "@facilis.dev/analyze
 import { pathParamsOf } from "./graph-path-params";
 import type {
   ColumnMarker,
+  ExternalGraphData,
   GraphColumn,
   PageGraphData,
   ProjectGraphNode,
@@ -96,6 +97,11 @@ export function viewData(node: GraphNode): ViewGraphData | null {
   };
 }
 
+export function externalData(node: GraphNode): ExternalGraphData | null {
+  if (node.data.kind !== "external") return null;
+  return { kind: "external", origin: node.data.origin, unknown: node.data.unknown };
+}
+
 export function matchesQuery(node: ProjectGraphNode, needle: string): boolean {
   if (needle.length === 0) return true;
   const values: string[] = [node.label, node.id, node.sourceFile ?? ""];
@@ -114,6 +120,8 @@ export function matchesQuery(node: ProjectGraphNode, needle: string): boolean {
     if (data.permission !== null) values.push(data.permission);
     if (data.access !== null) values.push(data.access);
     for (const route of data.usedByRoutes) values.push(route.label);
+  } else if (data.kind === "external") {
+    values.push(data.origin);
   }
   return values.some((value) => value.toLowerCase().includes(needle));
 }

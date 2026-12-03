@@ -14,6 +14,16 @@ export interface SurfaceRect {
   readonly h: number;
 }
 
+/** A domain with no nodes still renders a full count record, so the card needs no branches. */
+const EMPTY_COUNTS: Record<GraphNodeKind, number> = {
+  page: 0,
+  route: 0,
+  table: 0,
+  view: 0,
+  workflow: 0,
+  external: 0,
+};
+
 export const OVERVIEW_CARD_W = 240;
 export const OVERVIEW_CARD_H = 150;
 
@@ -80,7 +90,7 @@ export function overviewLayout(
   const counts = new Map<string, Record<GraphNodeKind, number>>();
   const links = new Map<string, number>();
   for (const domain of domains) {
-    counts.set(domain.name, { page: 0, route: 0, table: 0, view: 0, workflow: 0 });
+    counts.set(domain.name, { page: 0, route: 0, table: 0, view: 0, workflow: 0, external: 0 });
     links.set(domain.name, 0);
   }
   for (const node of nodes) {
@@ -103,7 +113,7 @@ export function overviewLayout(
   const cards = domains.map((domain, index) => {
     const col = index % cols;
     const row = Math.floor(index / cols);
-    const record = counts.get(domain.name) ?? { page: 0, route: 0, table: 0, view: 0, workflow: 0 };
+    const record = counts.get(domain.name) ?? EMPTY_COUNTS;
     return {
       name: domain.name,
       rect: {

@@ -5,7 +5,13 @@ import { createOxcParser } from "./node.ts";
 import { loadFixtureProject } from "../test-fixtures/load.ts";
 
 function analyzeFixture() {
-  return analyzeProject({ files: loadFixtureProject(), parser: createOxcParser() });
+  // The fixture project's src/lib/api.ts is its transport, so it is configured explicitly:
+  // AnalyzeInput.transport has no default anymore (#251), and the call sites keep their facts.
+  return analyzeProject({
+    files: loadFixtureProject(),
+    parser: createOxcParser(),
+    transport: { module: "src/lib/api.ts", exportName: "api" },
+  });
 }
 
 describe("analyzeProject (fixture)", () => {
@@ -27,14 +33,13 @@ describe("analyzeProject (fixture)", () => {
     expect(analysis.pages.filter((page) => page.calls.length > 0)).toHaveLength(3);
   });
 
-  it("keeps invalid routes and unsafe client calls visible", () => {
+  it("keeps invalid routes and unreadable client calls visible", () => {
     const analysis = analyzeFixture();
     const unsafe = analysis.routes.find((route) => route.path === "/api/unsafe");
     expect(unsafe?.wrapper).toBe("invalid");
     // D-157: the fixture routes declare `todos` but never query it, so each one is an
     // explicit "declared and unused" warning; the invalid wrapper remains an error.
     expect(analysis.diagnostics.map((entry) => entry.code).toSorted()).toEqual([
-      "client-transport",
       // D-218: the fixture's three non-literal t() calls are visible and warn.
       "i18n-dynamic-key",
       "i18n-dynamic-key",

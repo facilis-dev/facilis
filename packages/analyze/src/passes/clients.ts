@@ -1,10 +1,11 @@
 /**
  * Client consumers -> PageFacts and page→route edges (§3.4 of the AST DSL contract).
  *
- * Exactly one transport is sanctioned (`api()` from `src/lib/api.ts` by default): the
- * transport export is resolved through imports (aliases and namespace imports included) and
- * every other network call in `src/**` is a `client-transport` error. The transport module
- * itself is the only place allowed to call `fetch`, so it is not scanned as a consumer.
+ * A network call is classified by its target instead of being banned (#251): an internal
+ * target becomes a RouteCallFact, an external origin becomes an externalCalls fact (never a
+ * diagnostic), and an unreadable one stays a page-path-static unknown. The transport module
+ * configured with `AnalyzeInput.transport` is still scanned only through its call sites, so
+ * it is not excluded when no transport is configured (nothing is resolved or excluded then).
  */
 
 import {
@@ -15,11 +16,12 @@ import {
   type AstNode,
 } from "../ast/node.ts";
 import { walk } from "../ast/walk.ts";
-import { error, warning } from "../diagnostics.ts";
+import { warning } from "../diagnostics.ts";
 import type { ModuleGraph, ProjectFile } from "../module-graph.ts";
 import type { StaticContext } from "../static-eval.ts";
 import type {
   Diagnostic,
+  ExternalCallFact,
   HttpMethod,
   PageFact,
   PageKind,
@@ -28,6 +30,7 @@ import type {
   SourceRef,
   UnknownFact,
 } from "../types.ts";
+import { classifyCallTarget } from "./fetch-target.ts";
 import { extractPathExpression, matchRouteIds } from "./path-expression.ts";
 import {
   projectPath,
@@ -68,6 +71,9 @@ interface TransportBindings {
   readonly namespaces: ReadonlySet<string>;
 }
 
+/** No transport configured: no import resolves to a transport call. */
+const NO_BINDINGS: TransportBindings = { names: new Set(), namespaces: new Set() };
+
 function transportBindings(
   graph: ModuleGraph,
   file: ProjectFile,
@@ -97,7 +103,7 @@ function isTransportCall(call: AstNode, bindings: TransportBindings, exportName:
   );
 }
 
-/** Name of a network call that is not the transport, or null when the node is not one. */
+/** Name of a network callee, or null when the node is not one. */
 function networkCallName(node: AstNode): string | null {
   if (node.type === "NewExpression") {
     return identifierName(unwrapExpression(node.callee)) === "XMLHttpRequest"
@@ -151,16 +157,41 @@ function pageKind(relative: string): PageKind {
   return "other";
 }
 
+/** One call fact: the path, the method and whatever could not be read. */
+function callFact(
+  expression: string,
+  kind: RouteCallFact["kind"],
+  path: string | null,
+  staticPrefix: string | null,
+  routes: readonly RouteFact[],
+  method: HttpMethod,
+  source: SourceRef,
+  unknown: readonly UnknownFact[],
+): RouteCallFact {
+  return {
+    expression,
+    kind,
+    staticPrefix,
+    matchedRouteIds: matchRouteIds(routes, path, staticPrefix, method),
+    source,
+    unknown,
+  };
+}
+
 function scanPage(
   graph: ModuleGraph,
   file: ProjectFile,
   routes: readonly RouteFact[],
-  transportPath: string,
+  transportPath: string | null,
   exportName: string,
 ): { page: PageFact; diagnostics: readonly Diagnostic[] } {
   const context: StaticContext = { graph, file: file.path };
-  const bindings = transportBindings(graph, file, transportPath, exportName);
+  const bindings =
+    transportPath === null
+      ? NO_BINDINGS
+      : transportBindings(graph, file, transportPath, exportName);
   const calls: RouteCallFact[] = [];
+  const externalCalls: ExternalCallFact[] = [];
   const diagnostics: Diagnostic[] = [];
 
   walk(file.program, (node) => {
@@ -171,61 +202,96 @@ function scanPage(
 
     const callRef = refOf(context, node);
     const args = node.type === "CallExpression" ? callArguments(node) : [];
-    const extracted = extractPathExpression(args[0], context, node, "page-path-static");
     const method = requestMethod(args[1], context, callRef);
-    const unknown: UnknownFact[] = [...extracted.unknown];
-    if (method.unknown !== null) unknown.push(method.unknown);
 
-    if (transport && extracted.path === null && extracted.staticPrefix === null) {
+    if (transport) {
+      // A transport call keeps its pre-#251 facts: the call sites are the page→route edges.
+      const extracted = extractPathExpression(args[0], context, node, "page-path-static");
+      const unknown: UnknownFact[] = [...extracted.unknown];
+      if (method.unknown !== null) unknown.push(method.unknown);
+      if (extracted.path === null && extracted.staticPrefix === null) {
+        diagnostics.push(
+          warning("page-path-static", "the API path cannot be resolved statically", callRef),
+        );
+      }
+      calls.push(
+        callFact(
+          extracted.expression,
+          extracted.kind,
+          extracted.path,
+          extracted.staticPrefix,
+          routes,
+          method.method,
+          callRef,
+          unknown,
+        ),
+      );
+      return;
+    }
+
+    const target = classifyCallTarget(args[0], context, node, "page-path-static");
+    if (target.kind === "external" && target.origin !== null) {
+      // Recorded, not reported: an external origin is a dependency, not a rule violation.
+      externalCalls.push({
+        origin: target.origin,
+        method: method.method,
+        expression: target.expression,
+        source: callRef,
+      });
+      return;
+    }
+    const unknown: UnknownFact[] = [...target.path.unknown];
+    if (method.unknown !== null) unknown.push(method.unknown);
+    if (target.kind === "dynamic") {
       diagnostics.push(
-        warning("page-path-static", "the API path cannot be resolved statically", callRef),
+        warning("page-path-static", "the network target cannot be resolved statically", callRef),
       );
     }
-    if (!transport && network !== null) {
-      const reason = network + " outside the sanctioned transport module is not allowed";
-      unknown.push({ code: "client-transport", reason, source: callRef });
-      diagnostics.push(error("client-transport", reason, callRef));
-    }
-
-    calls.push({
-      expression: extracted.expression,
-      kind: extracted.kind,
-      staticPrefix: extracted.staticPrefix,
-      matchedRouteIds: matchRouteIds(routes, extracted.path, extracted.staticPrefix, method.method),
-      source: callRef,
-      unknown,
-    });
+    calls.push(
+      callFact(
+        target.expression,
+        target.path.kind,
+        target.path.path,
+        target.path.staticPrefix,
+        routes,
+        method.method,
+        callRef,
+        unknown,
+      ),
+    );
   });
 
   const page: PageFact = {
     path: file.path,
     kind: pageKind(relativePath(graph.root, file.path)),
     calls,
+    externalCalls,
     source: { file: file.path, line: 1 },
     unknown: [],
   };
   return { page, diagnostics };
 }
 
-/** Map client files to the routes they call. */
+/** Map client files to the routes and origins they call. */
 export function buildPageFacts(
   graph: ModuleGraph,
   routes: readonly RouteFact[],
-  transport: TransportSpec,
+  transport?: TransportSpec,
 ): ClientResult {
-  const transportPath = projectPath(graph.root, transport.module);
+  const transportPath = transport === undefined ? null : projectPath(graph.root, transport.module);
+  const exportName = transport?.exportName ?? "";
   const files = [...graph.files.values()]
     .filter((file) => {
       const relative = relativePath(graph.root, file.path);
       if (!relative.startsWith(SRC_DIR)) return false;
       if (relative.includes(".test.")) return false;
-      return file.path !== transportPath;
+      return transportPath === null || file.path !== transportPath;
     })
     .toSorted((left, right) => left.path.localeCompare(right.path));
   const pages: PageFact[] = [];
   const diagnostics: Diagnostic[] = [];
   for (const file of files) {
-    const scanned = scanPage(graph, file, routes, transportPath, transport.exportName);
+    const scanned = scanPage(graph, file, routes, transportPath, exportName);
     pages.push(scanned.page);
     diagnostics.push(...scanned.diagnostics);
   }

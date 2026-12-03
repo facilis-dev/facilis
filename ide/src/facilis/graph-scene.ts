@@ -30,6 +30,7 @@ const CARD_SIZES: Readonly<
   table: { width: 240, height: 80 },
   view: { width: 240, height: 80 },
   workflow: { width: 256, height: 64 },
+  external: { width: 224, height: 60 },
 };
 
 /** Blank space around the drawing (self-loops bulge ~62 px out of a card). */

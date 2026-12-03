@@ -8,7 +8,7 @@
  */
 import { existsSync } from "node:fs";
 
-import { analyzeProject } from "@facilis.dev/analyze";
+import { analyzeProject, CONVENTIONAL_TRANSPORT } from "@facilis.dev/analyze";
 import type { Analysis, Diagnostic, RouteFact } from "@facilis.dev/analyze";
 import { loadProjectFiles } from "@facilis.dev/analyze/fs";
 import type { ManifestWarning } from "@facilis.dev/core";
@@ -74,7 +74,11 @@ function isRouteFile(file: string): boolean {
  */
 export function analyzeProjectRoutes(rootDir: string): Analysis | undefined {
   if (!existsSync(rootDir)) return undefined;
-  return analyzeProject({ files: loadProjectFiles(rootDir), parser: createRolldownParser() });
+  return analyzeProject({
+    files: loadProjectFiles(rootDir),
+    parser: createRolldownParser(),
+    transport: CONVENTIONAL_TRANSPORT,
+  });
 }
 
 /** Run the analyzer over `options.rootDir` and map its route facts to the metadata contract. */

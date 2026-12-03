@@ -19,7 +19,7 @@ function overview(xs: readonly number[]): OverviewScene {
       cards: xs.map((x) => ({
         name: "d" + x,
         rect: { x, y: 0, w: 240, h: 150 },
-        counts: { page: 0, route: 0, table: 0, view: 0, workflow: 0 },
+        counts: { page: 0, route: 0, table: 0, view: 0, workflow: 0, external: 0 },
         total: 0,
         links: 0,
       })),

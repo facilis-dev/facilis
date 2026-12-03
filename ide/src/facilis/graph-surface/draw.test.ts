@@ -86,6 +86,8 @@ function node(kind: GraphNodeKind, id: string): ProjectGraphNode {
       };
     case "workflow":
       return { ...base, data: { kind, name: id, steps: [], unknown: false } };
+    case "external":
+      return { ...base, data: { kind, origin: id, unknown: false } };
   }
 }
 
@@ -98,7 +100,14 @@ const PALETTE: SurfacePalette = {
   border: "#333",
   accent: "#0ff",
   elevated: "#f80",
-  kinds: { page: "#0f0", route: "#00f", table: "#ff0", view: "#f0f", workflow: "#0ff" },
+  kinds: {
+    page: "#0f0",
+    route: "#00f",
+    table: "#ff0",
+    view: "#f0f",
+    workflow: "#0ff",
+    external: "#f80",
+  },
   colorToken: (token) => "resolved:" + token,
   edges: {
     fk: "#0ff",
@@ -108,6 +117,7 @@ const PALETTE: SurfacePalette = {
     "page-link": "#0ff",
     "route-view": "#00f",
     "view-base": "#888",
+    "page-external": "#f80",
   },
   diagnostics: {
     publicWrite: "#f00",

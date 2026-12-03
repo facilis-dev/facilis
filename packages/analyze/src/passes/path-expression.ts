@@ -5,22 +5,26 @@
  * A path is read as a static prefix plus a dynamic tail: literal strings and const strings
  * are exact, while concatenations and templates keep the leading static segments. One hop of
  * a path-builder function is inlined (the builder's return expression); anything deeper is
- * dynamic, not guessed.
+ * dynamic, not guessed. A known base-path token (appBasePath(), import.meta.env.BASE_URL) is
+ * dropped rather than evaluated: the preview rewrites that prefix before the request leaves
+ * the document (#251), so the route table only ever contains the remainder.
  */
 
 import {
   asNode,
   identifierName,
   isAstNode,
+  memberName,
   nodeArray,
   unwrapExpression,
   type AstNode,
 } from "../ast/node.ts";
 import { defaultExportDeclaration, localInitializer } from "../module-info.ts";
 import { evaluateStatic, type StaticContext } from "../static-eval.ts";
-import type { HttpMethod, PathKind, RouteFact, UnknownFact } from "../types.ts";
-import { routeFactId } from "./route-location.ts";
+import type { PathKind, UnknownFact } from "../types.ts";
 import { findDeclaration, refOf } from "./static-read.ts";
+
+export { matchRouteIds } from "./route-matcher.ts";
 
 const MAX_RESOLVE_DEPTH = 8;
 export interface ExtractedPath {
@@ -61,6 +65,36 @@ function evaluatePrimitive(node: AstNode, context: StaticContext): string | null
     : null;
 }
 
+/** The dotted member chain of a static expression (`import.meta.env.BASE_URL`). */
+function memberChain(node: AstNode | undefined): string | null {
+  if (node === undefined) return null;
+  if (node.type === "MetaProperty") {
+    const meta = identifierName(asNode(node.meta));
+    const property = identifierName(asNode(node.property));
+    return meta === undefined || property === undefined ? null : meta + "." + property;
+  }
+  if (node.type === "MemberExpression") {
+    const object = memberChain(unwrapExpression(asNode(node.object)));
+    const property = memberName(node);
+    return object === null || property === undefined ? null : object + "." + property;
+  }
+  return identifierName(node) ?? null;
+}
+
+/**
+ * A base-path token the preview strips before the request leaves the document. Both spellings
+ * resolve to a prefix no route template contains, so matching the remainder is exact; guessing
+ * the runtime value (the preview port) would not be.
+ */
+function isBasePathExpression(node: AstNode | undefined): boolean {
+  const unwrapped = unwrapExpression(node);
+  if (unwrapped === undefined) return false;
+  if (unwrapped.type === "CallExpression") {
+    return identifierName(unwrapExpression(unwrapped.callee)) === "appBasePath";
+  }
+  return memberChain(unwrapped) === "import.meta.env.BASE_URL";
+}
+
 /** Leading static text of a literal, template or `+` chain, plus whether it is whole. */
 function partialStaticPrefix(
   node: AstNode | undefined,
@@ -81,6 +115,7 @@ function partialStaticPrefix(
       prefix += cookedString(quasi);
       const expression = expressions[index];
       if (expression === undefined) continue;
+      if (index === 0 && isBasePathExpression(expression)) continue;
       const value = evaluatePrimitive(expression, context);
       if (value === null) return { prefix, complete: false };
       prefix += value;
@@ -88,6 +123,9 @@ function partialStaticPrefix(
     return { prefix, complete: true };
   }
   if (unwrapped.type === "BinaryExpression" && unwrapped.operator === "+") {
+    if (isBasePathExpression(asNode(unwrapped.left))) {
+      return partialStaticPrefix(asNode(unwrapped.right), context, depth + 1);
+    }
     const left = partialStaticPrefix(asNode(unwrapped.left), context, depth + 1);
     if (left === null) return null;
     if (!left.complete) return left;
@@ -157,11 +195,9 @@ export function extractPathExpression(
   call: AstNode,
   code: string,
 ): ExtractedPath {
-  const file = context.graph.file(context.file);
-  const source = file?.source ?? "";
   const callRef = refOf(context, call);
   const argumentNode = unwrapExpression(argument);
-  const expression = sourceText(source, argumentNode) || sourceText(source, call);
+  const expression = sourceTextOf(context, argumentNode) || sourceTextOf(context, call);
   if (argumentNode === undefined) {
     return {
       kind: "dynamic",
@@ -223,75 +259,8 @@ export function extractPathExpression(
   return { kind: "dynamic", expression, staticPrefix: null, path: null, unknown };
 }
 
-function pathSegments(path: string): string[] {
-  const base = path.split("?")[0] ?? "";
-  return (base.split("#")[0] ?? "").split("/").filter(Boolean);
-}
-
-function isDynamicSegment(segment: string): boolean {
-  return segment.startsWith("{") && segment.endsWith("}");
-}
-
-function templateMatches(template: readonly string[], segments: readonly string[]): boolean {
-  let index = 0;
-  for (; index < template.length; index += 1) {
-    const templateSegment = template[index] ?? "";
-    if (templateSegment.startsWith("{*")) return segments.length > index;
-    if (isDynamicSegment(templateSegment)) {
-      if (index >= segments.length) return false;
-      continue;
-    }
-    if (segments[index] !== templateSegment) return false;
-  }
-  return segments.length === index;
-}
-
-function prefixMatches(
-  template: readonly string[],
-  prefixSegments: readonly string[],
-  trailingSlash: boolean,
-): boolean {
-  for (const [index, prefixSegment] of prefixSegments.entries()) {
-    const templateSegment = template[index];
-    if (templateSegment === undefined) return false;
-    if (templateSegment.startsWith("{*")) return false;
-    if (isDynamicSegment(templateSegment)) continue;
-    if (templateSegment !== prefixSegment) return false;
-  }
-  const rest = template.slice(prefixSegments.length);
-  // A trailing slash means at least one more (dynamic) segment at the call site.
-  if (trailingSlash && rest.length === 0) return false;
-  return rest.every((segment) => isDynamicSegment(segment));
-}
-
-function routeMatches(
-  routePath: string,
-  path: string | null,
-  staticPrefix: string | null,
-): boolean {
-  const template = pathSegments(routePath);
-  if (path !== null) return templateMatches(template, pathSegments(path));
-  if (staticPrefix === null) return false;
-  return prefixMatches(template, pathSegments(staticPrefix), staticPrefix.endsWith("/"));
-}
-
-/** Route ids whose template can produce the call path for the given method. */
-export function matchRouteIds(
-  routes: readonly RouteFact[],
-  path: string | null,
-  staticPrefix: string | null,
-  method: HttpMethod,
-): string[] {
-  if (path === null && staticPrefix === null) return [];
-  const ids: string[] = [];
-  const seen = new Set<string>();
-  for (const route of routes) {
-    if (route.method !== "ALL" && route.method !== method) continue;
-    if (!routeMatches(route.path, path, staticPrefix)) continue;
-    const id = routeFactId(route);
-    if (seen.has(id)) continue;
-    seen.add(id);
-    ids.push(id);
-  }
-  return ids;
+/** Source text of one AST node in the analyzed file, for fact display. */
+export function sourceTextOf(context: StaticContext, node: AstNode | undefined): string {
+  const source = context.graph.file(context.file)?.source ?? "";
+  return sourceText(source, node);
 }

@@ -1,6 +1,7 @@
 // Swimlane detail layout for the map-and-lens surface (D-219, issue #184): pages | routes |
-// data side by side, workflows below, cross-domain ports at the sides. Split from layout.ts so
-// both stay under the 300-line source limit. Deterministic and screen-size independent.
+// data | external origins side by side, workflows below, cross-domain ports at the sides.
+// Split from layout.ts so both stay under the 300-line source limit. Deterministic and
+// screen-size independent.
 
 import type { GraphNodeKind } from "@facilis.dev/analyze";
 import type { ProjectGraphEdge, ProjectGraphNode } from "../graph-types.ts";
@@ -19,7 +20,7 @@ const PORT_PITCH = 46;
 const PORT_OUT_OFFSET = 90;
 const PORT_IN_OFFSET = 220;
 
-export type SurfaceLane = "page" | "route" | "data" | "workflow";
+export type SurfaceLane = "page" | "route" | "data" | "external" | "workflow";
 
 export interface LaneHeader {
   readonly x: number;
@@ -93,9 +94,9 @@ export interface DetailInput {
 }
 
 /**
- * Swimlane detail: pages | routes | data (tables + views) side by side, workflows in a row
- * below; cross-domain connections become labelled ports (out right, in left). Identical on
- * every screen size — the camera, not the layout, adapts.
+ * Swimlane detail: pages | routes | data (tables + views) | external origins side by side,
+ * workflows in a row below; cross-domain connections become labelled ports (out right, in
+ * left). Identical on every screen size — the camera, not the layout, adapts.
  */
 export function detailLayout(input: DetailInput): DetailLayout {
   const { domain, nodes, domainOf, edges } = input;
@@ -109,10 +110,14 @@ export function detailLayout(input: DetailInput): DetailLayout {
   const lanes: { lane: SurfaceLane; items: readonly ProjectGraphNode[] }[] = [];
   const pages = byKind("page");
   const routes = byKind("route");
+  const externals = byKind("external");
   const workflows = byKind("workflow");
   if (pages.length > 0) lanes.push({ lane: "page", items: pages });
   if (routes.length > 0) lanes.push({ lane: "route", items: routes });
   if (dataItems.length > 0) lanes.push({ lane: "data", items: dataItems });
+  // Outbound origins sit after the data column: a page's dependency on another host reads as
+  // an arrow leaving the project, not as another schema object.
+  if (externals.length > 0) lanes.push({ lane: "external", items: externals });
 
   const positions = new Map<string, SurfaceRect>();
   const headers: LaneHeader[] = [];

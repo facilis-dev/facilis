@@ -80,6 +80,7 @@ export const KIND_MESSAGE_KEYS: Readonly<Record<GraphAnswerKind, MessageKey>> = 
   table: "projectGraph.node.table",
   view: "projectGraph.node.view",
   workflow: "projectGraph.node.workflow",
+  external: "projectGraph.node.external",
   policy: "projectGraph.surface.answers.kind.policy",
   input: "projectGraph.surface.answers.kind.input",
   source: "projectGraph.surface.answers.kind.source",

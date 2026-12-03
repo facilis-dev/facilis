@@ -17,6 +17,7 @@ export const GRAPH_EDGE_STYLES: Record<GraphEdgeKind, GraphEdgeStyle> = {
   "page-link": { stroke: "var(--brand)", dashed: false },
   "route-view": { stroke: "var(--info)", dashed: true },
   "view-base": { stroke: "var(--muted-foreground)", dashed: true },
+  "page-external": { stroke: "var(--warning)", dashed: true },
 };
 
 /** One colour for every audited elevation, whatever the sudo/system mix. */
@@ -37,4 +38,5 @@ export const GRAPH_EDGE_LABEL_KEYS: Record<GraphEdgeKind, MessageKey> = {
   "page-link": "projectGraph.edge.pageLink",
   "route-view": "projectGraph.edge.routeView",
   "view-base": "projectGraph.edge.viewBase",
+  "page-external": "projectGraph.edge.pageExternal",
 };

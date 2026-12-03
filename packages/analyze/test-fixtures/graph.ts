@@ -84,6 +84,7 @@ export function fixtureInput(): GraphInput {
       kind: "page",
       source: ref("src/pages/todos.tsx"),
       unknown: [],
+      externalCalls: [],
       calls: [
         {
           expression: '"/api/todos"',

@@ -13,7 +13,7 @@ import type {
   WrapperState,
 } from "./types.ts";
 
-export type GraphNodeKind = "page" | "route" | "table" | "view" | "workflow";
+export type GraphNodeKind = "page" | "route" | "table" | "view" | "workflow" | "external";
 
 export interface PageNodeData {
   readonly kind: "page";
@@ -101,8 +101,17 @@ export interface WorkflowNodeData {
   readonly unknown: boolean;
 }
 
+/** An origin a page calls (#251): one node per origin, a recorded fact, never a finding. */
+export interface ExternalNodeData {
+  readonly kind: "external";
+  /** Canonical origin: `https://host[:port]`, or `//host` for a protocol-relative call. */
+  readonly origin: string;
+  /** Always false: the node exists because the call was read, not because it was not. */
+  readonly unknown: boolean;
+}
+
 export type GraphNodeData =
-  PageNodeData | RouteNodeData | TableNodeData | ViewNodeData | WorkflowNodeData;
+  PageNodeData | RouteNodeData | TableNodeData | ViewNodeData | WorkflowNodeData | ExternalNodeData;
 
 export interface GraphNode {
   readonly id: string;
@@ -113,7 +122,14 @@ export interface GraphNode {
 }
 
 export type GraphEdgeKind =
-  "fk" | "relation" | "route-table" | "page-route" | "page-link" | "route-view" | "view-base";
+  | "fk"
+  | "relation"
+  | "route-table"
+  | "page-route"
+  | "page-link"
+  | "route-view"
+  | "view-base"
+  | "page-external";
 
 export interface GraphEdge {
   readonly id: string;

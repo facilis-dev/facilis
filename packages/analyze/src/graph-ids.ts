@@ -8,6 +8,7 @@ const NODE_PREFIX = {
   table: "table:",
   view: "view:",
   workflow: "workflow:",
+  external: "external:",
 } as const;
 
 export function tableId(name: string): string {
@@ -28,4 +29,9 @@ export function pageId(path: string): string {
 
 export function workflowId(name: string): string {
   return NODE_PREFIX.workflow + name;
+}
+
+/** One node per origin (D-092 id spelling, #251), so two pages calling a host share the node. */
+export function externalId(origin: string): string {
+  return NODE_PREFIX.external + origin;
 }

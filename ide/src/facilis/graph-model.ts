@@ -4,14 +4,14 @@
 // the view without touching the editor. The model carries NO search state (issue #186): the
 // debounced match pass lives in graph-search.ts and dims cards without rebuilding nodes.
 //
-// Layout is four columns — pages, routes, tables, workflows — with FK/relation edges staying
-// inside the tables column. Views are schema objects too, so they sit in the tables column
-// below it behind a gap instead of opening another column. A saved position overrides the
-// automatic one; edge kinds listed in the layout's `hiddenEdges` are dropped before the canvas
-// sees them.
+// Layout is five columns — pages, routes, tables, workflows, external origins — with
+// FK/relation edges staying inside the tables column. Views are schema objects too, so they
+// sit in the tables column below it behind a gap instead of opening another column. A saved
+// position overrides the automatic one; edge kinds listed in the layout's `hiddenEdges` are
+// dropped before the canvas sees them.
 
 import type { GraphEdgeKind, GraphNodeKind, ProjectGraph } from "@facilis.dev/analyze";
-import { pageData, routeData, tableData, viewData } from "./graph-model-data";
+import { externalData, pageData, routeData, tableData, viewData } from "./graph-model-data";
 import { workflowData } from "./graph-node-data";
 import { hiddenTableNodeIds } from "./graph-system";
 import { isTableEdge, orderTables } from "./graph-table-order";
@@ -50,7 +50,14 @@ export { GRAPH_COLUMNS } from "./graph-types";
  * Vertical pitch per kind; a node never overlaps the next one of its column. Route cards are
  * the tallest of the fixed rows because they carry the input flags and path-parameter row.
  */
-const ROW_PITCH = { page: 200, route: 112, table: 190, view: 150, workflow: 150 } as const;
+const ROW_PITCH = {
+  page: 200,
+  route: 112,
+  table: 190,
+  view: 150,
+  workflow: 150,
+  external: 112,
+} as const;
 
 /** Blank space between the last table row and the first view row in the schema column. */
 const VIEW_GAP = 56;
@@ -61,6 +68,7 @@ function autoPositions(
   tables: readonly ProjectGraphNode[],
   views: readonly ProjectGraphNode[],
   workflows: readonly ProjectGraphNode[],
+  externals: readonly ProjectGraphNode[],
 ): Map<string, GraphPosition> {
   const positions = new Map<string, GraphPosition>();
   const place = (kind: GraphNodeKind, ordered: readonly ProjectGraphNode[]): void => {
@@ -72,6 +80,7 @@ function autoPositions(
   place("route", routes);
   place("table", tables);
   place("workflow", workflows);
+  place("external", externals);
   // Tables first, then views, in the same schema column: the gap keeps a view visibly a
   // relation over its base tables rather than another table row.
   const viewsY = tables.length === 0 ? 0 : tables.length * ROW_PITCH.table + VIEW_GAP;
@@ -125,7 +134,9 @@ export function buildProjectGraphView(input: ProjectGraphViewInput): ProjectGrap
             ? tableData(node)
             : node.data.kind === "view"
               ? viewData(node)
-              : workflowData(node);
+              : node.data.kind === "workflow"
+                ? workflowData(node)
+                : externalData(node);
     if (data === null) continue;
     nodes.push({
       id: node.id,
@@ -179,7 +190,10 @@ export function buildProjectGraphView(input: ProjectGraphViewInput): ProjectGrap
   const workflows = visibleNodes
     .filter((node) => node.kind === "workflow")
     .toSorted((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
-  const auto = autoPositions(pages, routes, orderedTables, views, workflows);
+  const externals = visibleNodes
+    .filter((node) => node.kind === "external")
+    .toSorted((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
+  const auto = autoPositions(pages, routes, orderedTables, views, workflows, externals);
 
   const users = routeUsers(allVisibleEdges, visibleById);
 

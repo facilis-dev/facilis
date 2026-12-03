@@ -7,6 +7,7 @@
 
 import type { FilePatch } from "@facilis.dev/ai";
 import { analyzeProject, type Analysis } from "@facilis.dev/analyze";
+import { IDE_TRANSPORT } from "@/facilis/analysis-transport";
 import { createBrowserOxcParser } from "@/facilis/oxc-browser";
 import { overlayPatches } from "@/facilis/patch-analysis";
 
@@ -14,7 +15,7 @@ const parser = createBrowserOxcParser();
 
 /** Analyze a project-relative source map into the fact model. */
 export function analyzeSources(files: ReadonlyMap<string, string>): Analysis {
-  return analyzeProject({ files, parser });
+  return analyzeProject({ files, parser, transport: IDE_TRANSPORT });
 }
 
 /** Pre/post analyses for a patch set, the way the worker reports them. */

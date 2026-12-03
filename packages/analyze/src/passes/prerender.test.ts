@@ -92,7 +92,13 @@ const FILES: Record<string, string> = {
 };
 
 function analysisOf(files: Record<string, string> = FILES): Analysis {
-  return analyzeProject({ files: new Map(Object.entries(files)), parser: createOxcParser() });
+  // The fixture's pages call through src/lib/api.ts: configuring the transport is what makes
+  // those call sites page→route edges now that AnalyzeInput.transport has no default (#251).
+  return analyzeProject({
+    files: new Map(Object.entries(files)),
+    parser: createOxcParser(),
+    transport: { module: "src/lib/api.ts", exportName: "api" },
+  });
 }
 
 /** The static-template variant of the fixture: no facilis.config.ts (D-202 §2). */

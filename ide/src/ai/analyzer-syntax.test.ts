@@ -33,9 +33,9 @@ describe("createAnalyzerSyntaxChecker", () => {
     const checker = createAnalyzerSyntaxChecker(
       analyzer([
         {
-          code: "client-transport",
+          code: "page-path-static",
           severity: "warning",
-          message: "direct fetch",
+          message: "unreadable network target",
           source: { file: "src/a.tsx", line: 3 },
         },
       ]),

@@ -21,6 +21,7 @@ const DASHED_EDGE_KINDS: ReadonlySet<GraphEdgeKind> = new Set([
   "relation",
   "route-view",
   "view-base",
+  "page-external",
 ]);
 
 export function roundRectPath(
@@ -164,6 +165,8 @@ function nodeSublabel(node: ProjectGraphNode): string {
         : t(("projectGraph.access." + data.access) as MessageKey);
     case "workflow":
       return t("projectGraph.workflow.steps", { count: data.steps.length });
+    case "external":
+      return t("projectGraph.external.outbound");
   }
 }
 

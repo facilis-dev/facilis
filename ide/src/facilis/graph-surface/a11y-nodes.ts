@@ -9,7 +9,7 @@ import type { ProjectGraphNode } from "../graph-types.ts";
 import type { GraphDomain } from "./domains.ts";
 
 /** Lanes in the order the detail canvas draws them; data merges tables and views. */
-export type A11yLane = "page" | "route" | "data" | "workflow";
+export type A11yLane = "page" | "route" | "data" | "external" | "workflow";
 
 export interface A11yNodeGroup {
   readonly key: string;
@@ -27,6 +27,7 @@ export const A11Y_NODE_TEST_IDS: Readonly<Record<GraphNodeKind, string>> = {
   table: "project-graph-table",
   view: "project-graph-view",
   workflow: "project-graph-workflow",
+  external: "project-graph-external",
 };
 
 /** The lane that owns each kind; tables and views share the data lane (as on the canvas). */
@@ -36,10 +37,18 @@ const LANE_OF_KIND: Readonly<Record<GraphNodeKind, A11yLane>> = {
   table: "data",
   view: "data",
   workflow: "workflow",
+  external: "external",
 };
 
-const LANE_ORDER: readonly A11yLane[] = ["page", "route", "data", "workflow"];
-const KIND_ORDER: readonly GraphNodeKind[] = ["page", "route", "table", "view", "workflow"];
+const LANE_ORDER: readonly A11yLane[] = ["page", "route", "data", "external", "workflow"];
+const KIND_ORDER: readonly GraphNodeKind[] = [
+  "page",
+  "route",
+  "table",
+  "view",
+  "external",
+  "workflow",
+];
 
 function compareNodes(a: ProjectGraphNode, b: ProjectGraphNode): number {
   const byKind = KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind);
