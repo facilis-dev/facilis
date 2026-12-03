@@ -553,4 +553,36 @@ describe("buildSystemPrompt UI patterns (D-186)", () => {
     expect(prompt).toContain("A later turn never re-asks");
     expect(prompt).toContain("Write every answer into its file in the same turn");
   });
+
+  // #290: a concrete request still owes the brief, and the brief outranks the IA question.
+  it("keeps the brief ahead of the information-architecture question", () => {
+    const prompt = buildSystemPrompt(context());
+    expect(prompt).toContain(
+      'The brief comes before "Ask before you guess" and shares its budget of at most three',
+    );
+    expect(prompt).toContain("this question only uses a slot the brief leaves free");
+  });
+
+  it("reserves a brief slot for the preset however concrete the request is", () => {
+    const prompt = buildSystemPrompt(context());
+    expect(prompt).toContain("The preset always takes one of the three slots");
+    expect(prompt).toContain(
+      "a request that never names a preset leaves it open, however concrete it is otherwise",
+    );
+    expect(prompt).toContain("It takes the second slot whenever the request is silent on it");
+  });
+
+  it("never drops the docs question", () => {
+    const prompt = buildSystemPrompt(context());
+    expect(prompt).toContain("Fold it into the preset line");
+    expect(prompt).toContain("never drop it");
+  });
+
+  it("stops the brief turn before any write", () => {
+    const prompt = buildSystemPrompt(context());
+    expect(prompt).toContain("That first answer is the brief turn");
+    expect(prompt).toContain("it carries no patch set");
+    expect(prompt).toContain("State the defaults before any write and wait for the user");
+    expect(prompt).toContain("never build first and name the defaults in the build summary");
+  });
 });
