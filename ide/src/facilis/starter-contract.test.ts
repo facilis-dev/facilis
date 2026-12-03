@@ -51,6 +51,17 @@ describe("generated starter contract", () => {
     expect(verify).toContain("permission: []");
   });
 
+  it("ships a project usable without the owner's mailbox (issue #286)", () => {
+    // D-20261203: development verifies the account on registration, so the generated project
+    // needs no mailbox, and the dev sink says so instead of printing a link the caller has
+    // already consumed.
+    const delivery = files["server/utils/email-verification.ts"];
+    expect(delivery).toContain("devVerificationNotice(");
+    expect(delivery).not.toContain("verification link for");
+    expect(files["README.md"]).toContain("verified automatically");
+    expect(files["docs/AUTH.md"]).toContain("verifies the account immediately");
+  });
+
   it("inserts through an authorized handler without naming the tenant", () => {
     const route = files["server/routes/api/todos/index.post.ts"];
     expect(route).toContain('permission: ["todos:write"]');
