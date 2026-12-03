@@ -7,8 +7,8 @@ import type { FacilisHandlerEvent } from "@facilis.dev/core";
  * sets `FACILIS_EMAIL_WEBHOOK_URL` (and optionally `FACILIS_EMAIL_WEBHOOK_TOKEN`) to an
  * endpoint that accepts `{ to, subject, text }` and sends the mail; there is no bundled SMTP
  * client and no provider secret in the committed config. In `development`/`test` without a
- * webhook the link is logged and the account is verified immediately, so the demo and the IDE
- * smoke run need no mailbox. The detection is fail-closed exactly like D-146: only an explicit
+ * webhook the account is verified immediately, so the demo, the IDE smoke run and the assistant
+ * need no mailbox and no link. The detection is fail-closed exactly like D-146: only an explicit
  * `development`/`test` is dev, an unset or unknown NODE_ENV is treated as production.
  */
 export interface VerificationDelivery {
@@ -69,7 +69,14 @@ export async function deliverVerificationEmail(input: {
     return { delivered: true, devShortcut: false };
   }
   if (!isExplicitDev()) throw new Error("FACILIS_EMAIL_WEBHOOK_URL is required in production");
-  // Dev sink: the developer/operator reads the link from the dev server output.
-  console.info(`facilis: verification link for ${input.to}: ${input.link}`);
+  // The caller consumes the link right after this returns (D-156), so it is dead on arrival:
+  // printing it handed the reader — a person, or the IDE assistant whose dev log is
+  // secret-redacted — a token nobody can use (issue #286). Announce the shortcut instead.
+  console.info(devVerificationNotice(input.to));
   return { delivered: false, devShortcut: true };
+}
+
+/** The dev sink's one line: the account is verified already, so no link is involved. */
+export function devVerificationNotice(to: string): string {
+  return `facilis: development build — ${to} is verified automatically on registration; no verification link is needed. Production deploys set FACILIS_EMAIL_WEBHOOK_URL.`;
 }

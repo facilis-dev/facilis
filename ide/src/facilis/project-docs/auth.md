@@ -46,7 +46,9 @@ view uses `ctx.sudo` and declares the tables it touches — never a raw Drizzle 
 ## Email verification
 
 Enabled in `facilis.config.ts` (D-156). In development and test, with no
-`FACILIS_EMAIL_WEBHOOK_URL`, the account is verified immediately and the link is logged, so a
-local run needs no mail server. Production needs a webhook or every new account stays
-unverified; set `FACILIS_INITIAL_ADMIN` and `FACILIS_INITIAL_ADMIN_TOKEN` to bootstrap the first
-administrator.
+`FACILIS_EMAIL_WEBHOOK_URL`, registration verifies the account immediately: no mailbox, no link
+and no manual step, so the demo, the IDE smoke run and the assistant can log in straight after
+registering. The dev log prints one line saying so and never the link, because the token is
+consumed at registration. Production needs a webhook or every new account stays unverified
+(fail-closed); set `FACILIS_INITIAL_ADMIN` and `FACILIS_INITIAL_ADMIN_TOKEN` to bootstrap the
+first administrator.

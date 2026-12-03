@@ -267,6 +267,8 @@ describe("buildSystemPrompt with the PTC runtime", () => {
     for (const token of [
       "throwaway account",
       "never guess a real password",
+      "verifies that account on registration",
+      "email_unverified",
       "no name attribute",
       "OAuth/SSO",
       "two-factor",

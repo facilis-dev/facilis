@@ -47,6 +47,13 @@ recipes, and the exact files a step touches. The project docs are
 [decisions](./docs/DECISIONS.md); [DESIGN.md](./DESIGN.md) is the visual contract the
 assistant reads before writing UI.
 
+## Accounts
+
+In development a registration is verified automatically: no email is sent, no link is needed and
+no manual step is involved, so a local run (and the assistant) can log in straight after
+registering. A production deploy sets FACILIS_EMAIL_WEBHOOK_URL, or every new account stays
+unverified (D-156).
+
 ## Package manager
 
 npm. The @facilis.dev/* packages install from the npm registry, each pinned to
