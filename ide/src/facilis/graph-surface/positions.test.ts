@@ -72,6 +72,8 @@ function node(kind: GraphNodeKind, id: string, label = id): ProjectGraphNode {
       };
     case "workflow":
       return { ...base, data: { kind, name: id, steps: [], unknown: false } };
+    case "external":
+      return { ...base, data: { kind, origin: id, unknown: false } };
   }
 }
 

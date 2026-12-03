@@ -39,9 +39,11 @@ i18n, client consumers, diagnostics) and one project graph.
 - **Diagnostics.** The analyzer reports codes with severity (`route-wrapper`,
   `route-config-static`, `permission-declared`, `db-tables-present`, `db-tables-known`,
   `body-validated`, `no-raw-db`, `schema-static`, `rls-on-scoped-table`,
-  `fk-target-known`, `client-transport`, `page-path-static`, `i18n-key`,
+  `fk-target-known`, `page-path-static`, `i18n-key`,
   `config-*`, `parse-error`, `unknown`). The CI/lint gate fails on errors; the IDE shows
-  them live. Runtime `defineAuthorizedHandler` stays the security boundary.
+  them live. Runtime `defineAuthorizedHandler` stays the security boundary. The
+  `client-transport` code was retired by #251: a network call's target is classified, an
+  external origin is a recorded fact, and only an unreadable one is a `page-path-static`.
 
 **Rejected alternatives.** *Annotations/JSDoc as a second source of truth*: text, forgeable,
 omitted by models, and it duplicates the executed wrapper. *Build-time evaluation of config/

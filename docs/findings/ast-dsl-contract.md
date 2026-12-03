@@ -16,10 +16,11 @@ with **zero build-time execution**. Runtime endpoints remain only for genuinely 
   bundled fact provider is only a fallback, not the primary source.
 - The graph is **one full-screen graph**, with edge-kind filters, draggable nodes and layout
   persistence to a project file (§7).
-- Client calls: **one sanctioned transport, everything else blocked**. `api()` in
-  `src/lib/api.ts` is the transport (the preview base path makes bare relative `fetch` unsafe);
-  the gate blocks every other network call in `src/**`. The contract keeps the transport
-  configurable by module + export, so a native-`fetch` variant is a config change later.
+- Client calls: **classified by target, not banned** (#251). A root-relative or base-prefixed
+  path is an internal consumer (page→route edge); an absolute or protocol-relative origin is a
+  recorded external call (a graph fact, not a diagnostic); an unreadable target stays a
+  `page-path-static` unknown. The conventional transport stays configurable by module + export,
+  and is optional.
 - Layout persistence: `.facilis/graph/` — **committed team state** (D-126): `layout.json`
   (settings), `positions/<key>.json` (one position per node or note), `bends/<key>.json` (one
   bend per edge), `notes/<uuid>.md` (markdown annotations); `viewport.json` stays local
@@ -112,32 +113,42 @@ The analyzer is only as strong as this surface. Everything else is `unknown`.
 | re-exports | `export { users, ... } from "@facilis.dev/auth"` | parse the installed framework package source (it ships `src/`); `unknown` + diagnostic if not found (bundled provider only as fallback) |
 | custom builders/wrappers | anything not in the whitelist | `unknown` + diagnostic, table/column still listed with partial facts if the name is known |
 
-### 3.4 Pages / client consumers — one sanctioned transport
+### 3.4 Pages / client consumers — classify the target
 
-Decision: exactly **one client transport** for internal API calls, and everything else in
-`src/**` is blocked by the gate. Recommended transport: the existing
-`api<T>(path, init)` helper in `src/lib/api.ts`.
+Decision (#251): every network call in `src/**` is classified by its URL argument instead of
+being blocked unless it goes through `api()`. The preview rewrites same-origin root-relative
+URLs before they leave the document (D-237), and deployed the same path is already correct, so
+a page that never imports `src/lib/api.ts` is valid.
 
-Why `api()` and not bare `fetch`:
+- **internal** — a root-relative literal (`/api/...`), a path whose leading segment is the
+  preview base (`/preview/<port>`) or `import.meta.env.BASE_URL` (strip the known base, then
+  match), `new URL("/api/x", location.origin)`, or today's static-prefix/template rules.
+  Result: the `RouteCallFact` plus a page→route edge; no `client-transport`, no unknown.
+- **external** — an absolute `http(s)://` URL, a protocol-relative `//host` URL, or any
+  literal origin other than the page origin. Result: a `PageFact.externalCalls` entry
+  (`origin`, `method`, `expression`, `source`) and a page→external graph edge labelled with
+  the origin; no page→route edge. The call is not a violation: no diagnostic, no severity, no
+  allowlist. The fact is recorded and shown, so a page's dependency on an outside origin is
+  visible where the page is read.
+- **dynamic** — a `Request`/`URL` object that is not the inline literal form, a variable, or
+  a call result with no static prefix. Result: today's `page-path-static` unknown; no edge, no
+  external fact. Never guess.
 
-- the IDE preview serves the app under `/preview/<port>/`; an absolute `fetch("/api/...")`
-  leaves the preview proxy, and a relative `fetch("api/...")` breaks on nested client routes.
-  The helper applies `appBasePath()` and keeps the preview working;
-- it centralises error codes and JSON parsing, so pages do not reimplement them;
-- it gives the analyzer a single, resolvable call target.
-
-If native `fetch` is preferred, the rule stays "one transport": every internal call must go
-through the shared base-path handling (`fetch(appBasePath() + "/api/...")` or an equivalent
-path builder), and `fetch` outside the transport module is an error. The analyzer resolves the
-configured transport module + export, so switching later is a config change, not a rewrite.
+The classifier reads the first argument of `fetch`, `axios`, `ky` and `got` (member calls
+included). `XMLHttpRequest` is still detected by name, but its URL lives in
+`.open(method, url)` after the constructor, so the constructor stays dynamic and reading the
+bind is a follow-up.
 
 | Construct | Requirement | What the interpreter reads |
 |---|---|---|
-| transport spec | one module + one exported function; default `src/lib/api.ts` exporting `api` | imports/calls resolved to it; aliasing is followed |
+| network callees | `fetch`, `axios`, `ky`, `got` (direct or member call) | target classified internal / external / dynamic |
+| root-relative literal | `"/api/..."` | literal path |
+| base-prefixed path | `/preview/<port>...`, `appBasePath() + "..."`, `import.meta.env.BASE_URL + "..."` | strip the known base, then match the remainder |
+| inline URL | `new URL("/api/x", location.origin)` | the literal path of the first argument |
+| external target | `https://host/...`, `//host/...`, a literal origin other than the page's | `origin`, `method`, `expression`, `source`; no route match |
 | path expression | literal `"/api/..."`, concatenation with a static prefix, template with static segments, or a path builder imported from `src/lib/**` | static segments; dynamic segments become `{param}` candidates |
-| dynamic-only path | variable/function result with no static prefix | `unknown` edge + diagnostic |
-| any other network call | `fetch`, `XMLHttpRequest`, `axios`, `ky`, `got` outside the transport module | `client-transport` error; call still recorded as an unknown consumer |
-| the transport module itself | the only place allowed to call `fetch` | not scanned as a consumer |
+| dynamic-only target | `Request`/`URL` object, variable/function result with no static prefix | `page-path-static` unknown; no edge, no external fact |
+| transport spec | optional module + exported function; conventional `src/lib/api.ts` exporting `api` | imports/calls resolved to it; its module is excluded from page facts |
 
 `defineApiPath` (a helper that declares the route id next to the path builder) is a possible
 later addition if path builders make the link ambiguous; v0 should first see how far the
@@ -236,11 +247,12 @@ package source is followed only for known packages. Everything else is `unknown`
 6. **i18n**: `t("...")` keys; catalogs.
 7. **Module facts**: per-file imports, literal translation keys and bare calls; the seam the
    AI validator consumes instead of re-scanning text.
-8. **Clients**: resolve the configured transport module/export; scan every file under
-   `src/**`; detect calls to the transport (aliases followed) and any other network call
-   (diagnostic); extract path expressions; inline one-hop path builders; match each static
-   path against route templates (literal segments must match, dynamic segments match
-   `{param}`); produce page→route edges, with `unknown` when the path cannot be resolved.
+8. **Clients**: resolve an optional transport module/export; scan every file under `src/**`;
+   detect transport calls (aliases followed) and network calls; classify each network target
+   as internal, external or dynamic; extract path expressions; inline one-hop path builders;
+   match each internal static path against route templates (literal segments must match,
+   dynamic segments match `{param}`); produce page→route edges and external-call facts, with
+   `unknown` when the target cannot be resolved.
 9. **Facts**: deterministic sort, revision hash, diagnostics.
 
 All passes are pure functions over the file map; the parser is injected. The same analyzer runs
@@ -266,8 +278,7 @@ in the browser worker and in Node/CI.
 | `route-system-table` | warning | a route's `dbTables`/`dbColumns` names a system-only table outside an elevation |
 | `fk-target-known` | warning | `.references` target is not a declared table/column |
 | `relation-target-known` | warning | a `relations()` target is not a declared table |
-| `client-transport` | error | a network call in `src/**` that does not use the sanctioned transport |
-| `page-path-static` | warning | a page→route link cannot be resolved statically |
+| `page-path-static` | warning | a page→route link or a network target cannot be resolved statically |
 | `i18n-key` / `i18n-catalog` | warning | missing `t()` key or malformed locale JSON |
 | `parse-error` | error | the parser rejected a source file; the pass keeps partial facts |
 | `unknown` | info | a fact that could not be read; never silent |
@@ -449,15 +460,19 @@ testable without a dev server.
 | 15 | `api("/api/todos/" + id)` | dynamic segment matches `{id}` | none if unique | edge |
 | 16 | path builder imported from `src/lib/**` | inlined path | none | edge |
 | 17 | fully dynamic path | unknown edge | `page-path-static` | dashed/unknown edge |
-| 18 | `fetch("/api/...")` outside the transport module | consumer + violation | `client-transport` | edge + red |
+| 18 | `fetch("/api/...")` outside the transport module | consumer (internal target) | none | edge |
 | 19 | orphan table / route / page | fact present | info | node with no edges |
 | 20 | invalid TS syntax | partial/unknown | parse diagnostic | placeholder node |
 | 21 | `relations(t, ({ one }) => ({ owner: one(users, { fields: [t.ownerId], references: [users.id] }) }))` | logical relation | none | `relation` edge (one) |
 | 22 | `relations(t, ({ many }) => ({ items: many(items) }))` | logical relation | none | `relation` edge (many) |
 | 23 | relation target not resolvable | unknown | `schema-static` (or relation-specific) | node + unknown edge |
-| 24 | `fetch(appBasePath() + "/api/todos")` inside the transport module | allowed implementation | none | not a consumer |
+| 24 | `fetch(appBasePath() + "/api/todos")` | internal: base stripped, `/api/todos` matched | none | edge |
 | 25 | `dbColumns: ["todos.dueDate"]` | property key, SQL name `due_date` derived | none | table/column edge/label |
 | 26 | `import { api as request } from "./lib/api"` | resolved transport | none | edge |
+| 27 | `fetch("https://api.example.com/v1/x")` | external call, origin `https://api.example.com` | none | external node + `page-external` edge |
+| 28 | `fetch("//cdn.example.com/x")` | external call, origin `//cdn.example.com` | none | external node + `page-external` edge |
+| 29 | `fetch("/preview/3000/api/todos")` | internal: preview base stripped, route matched | none | edge |
+| 30 | `fetch(url)`, `fetch(new Request("/api/x"))` | dynamic target | `page-path-static` | no edge, no external fact |
 
 Each fixture is run through the parser adapter(s) with a golden JSON fact snapshot; a subset is
 also compared with the runtime manifest/OpenAPI/schema as a **test oracle** (not a runtime
@@ -466,9 +481,10 @@ dependency).
 ## 10. Open decisions
 
 Decided (2026-11-04): `dbColumns` = Drizzle property names; both FK and `relations()` edges;
-parse `@facilis.dev/*` source; one full-screen graph with filters/drag/persistence; one sanctioned
-client transport (`api()`) with everything else blocked; the graph state is committed team
-state under `.facilis/graph/` (D-126), with pan/zoom local.
+parse `@facilis.dev/*` source; one full-screen graph with filters/drag/persistence; client
+network targets are classified internal / external / dynamic (#251), with the transport spec
+optional; the graph state is committed team state under `.facilis/graph/` (D-126), with
+pan/zoom local.
 
 Still open:
 

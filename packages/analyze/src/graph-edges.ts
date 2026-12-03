@@ -4,7 +4,7 @@
 // declaration that names a relation the project does not declare is not a graph fact.
 import type { GraphEdge, RouteFact, TableFact } from "./types.ts";
 import type { GraphInput } from "./graph.ts";
-import { pageId, routeId, tableId, viewId } from "./graph-ids.ts";
+import { externalId, pageId, routeId, tableId, viewId } from "./graph-ids.ts";
 
 function fkLabel(
   table: TableFact,
@@ -150,6 +150,17 @@ export function collectEdges(input: GraphInput, nodeIds: ReadonlySet<string>): G
           label: null,
         });
       }
+    }
+    // One outbound arrow per (page, origin): the edge is labelled with the origin, the fact
+    // the page's inspector shows; a repeated call adds no second arrow (D-092 determinism).
+    for (const call of page.externalCalls) {
+      add({
+        id: "page-external:" + page.path + ":" + call.origin,
+        kind: "page-external",
+        source,
+        target: externalId(call.origin),
+        label: call.origin,
+      });
     }
   }
 

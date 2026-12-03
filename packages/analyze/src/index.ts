@@ -6,7 +6,7 @@
  * The Node parser adapter lives on the `@facilis.dev/analyze/node` subpath so the main entry
  * stays browser-safe.
  */
-export { analyzeProject, DEFAULT_TRANSPORT } from "./analyze.ts";
+export { analyzeProject, CONVENTIONAL_TRANSPORT } from "./analyze.ts";
 export { SURFACE_CLASSES } from "./types-surface.ts";
 export type {
   DynamicCodeFact,
@@ -87,7 +87,7 @@ export { computeRevision } from "./revision.ts";
 // The plan-shaped view of the schema facts (the Release Preview's planSchema input, #47).
 export { schemaSnapshotFromAnalysis } from "./schema-snapshot.ts";
 // The one id spelling shared by graph nodes and edges (D-092), for UI joins by node id.
-export { pageId, routeId, tableId, viewId, workflowId } from "./graph-ids.ts";
+export { externalId, pageId, routeId, tableId, viewId, workflowId } from "./graph-ids.ts";
 export type { TransportSpec } from "./passes/clients.ts";
 // Job facts live in types-jobs.ts (the 300-line split of types.ts), so export them here.
 export type { JobFact, JobRelationsFact } from "./types-jobs.ts";

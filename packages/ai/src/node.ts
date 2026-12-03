@@ -7,7 +7,12 @@
  * The IDE never imports this module: it injects the analyzer worker's oxc parser instead.
  */
 
-import { analyzeProject, type Analysis, type PathAlias } from "@facilis.dev/analyze";
+import {
+  analyzeProject,
+  CONVENTIONAL_TRANSPORT,
+  type Analysis,
+  type PathAlias,
+} from "@facilis.dev/analyze";
 import { createOxcParser as createAnalyzerParser } from "@facilis.dev/analyze/node";
 import { parseSync } from "rolldown/utils";
 
@@ -70,6 +75,8 @@ export function analyzeProjectSources(
   return analyzeProject({
     files,
     parser: createAnalyzerParser(),
+    // Tooling mirrors what the IDE passes: api() stays a resolvable transport (#251).
+    transport: CONVENTIONAL_TRANSPORT,
     ...(aliases === undefined ? {} : { aliases }),
   });
 }

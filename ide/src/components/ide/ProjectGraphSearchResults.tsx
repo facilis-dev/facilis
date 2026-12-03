@@ -14,6 +14,7 @@ const KIND_KEYS: Record<GraphNodeKind, MessageKey> = {
   table: "projectGraph.node.table",
   view: "projectGraph.node.view",
   workflow: "projectGraph.node.workflow",
+  external: "projectGraph.node.external",
 };
 
 export function ProjectGraphSearchResults({

@@ -77,6 +77,8 @@ function node(kind: ProjectGraphNode["kind"], id: string, label = id): ProjectGr
         ...base,
         data: { kind, name: label, steps: [], unknown: false },
       };
+    case "external":
+      return { ...base, data: { kind, origin: label, unknown: false } };
   }
 }
 
@@ -151,6 +153,7 @@ describe("buildA11yNodeGroups", () => {
       table: "project-graph-table",
       view: "project-graph-view",
       workflow: "project-graph-workflow",
+      external: "project-graph-external",
     });
   });
 });

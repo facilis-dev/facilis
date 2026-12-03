@@ -40,7 +40,13 @@ export interface DomainAssignment {
 }
 
 /** Edge kinds that carry a reference from a page/route to another node. */
-const REFERENCE_KINDS: ReadonlySet<string> = new Set(["route-table", "route-view", "page-route"]);
+// A page's outbound origin belongs to the page's feature, like the routes it calls (#251).
+const REFERENCE_KINDS: ReadonlySet<string> = new Set([
+  "route-table",
+  "route-view",
+  "page-route",
+  "page-external",
+]);
 
 function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;

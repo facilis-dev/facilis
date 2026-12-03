@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { analyzeProject, type Analysis, type PrerenderEligibilityFact } from "@facilis.dev/analyze";
+import {
+  analyzeProject,
+  CONVENTIONAL_TRANSPORT,
+  type Analysis,
+  type PrerenderEligibilityFact,
+} from "@facilis.dev/analyze";
 
 import {
   facilisPrerenderGate,
@@ -114,6 +119,7 @@ describe("facilisPrerenderGate", () => {
     const analysis = analyzeProject({
       files: new Map(Object.entries(INELIGIBLE_PROJECT)),
       parser: createRolldownParser(),
+      transport: CONVENTIONAL_TRANSPORT,
     });
     const errors = runBuildStart(analysis);
     expect(errors).toEqual([

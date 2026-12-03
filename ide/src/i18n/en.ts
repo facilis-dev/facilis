@@ -10,6 +10,7 @@ import { gitRemoteEn } from "./en-git-remote";
 import { sourceControlEn } from "./en-source-control";
 import { commitGraphEn } from "./en-commit-graph";
 import { projectGraphEn } from "./en-project-graph";
+import { projectGraphExternalEn } from "./en-project-graph-external";
 import { securitySurfaceEn } from "./en-security-surface";
 import { projectGraphAnswersEn } from "./en-project-graph-answers";
 import { projectGraphQuestionsEn } from "./en-project-graph-questions";
@@ -211,6 +212,7 @@ export const en = {
   ...sourceControlEn,
   ...commitGraphEn,
   ...projectGraphEn,
+  ...projectGraphExternalEn,
   ...securitySurfaceEn,
   ...projectGraphAnswersEn,
   ...projectGraphQuestionsEn,

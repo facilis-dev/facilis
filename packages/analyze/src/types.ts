@@ -2,6 +2,7 @@ import type { EnumFact, RelationFact, TableFact } from "./types-schema.ts";
 import type { JobFact, JobRelationsFact } from "./types-jobs.ts";
 import type { RouteRelationsFact, ViewFact } from "./types-relations.ts";
 import type { ProjectGraph } from "./types-graph.ts";
+import type { PageFact } from "./types-pages.ts";
 import type { GraphDiagnostic } from "./graph-diagnostics.ts";
 import type { WorkflowFact, WorkflowTablesFact } from "./types-workflows.ts";
 import type { ConfigPrerenderFacts, PrerenderEligibilityFact } from "./types-prerender.ts";
@@ -197,33 +198,22 @@ export interface FileFacts {
 }
 
 // ── pages / client consumers ───────────────────────────────────────────────────────
+// The page fact shapes live in types-pages.ts (the 300-line split) and are re-exported here.
 
-export type PageKind = "page" | "component" | "lib" | "other";
-
-export type PathKind = "literal" | "concat" | "template" | "builder" | "dynamic" | "unknown";
-
-export interface RouteCallFact {
-  readonly expression: string;
-  readonly kind: PathKind;
-  readonly staticPrefix: string | null;
-  readonly matchedRouteIds: readonly string[];
-  readonly source: SourceRef;
-  readonly unknown: readonly UnknownFact[];
-}
-
-export interface PageFact {
-  readonly path: string;
-  readonly kind: PageKind;
-  readonly calls: readonly RouteCallFact[];
-  readonly source: SourceRef;
-  readonly unknown: readonly UnknownFact[];
-}
+export type {
+  ExternalCallFact,
+  PageFact,
+  PageKind,
+  PathKind,
+  RouteCallFact,
+} from "./types-pages.ts";
 
 // ── graph ──────────────────────────────────────────────────────────────────────────
 // The graph-facing shapes live in types-graph.ts (the 300-line split); they are re-exported
 // here so every existing `from "./types.ts"` import keeps working.
 
 export type {
+  ExternalNodeData,
   GraphEdge,
   GraphEdgeKind,
   GraphNode,

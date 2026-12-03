@@ -42,11 +42,21 @@ export interface AnalyzeInput {
   /** Project root inside the file map (defaults to the map root). */
   readonly rootDir?: string;
   readonly aliases?: readonly PathAlias[];
+  /**
+   * Optional client transport (#251). When present its module is excluded from page facts
+   * because its call sites already carry the edge; when absent nothing is resolved or
+   * excluded, so a project that never imports a transport is analyzed as written.
+   */
   readonly transport?: TransportSpec;
 }
 
-/** The sanctioned client transport (docs/findings/ast-dsl-contract.md §3.4). */
-export const DEFAULT_TRANSPORT: TransportSpec = {
+/**
+ * The template's conventional client transport (§3.4). The analyzer does **not** apply it:
+ * `AnalyzeInput.transport` has no default (#251). Callers that know the convention — the IDE,
+ * the Nitro build gates — pass it explicitly, so `api()` call sites keep their page→route edges
+ * and `src/lib/api.ts` stays out of the page facts.
+ */
+export const CONVENTIONAL_TRANSPORT: TransportSpec = {
   module: "src/lib/api.ts",
   exportName: "api",
 };
@@ -74,7 +84,7 @@ export function analyzeProject(input: AnalyzeInput): Analysis {
   // A workflow declares no tables: its surface is derived from the jobs its steps reference.
   const workflowTables = buildWorkflowTableFacts(workflows.workflows, jobs.jobs);
   const locales = readLocaleCatalogs(graph);
-  const pages = buildPageFacts(graph, routes.routes, input.transport ?? DEFAULT_TRANSPORT);
+  const pages = buildPageFacts(graph, routes.routes, input.transport);
   const screens = buildScreens(graph, pages.pages);
   // D-202: full-stack projects declare the allowlist in facilis.config.ts; static templates
   // (no config file) declare it as a prerender() plugin option in vite.config.ts.

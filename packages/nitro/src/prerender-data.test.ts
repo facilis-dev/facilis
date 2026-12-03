@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { analyzeProject } from "@facilis.dev/analyze";
+import { analyzeProject, CONVENTIONAL_TRANSPORT } from "@facilis.dev/analyze";
 
 import { fetchPublicData, pagePublicGets } from "./prerender-data.ts";
 import { createRolldownParser } from "./rolldown-parser.ts";
@@ -39,7 +39,11 @@ const PROJECT: Record<string, string> = {
 
 describe("pagePublicGets", () => {
   it("returns only the public GET paths a page calls", () => {
-    const analysis = analyzeProject({ files: new Map(Object.entries(PROJECT)), parser: createRolldownParser() });
+    const analysis = analyzeProject({
+      files: new Map(Object.entries(PROJECT)),
+      parser: createRolldownParser(),
+      transport: CONVENTIONAL_TRANSPORT,
+    });
     const fact = analysis.prerender.find((candidate) => candidate.path === "/stats");
     expect(fact?.eligible).toBe(true);
     if (fact === undefined) throw new Error("no /stats fact");

@@ -15,7 +15,12 @@
 import type { Plugin } from "vite";
 import { z } from "zod";
 
-import { analyzeProject, prerenderBuildErrors, type Analysis } from "@facilis.dev/analyze";
+import {
+  analyzeProject,
+  CONVENTIONAL_TRANSPORT,
+  prerenderBuildErrors,
+  type Analysis,
+} from "@facilis.dev/analyze";
 import { loadProjectFiles } from "@facilis.dev/analyze/fs";
 
 import { facilisPrerenderServing } from "./prerender-dev.ts";
@@ -123,6 +128,9 @@ export function prerender(options: PrerenderOptions = {}): Plugin[] {
     analysis ??= analyzeProject({
       files: loadProjectFiles(root),
       parser: createRolldownParser(),
+      // The conventional transport keeps api() call sites as page→route edges; the analyzer
+      // does not default it (#251), and prerender eligibility depends on those edges.
+      transport: CONVENTIONAL_TRANSPORT,
     });
     return analysis;
   };

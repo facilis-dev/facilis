@@ -51,6 +51,7 @@ const PALETTE: GraphScenePalette = {
     "page-link": { stroke: "#f0f", dashed: false },
     "route-view": { stroke: "#ff0", dashed: true },
     "view-base": { stroke: "#0f0", dashed: true },
+    "page-external": { stroke: "#f80", dashed: true },
   },
   elevated: { stroke: "#f80", dashed: false },
 };

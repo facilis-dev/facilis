@@ -13,6 +13,7 @@ const EDGE_TOKENS: Record<GraphEdgeKind, string> = {
   "page-link": "--brand",
   "route-view": "--info",
   "view-base": "--muted-foreground",
+  "page-external": "--warning",
 };
 const KIND_TOKENS: Record<GraphNodeKind, string> = {
   page: "--success",
@@ -20,6 +21,7 @@ const KIND_TOKENS: Record<GraphNodeKind, string> = {
   table: "--warning",
   view: "--brand",
   workflow: "--primary",
+  external: "--warning",
 };
 
 export interface SurfacePalette {

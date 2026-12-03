@@ -125,8 +125,24 @@ export interface ViewGraphData {
   readonly usedByRoutes: readonly UsedByRoute[];
 }
 
+/**
+ * An origin a page calls (#251). The node carries the origin; the outbound edge from the page
+ * carries the method evidence. Not a finding: it never sets a diagnostic.
+ */
+export interface ExternalGraphData {
+  readonly kind: "external";
+  readonly origin: string;
+  /** Always false: the node exists because the call was read, not because it was not. */
+  readonly unknown: boolean;
+}
+
 export type ProjectGraphNodeData =
-  PageGraphData | RouteGraphData | TableGraphData | ViewGraphData | WorkflowGraphData;
+  | PageGraphData
+  | RouteGraphData
+  | TableGraphData
+  | ViewGraphData
+  | WorkflowGraphData
+  | ExternalGraphData;
 
 /**
  * Which tables the drawn graph shows (D-179): the project's own tables only, those plus the
@@ -215,11 +231,13 @@ export const GRAPH_EDGE_KINDS = [
   // kind in the middle would churn every saved layout (and the AI's plan diffs).
   "route-view",
   "view-base",
+  "page-external",
 ] as const satisfies readonly GraphEdgeKind[];
 
 /**
  * The layout columns, in CSS pixels. Views are schema objects too, so they share the tables
- * column (below it, behind a gap); workflows get the fourth column on the right.
+ * column (below it, behind a gap); workflows get the fourth column and external origins the
+ * fifth, farthest right because their arrow leaves the project.
  */
 export const GRAPH_COLUMNS = {
   page: 0,
@@ -227,4 +245,6 @@ export const GRAPH_COLUMNS = {
   table: 680,
   view: 680,
   workflow: 1016,
+  // Outbound calls sit right of everything: the arrow leaves the project toward the origin.
+  external: 1352,
 } as const;

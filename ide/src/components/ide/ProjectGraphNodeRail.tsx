@@ -41,12 +41,14 @@ const KIND_LABEL_KEYS: Readonly<Record<GraphNodeKind, MessageKey>> = {
   table: "projectGraph.surface.a11y.kind.table",
   view: "projectGraph.surface.a11y.kind.view",
   workflow: "projectGraph.surface.a11y.kind.workflow",
+  external: "projectGraph.surface.a11y.kind.external",
 };
 
 const LANE_LABEL_KEYS: Readonly<Record<A11yLane, MessageKey>> = {
   page: "projectGraph.surface.lane.page",
   route: "projectGraph.surface.lane.route",
   data: "projectGraph.surface.lane.data",
+  external: "projectGraph.surface.lane.external",
   workflow: "projectGraph.surface.lane.workflow",
 };
 

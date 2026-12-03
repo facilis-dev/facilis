@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { exampleProjectFiles } from "./example-template";
 import { frameworkProjectFiles } from "./framework-sources";
 import { buildProjectGraphView } from "./graph-model";
+import { IDE_TRANSPORT } from "./analysis-transport";
 import { createBrowserOxcParser } from "./oxc-browser";
 
 const parser = createBrowserOxcParser();
@@ -24,7 +25,7 @@ const analyzedFiles: ReadonlyMap<string, string> = new Map([
 ]);
 
 function analyze(files: ReadonlyMap<string, string>): Analysis {
-  return analyzeProject({ files, parser });
+  return analyzeProject({ files, parser, transport: IDE_TRANSPORT });
 }
 
 function edgeBetween(

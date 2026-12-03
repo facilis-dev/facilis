@@ -27,6 +27,7 @@ const EDGE_MESSAGE_KEYS: Readonly<Record<GraphEdgeKind, MessageKey>> = {
   "page-link": "projectGraph.edge.pageLink",
   "route-view": "projectGraph.edge.routeView",
   "view-base": "projectGraph.edge.viewBase",
+  "page-external": "projectGraph.edge.pageExternal",
 };
 
 /** Q5 — a table's RLS class and its declared policies/grants. */

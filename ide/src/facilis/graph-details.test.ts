@@ -140,6 +140,7 @@ function pageFact(overrides: Partial<PageFact> = {}): PageFact {
     path: "src/pages/todos.tsx",
     kind: "page",
     calls: [],
+    externalCalls: [],
     source: ref("src/pages/todos.tsx", 1),
     unknown: [],
     ...overrides,

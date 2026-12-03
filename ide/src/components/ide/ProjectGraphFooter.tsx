@@ -67,7 +67,7 @@ export function ProjectGraphFooter({
               {t("projectGraph.legend")}
             </summary>
             <ul className={POPOVER + " right-0 flex w-64 flex-wrap items-center gap-1"}>
-              {(["page", "route", "table", "view", "workflow"] as const).map((kind) => (
+              {(["page", "route", "table", "view", "external", "workflow"] as const).map((kind) => (
                 <li key={kind} className="rounded border px-1">
                   {t(("projectGraph.node." + kind) as MessageKey)}
                 </li>

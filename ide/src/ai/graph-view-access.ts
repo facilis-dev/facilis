@@ -90,6 +90,7 @@ const EDGE_TOKENS: Readonly<
   "page-link": { token: "--brand", fallback: "#2563eb", dashed: false },
   "route-view": { token: "--info", fallback: "#0284c7", dashed: true },
   "view-base": { token: "--muted-foreground", fallback: "#71717a", dashed: true },
+  "page-external": { token: "--warning", fallback: "#d97706", dashed: true },
 };
 
 const ELEVATED_TOKEN = { token: "--warning", fallback: "#d97706", dashed: false } as const;
