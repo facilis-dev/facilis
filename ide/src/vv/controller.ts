@@ -1579,9 +1579,9 @@ export class IdeController {
   }
 
   /**
-   * A new project starts as one commit of the scaffold the IDE just wrote. Without it the
-   * chat's clean-tree gate (D-181) pauses the FIRST turn on "Commit and continue" for files
-   * the user never edited. Best-effort: if the commit fails the gate still offers it.
+   * A new project starts as one commit of the scaffold the IDE just wrote — awaited before
+   * the run, so the install's own output cannot race it (#289). Without it the chat's
+   * clean-tree gate (D-181) pauses the FIRST turn for files the user never edited.
    */
   private async commitScaffold(root: string, title: string): Promise<void> {
     try {
@@ -1624,8 +1624,8 @@ export class IdeController {
     this.folderManifests.set(root, manifest);
     this.upsertProjectMeta({ rootPath: root, template: template.manifest.id });
     this.openFolder(root);
-    void this.commitScaffold(root, title);
     this.openProjectGraph();
+    await this.commitScaffold(root, title);
     if (input.runInit) {
       this.runProject(root);
     } else {

@@ -1,6 +1,14 @@
 # Dependencies, build output and local state for a standalone static template.
 node_modules/
+# Package-manager output: the IDE's first install writes it after the project's scaffold
+# commit, and the chat's clean-tree checkpoint (D-181) must not pause on it (#289).
+package-lock.json
+npm-shrinkwrap.json
+pnpm-lock.yaml
+yarn.lock
 dist/
+# Nitro's build output (spec §4: Nitro runs as a Vite plugin).
+.output/
 .turbo/
 .vite-cache/
 coverage/

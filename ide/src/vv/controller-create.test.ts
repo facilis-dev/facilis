@@ -76,6 +76,30 @@ describe("createProject scaffold commit", () => {
   });
 });
 
+describe("createProject run order", () => {
+  it("commits the scaffold before the run whose install writes into the tree (#289)", async () => {
+    const { controller, scm } = harness(async () => true);
+    const run = vi.fn((_root: string) => {});
+    Object.assign(controller, { runProject: run });
+    await controller.createProject({ dir: "/w/new-app", runInit: true });
+    expect(run).toHaveBeenCalledWith("/w/new-app");
+    // The install is started by the run, so a commit taken first can never catch its output.
+    expect(scm.commit.mock.invocationCallOrder[0]).toBeLessThan(
+      run.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it("still starts the run when the scaffold commit fails", async () => {
+    const { controller } = harness(async () => {
+      throw new Error("disk full");
+    });
+    const run = vi.fn((_root: string) => {});
+    Object.assign(controller, { runProject: run });
+    await controller.createProject({ dir: "/w/broken", runInit: true });
+    expect(run).toHaveBeenCalledWith("/w/broken");
+  });
+});
+
 describe("createProject install", () => {
   it("registers the release's pins with a packument-revalidating install (issue #247)", async () => {
     const { controller } = harness(async () => true);

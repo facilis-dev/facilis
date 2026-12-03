@@ -1,6 +1,12 @@
 # Dependencies, build output and local state. examples/starter-app is the empty template the
 # IDE scaffolds, so a standalone copy installs with npm and builds with "vite build".
 node_modules/
+# Package-manager output: the IDE's first install writes it after the project's scaffold
+# commit, and the chat's clean-tree checkpoint (D-181) must not pause on it (#289).
+package-lock.json
+npm-shrinkwrap.json
+pnpm-lock.yaml
+yarn.lock
 .output/
 dist/
 .turbo/

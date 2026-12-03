@@ -77,3 +77,20 @@ failures with their commit/stop branches, the write-tool argument refusals and t
 section. `pnpm --filter @facilis.dev/ai test`: 94 tests, including `destructiveChanges` and rule
 15 with and without `requiresConfirmation`. The remaining gates (`pnpm lint`, `pnpm typecheck`,
 `pnpm test`, `pnpm build`) are the PR's.
+
+**Amendment (2026-12-03, issue #289) — the install's output is not the user's work.** The
+gate's premise was that a project the IDE creates arrives with a clean HEAD; it did not.
+`createProject` committed the scaffold and started the run in the same tick, and the install
+that followed wrote `package-lock.json` — a path the template did not ignore — after that
+commit, so the first AI write paused on a file the user never touched. Creation now awaits the
+scaffold commit before it starts the run, and every template ignores the package manager's
+output (`package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`), so nothing
+an install writes can dirty the tree the gate reads. The status walk's own ignore rule also
+drops the dev-server caches (`.vite-cache`, `.output`), which the templates' `.gitignore`
+already names but a walk can still report. The gate keeps pausing for anything the user
+actually changed or added, with the D-192 message unchanged; a failed scaffold commit still
+starts the run, and the card offers the commit exactly as before.
+Verification: `ide/src/facilis/template-install-output.test.ts` (every template, real git: an
+install's output leaves the walk empty) and `ide/src/vv/controller-create.test.ts`
+(createProject with a fake run: the scaffold commit precedes the run, and the run starts when
+the commit fails).
