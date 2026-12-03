@@ -26,6 +26,18 @@ export const TOOL_SPECS: readonly PtcToolSpec[] = [
 ];
 
 /**
+ * The scaffold tool (issue #264): the invariant skeleton of one route or one page, derived from
+ * the project's own facts and written through the same validator as write_file.
+ */
+export const SCAFFOLD_TOOL_SPECS: readonly PtcToolSpec[] = [
+  spec(
+    "scaffold",
+    'scaffold({ kind: "route", method, path, table, permission } | { kind: "page", path, title? })',
+    "Emit a validator-clean route or page skeleton (router path, Zod input, dbTables, description, i18n keys) and write it through the validated write path.",
+  ),
+];
+
+/**
  * Tools that drive the running preview (D-111). They are registered only when the IDE has a
  * preview session; a call starts the app when nobody ever started it (D-231) and answers
  * `{ available: false }` as data when it cannot run.
@@ -242,6 +254,7 @@ export function advertisedSpecs(
     ...(hasGit ? GIT_TOOL_SPECS : []),
     ...(hasWeb ? WEB_TOOL_SPECS : []),
     ...(hasWrites ? WRITE_TOOL_SPECS : []),
+    ...(hasWrites ? SCAFFOLD_TOOL_SPECS : []),
     ...(hasTypecheck ? TYPECHECK_TOOL_SPECS : []),
     ...(hasDevLogs ? DEV_LOG_TOOL_SPECS : []),
   ];
