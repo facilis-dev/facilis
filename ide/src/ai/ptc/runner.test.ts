@@ -178,6 +178,78 @@ describe("createPtcRunner", () => {
     expect(child.terminateReasons).toEqual(["completed"]);
   });
 
+  it("serves a zero-argument tool call as an empty argument object (issue #284)", async () => {
+    const calls: { name: string; args: unknown }[] = [];
+    const harnessed = harness({
+      executor: {
+        specs: () => SPECS,
+        execute: async (call) => {
+          calls.push({ name: call.name, args: call.args });
+          return { available: true };
+        },
+      },
+    });
+    const { result: pending, child } = await startRun(harnessed);
+
+    // The runner page forwards a missing argument object as undefined, either as an absent
+    // property or as an explicit undefined: both are the advertised tool() form.
+    child.emit({ type: "tool", id: 1, name: "preview_state" });
+    child.emit({ type: "tool", id: 2, name: "preview_state", args: undefined });
+    await tick();
+
+    expect(calls).toEqual([
+      { name: "preview_state", args: {} },
+      { name: "preview_state", args: {} },
+    ]);
+    const replies = toolReplies(child);
+    expect(replies).toHaveLength(2);
+    expect(replies.every((reply) => reply.ok)).toBe(true);
+    expect(replies[0]?.value).toEqual({ available: true });
+
+    child.emit({ type: "result", value: "done" });
+    const result = await pending;
+    expect(result.ok).toBe(true);
+    expect(result.trace[0]).toMatchObject({ name: "preview_state", args: "{}", ok: true });
+  });
+
+  it("still refuses arguments that are not lossless JSON (issue #284)", async () => {
+    const calls: unknown[] = [];
+    const harnessed = harness({
+      executor: {
+        specs: () => SPECS,
+        execute: async (call) => {
+          calls.push(call.args);
+          return null;
+        },
+      },
+    });
+    const { result: pending, child } = await startRun(harnessed);
+
+    const circular: Record<string, unknown> = { value: 7 };
+    circular.self = circular;
+    child.emit({ type: "tool", id: 1, name: "echo", args: circular });
+    child.emit({ type: "tool", id: 2, name: "echo", args: { big: BigInt(1) } });
+    await tick();
+
+    expect(calls).toEqual([]);
+    const replies = toolReplies(child);
+    expect(replies).toHaveLength(2);
+    expect(replies[0]).toEqual({
+      type: "tool-result",
+      id: 1,
+      ok: false,
+      error: { kind: "protocol", message: "arguments are not lossless JSON" },
+    });
+    expect(replies[1]?.error?.message).toBe("arguments are not lossless JSON");
+
+    child.emit({ type: "result", value: "done" });
+    const result = await pending;
+    // A refused call is traceable data and does not end the program.
+    expect(result.ok).toBe(true);
+    expect(result.trace[0]).toMatchObject({ name: "echo", ok: false });
+    expect(result.trace[0]?.error).toBe("arguments are not lossless JSON");
+  });
+
   it("serves every tool call a program makes (no call budget, D-108)", async () => {
     const harnessed = harness();
     const { result: pending, child } = await startRun(harnessed);

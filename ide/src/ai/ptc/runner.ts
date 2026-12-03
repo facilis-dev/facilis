@@ -129,9 +129,14 @@ export function createPtcRunner(options: PtcRunnerOptions): PtcRunner {
         };
 
         const handleToolCall = (request: ToolRequest) => {
+          // A zero-argument call is advertised as tool(): the sandbox forwards the missing
+          // argument object as undefined, which is not JSON. Default it to {} here, the one
+          // boundary every tool call passes through (issue #284), without widening the guard
+          // for a call that does carry arguments.
+          const args = request.args === undefined ? {} : request.args;
           const entry: PtcTraceEntry = {
             name: request.name,
-            args: boundedJson(request.args),
+            args: boundedJson(args),
             ok: false,
             durationMs: 0,
             bytes: 0,
@@ -139,7 +144,7 @@ export function createPtcRunner(options: PtcRunnerOptions): PtcRunner {
           // The entry is recorded at request time, before the executor runs, so a failed
           // or still-pending call is visible in the trace too.
           trace.push(entry);
-          if (jsonLength(request.args) === null) {
+          if (jsonLength(args) === null) {
             entry.error = "arguments are not lossless JSON";
             replyToolError(request.id, { kind: "protocol", message: entry.error });
             return;
@@ -147,10 +152,7 @@ export function createPtcRunner(options: PtcRunnerOptions): PtcRunner {
           const callStartedAt = Date.now();
           void Promise.resolve()
             .then(() =>
-              executor.execute(
-                { name: request.name, args: request.args },
-                { signal: controller.signal },
-              ),
+              executor.execute({ name: request.name, args }, { signal: controller.signal }),
             )
             .then(
               (value) => {
