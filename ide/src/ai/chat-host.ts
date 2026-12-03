@@ -9,7 +9,7 @@
 import type { IdeController } from "@/vv/controller";
 import { CHECKPOINT_IDENTITY, loadGitIdentity } from "@/vv/git-config";
 import { isDiffTabId } from "@/vv/synthetic-tabs";
-import { previewSrcFor } from "@/vv/preview-url";
+import { previewPortBaseUrl } from "@/vv/preview-url";
 import { devServerStatus, type ParkedRun } from "@/vv/dev-server-status";
 import { getFrameworkGate } from "@/facilis/framework-gate";
 import { getPendingRun } from "@/vv/run-consent";
@@ -233,8 +233,10 @@ function chatHost(controller: IdeController, mcp: McpSession): ChatHost {
       const tab =
         tabs.find((entry) => entry.id === snapshot.activePreviewId) ??
         tabs.find((entry) => entry.port !== null);
-      if (!tab || tab.port === null) return null;
-      return previewSrcFor(controller.bridge, tab);
+      if (!tab) return null;
+      // #288: the manifest endpoint is server-wide, so it must not inherit the tab's
+      // route; the preview keeps its path for navigation.
+      return previewPortBaseUrl(controller.bridge, tab);
     },
     openFile: (path) => {
       void controller.openEntry(absolute(path));

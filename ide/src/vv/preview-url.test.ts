@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { MANIFEST_PATH, manifestBaseUrl } from "../facilis/manifest-client";
 import {
   parsePreviewAddress,
   previewPathFromLocation,
   previewPathSuffix,
+  previewPortBaseUrl,
   previewSrcFor,
 } from "./preview-url";
 
@@ -52,6 +54,30 @@ describe("previewSrcFor", () => {
     expect(previewSrcFor(bridge, { port: 80, path: "/a?x=1", nonce: 2 })).toBe(
       "/preview/80/a?x=1&t=2",
     );
+  });
+});
+
+describe("previewPortBaseUrl", () => {
+  const bridge = {
+    previewUrlFor: (port: number, path: string) => `/preview/${port}${path}`,
+  } as unknown as Parameters<typeof previewPortBaseUrl>[0];
+
+  it("is the port root even when the tab is on a route (#288)", () => {
+    // The tab keeps its route for navigation; the manifest fetch must not.
+    expect(previewSrcFor(bridge, { port: 3000, path: "/bills", nonce: 1 })).toBe(
+      "/preview/3000/bills",
+    );
+    expect(previewPortBaseUrl(bridge, { port: 3000 })).toBe("/preview/3000/");
+  });
+
+  it("puts the manifest endpoint directly under the port base", () => {
+    const base = previewPortBaseUrl(bridge, { port: 3000 });
+    expect(base).not.toBeNull();
+    expect(manifestBaseUrl(base ?? "") + MANIFEST_PATH).toBe("/preview/3000/__facilis/manifest");
+  });
+
+  it("is null for an unbound tab, so the context reports no manifest", () => {
+    expect(previewPortBaseUrl(bridge, { port: null })).toBeNull();
   });
 });
 
