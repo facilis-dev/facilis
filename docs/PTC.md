@@ -330,6 +330,9 @@ raw object store), IDE storage,
 any path outside the project root, secrets (AI-SKILLS §3/§6 exclusions, plus the existing
 `.gitignore`-style ignored paths, D-054).
 
+IDE state under `.facilis/` is not readable as files, and the dev log's own refusal names the
+tool that returns it: a read under `.facilis/logs` answers `use the dev_logs tool` (#287, D-236).
+
 Every call is logged (tool, path, bytes, duration, outcome) in the trace; there is no turn budget
 that could refuse it (D-108).
 Tool output is **data**: it can be quoted, never treated as instructions.
