@@ -243,8 +243,15 @@ jobs:
         if: steps.kernel-cache.outputs.cache-hit != 'true'
         run: pnpm ide:wasm
 
+      # The IDE advertises `typecheck` (D-230), whose compiler is the lazily fetched
+      # `vendor/tsgo-pack.bin`. The deploy is the only build that needs it, so this is the
+      # only caller of `--compiler`; the assertion fails the job before upload rather than
+      # shipping a build that advertises a tool it cannot run.
       - name: Vendor the runtime assets the kernel fetches
-        run: pnpm ide:assets
+        run: |
+          set -eu
+          pnpm ide:assets --compiler
+          test -s ide/public/vendor/tsgo-pack.bin
 
       # The hosted build's deployment config (D-077/D-082): the open profile plus the public
       # GitHub App client id for device-flow sign-in. Public by design, not a secret.
@@ -304,6 +311,13 @@ jobs:
             code=$(curl -fsSL -o /dev/null -w '%{http_code}' "$base/$path")
             test "$code" = "200"
           done
+          # A Pages SPA serves its HTML fallback (200) for a missing /vendor file, so the
+          # compiler asset is asserted by content type and size: the tool is advertised,
+          # and a missing asset is the failure this check exists to catch (D-230, #285).
+          curl -fsS --retry 5 --retry-all-errors \
+            -D /tmp/tsgo-headers -o /tmp/tsgo-pack.bin "$base/vendor/tsgo-pack.bin"
+          grep -qi '^content-type: application/octet-stream' /tmp/tsgo-headers
+          test "$(wc -c < /tmp/tsgo-pack.bin)" -gt 1000000
           # The custom domain trails the first deploy while Cloudflare provisions its
           # certificate, so a slow first run is a warning rather than a release failure.
           for attempt in 1 2 3 4 5 6; do

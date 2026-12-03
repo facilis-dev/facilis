@@ -92,14 +92,24 @@ here, so the script extracts the published tarball instead).
 | `npm-pack.bin` | real npm 12.2.1 (3.04 MB gz), the project installer (D-032) | `/vendor/npm-pack.bin` |
 | `pnpm-pack.bin` | real pnpm 11.28.9 (4.82 MB gz) — only for rolldown's wasm fallback, not a project manager (D-032/D-180) | `/vendor/pnpm-pack.bin` |
 | `sqlite/sqlite3.wasm` | SQLite wasm (865 KB) | `/vendor/sqlite/sqlite3.wasm` |
+| `tsgo-pack.bin` | the TypeScript 7 compiler (tsgo, ~11 MB gz) the `typecheck` tool spawns (D-230) — vendored only by `--compiler` / `--all`, i.e. by the deploy | `/vendor/tsgo-pack.bin` |
 
 ```bash
-sh scripts/dev/vendor-assets.sh          # or: pnpm ide:assets
-sh scripts/dev/vendor-assets.sh --all    # + yarn, corepack, tsgo, pyodide, ruff (needs host npm)
+sh scripts/dev/vendor-assets.sh            # or: pnpm ide:assets
+sh scripts/dev/vendor-assets.sh --compiler # + tsgo, the typecheck compiler (needs host npm)
+sh scripts/dev/vendor-assets.sh --all      # + yarn, corepack, pyodide, ruff (and tsgo)
 ```
 
 The generators write into `vendor/vivari/packages/studio/public/vendor` (gitignored, inside
 the submodule); the script copies the results into `ide/public/vendor/` (also gitignored).
+
+The deployed build vendors the compiler too (`pnpm ide:assets --compiler`): the IDE advertises
+`typecheck` (D-230) and the kernel fetches `tsgo-pack.bin` lazily on the first `tsc` spawn, so a
+missing asset is the tool failing on every call. A minimal dev checkout leaves it out and
+`typecheck` reports `available: false` with a reason — never a false pass — while
+`--compiler` adds it when a local session needs the call. The deploy asserts the asset before
+upload and on the production URL, because a Pages SPA answers a missing `/vendor` file with its
+HTML fallback under a 200.
 
 The template's `@facilis.dev/*` dependencies are not packed or vendored locally in a
 release build (D-166). Generated projects install with **npm** inside the WebContainer (D-032)
@@ -512,7 +522,7 @@ a server href that cannot match the client basename is a React #418 hydration fa
 ```bash
 rm -rf /tmp/facilis-dev                    # toolchain + smoke artifacts (~3 GB)
 npx puppeteer browsers clear               # Chrome for Testing cache (~170 MB)
-rm -rf ide/public/vendor                   # runtime assets (~7 MB, rebuilt by ide:assets)
+rm -rf ide/public/vendor                   # runtime assets (~7 MB, ~18 MB with the compiler)
 rm -rf vendor/vivari/packages/*/pkg        # kernel wasm, rebuilt by ide:wasm
 ```
 
