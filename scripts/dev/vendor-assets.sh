@@ -3,14 +3,17 @@
 #   ide/public/vendor/npm-pack.bin      real npm@12.2.1 CLI packed for the VFS
 #   ide/public/vendor/pnpm-pack.bin     real pnpm@11.28.9 (rolldown: wasm fallback)
 #   ide/public/vendor/sqlite/sqlite3.wasm
+#   ide/public/vendor/tsgo-pack.bin     real TypeScript 7 compiler (--compiler only)
 #
 # Upstream builds these with scripts/vendor-*.mjs into packages/studio/public/vendor
 # (gitignored, and that directory belongs to the read-only submodule), so this script
 # runs the upstream generators and copies the result into the IDE's public/.
 #
-# Usage: scripts/dev/vendor-assets.sh [--all]
-#   --all also vendors yarn, pnpm, corepack, tsgo, pyodide and ruff (~500 MB; only
-#   needed when the Studio must run those tools inside the WebContainer).
+# Usage: scripts/dev/vendor-assets.sh [--compiler | --all]
+#   --compiler also vendors tsgo, the TypeScript 7 compiler the IDE's typecheck tool
+#   spawns (D-230). The deploy uses this; a minimal dev checkout does not need it.
+#   --all also vendors yarn, corepack, tsgo, pyodide and ruff (~500 MB; only needed
+#   when the Studio must run those tools inside the WebContainer).
 # Env: FACILIS_TOOLING_DIR (default /tmp/facilis-dev)
 set -eu
 
@@ -33,6 +36,17 @@ SRC="$VIVARI/packages/studio/public/vendor"
 DST="$REPO_ROOT/ide/public/vendor"
 
 log() { printf '[vendor-assets] %s\n' "$*" >&2; }
+
+WANT_COMPILER=0
+WANT_ALL=0
+for arg in "$@"; do
+  case "$arg" in
+    --compiler) WANT_COMPILER=1 ;;
+    --all) WANT_COMPILER=1; WANT_ALL=1 ;;
+    *) log "unknown option: $arg (use --compiler or --all)"; exit 2 ;;
+  esac
+done
+
 mkdir -p "$TC/npm-vendor/node_modules" "$DST"
 
 # The vendored scratch trees are reused across runs, so each check below compares the
@@ -92,21 +106,35 @@ VV_VENDOR_PNPM_DIR="$TC/pnpm-vendor" node "$VIVARI/scripts/vendor-pnpm.mjs"
 # 4. sqlite3.wasm is copied from the runtime's vendored artifact by upstream's script.
 node "$VIVARI/scripts/vendor-sqlite.mjs"
 
-if [ "${1:-}" = "--all" ]; then
-  # yarn/corepack/tsgo/pyodide/ruff generators still shell out to a host npm/npx; keep
-  # them opt-in so this script stays runnable with nothing but curl + tar + node.
-  for tool in yarn corepack tsgo pyodide ruff; do
+# 5. tsgo, the compiler the IDE's typecheck tool spawns (D-230). The kernel fetches it
+#    lazily on the first tsc spawn, so only a build that advertises the tool needs it: the
+#    deploy (`pnpm ide:assets --compiler`) vendors it, a minimal dev checkout does not. The
+#    generator shells out to a host npm, which is why it stays out of the default path.
+if [ "$WANT_COMPILER" = 1 ]; then
+  log "vendoring tsgo (large download, needs host npm)"
+  node "$VIVARI/scripts/vendor-tsgo.mjs"
+fi
+
+if [ "$WANT_ALL" = 1 ]; then
+  # The remaining generators still shell out to a host npm/npx; keep them opt-in so this
+  # script stays runnable with nothing but curl + tar + node.
+  for tool in yarn corepack pyodide ruff; do
     log "vendoring $tool (large download, needs host npm)"
     node "$VIVARI/scripts/vendor-$tool.mjs"
   done
 fi
 
-# 5. Publish into the IDE. Only the assets this app serves are copied; the upstream
-#    checkout under vendor/vivari stays pristine (its public/vendor is gitignored).
+# 6. Publish into the IDE. Only the assets this app serves are copied; the upstream
+#    checkout under vendor/vivari stays pristine (its public/vendor is gitignored). tsgo is
+#    copied whenever it is on disk: --compiler and --all both produce it, and a previous
+#    run may have left it there.
 mkdir -p "$DST/sqlite"
 cp "$SRC/npm-pack.bin" "$DST/npm-pack.bin"
 cp "$SRC/pnpm-pack.bin" "$DST/pnpm-pack.bin"
 cp "$SRC/sqlite/sqlite3.wasm" "$DST/sqlite/sqlite3.wasm"
+if [ -f "$SRC/tsgo-pack.bin" ]; then
+  cp "$SRC/tsgo-pack.bin" "$DST/tsgo-pack.bin"
+fi
 
 log "done:"
-ls -l "$DST/npm-pack.bin" "$DST/pnpm-pack.bin" "$DST/sqlite/sqlite3.wasm" >&2
+ls -l "$DST" >&2
