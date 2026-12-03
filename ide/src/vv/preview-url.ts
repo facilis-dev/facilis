@@ -58,6 +58,18 @@ export function previewSrcFor(
   return bridge.previewUrlFor(tab.port, `${path}${bust}`);
 }
 
+// The preview's port base: the root of the in-VM server for a bound tab, whatever route
+// that tab currently shows. Server-wide endpoints (the manifest, SPEC §6.4) live at the
+// root, so a fetch built on the tab's URL asks for `<route>/__facilis/manifest` and the
+// app answers with its own SPA HTML (#288). Navigation keeps using `previewSrcFor`.
+export function previewPortBaseUrl(
+  bridge: KernelBridge,
+  tab: { port: number | null },
+): string | null {
+  if (tab.port == null) return null;
+  return bridge.previewUrlFor(tab.port, "/");
+}
+
 /** The tab fields a typed address-bar entry maps to, plus the text to display. */
 export interface PreviewAddress {
   url: string;
