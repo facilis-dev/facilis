@@ -11,7 +11,16 @@ import { staticPackageJson, SHOWCASE_README, STATIC_TSCONFIG_INCLUDE } from "./s
 import { assembleTemplate } from "./template-files";
 import type { FacilisManifest } from "./template-types";
 
+// Dotfiles are plain `?raw` imports, never a glob pattern: Vite's `import.meta.glob`
+// matches no dotfile in a production build, so a ".gitignore" pattern silently ships
+// nothing — the scaffold then arrives without its ignore rules and the clean-tree gate
+// pauses on the install's own output (#301).
+import gitignoreSource from "../../../examples/showcase-app/.gitignore?raw";
+
 const EXAMPLE_DIR = "examples/showcase-app/";
+
+/** The example's dotfiles, keyed by their path in the project. */
+const DOTFILES: Readonly<Record<string, string>> = { ".gitignore": gitignoreSource };
 
 const rawSources = import.meta.glob<string>(
   [
@@ -19,7 +28,6 @@ const rawSources = import.meta.glob<string>(
     "!../../../examples/showcase-app/src/**/*.test.*",
     "../../../examples/showcase-app/locales/*.json",
     "../../../examples/showcase-app/index.html",
-    "../../../examples/showcase-app/.gitignore",
     "../../../examples/showcase-app/DESIGN.md",
     "../../../examples/showcase-app/vite.config.ts",
     "../../../examples/showcase-app/package.json",
@@ -51,7 +59,7 @@ export function createShowcaseTemplate(): ProjectTemplate {
   };
   return assembleTemplate({
     manifest,
-    example: exampleSources(rawSources, EXAMPLE_DIR),
+    example: exampleSources(rawSources, EXAMPLE_DIR, DOTFILES),
     wrappers: {
       packageJson: staticPackageJson,
       readme: SHOWCASE_README,

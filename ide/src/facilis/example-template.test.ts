@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { frameworkPackageMinimums } from "@/deploy/current";
 import { examplePackageJson, exampleProjectFiles } from "./example-template";
@@ -23,6 +25,7 @@ describe("example project source", () => {
         "locales/it.json",
         "index.html",
         ".gitignore",
+        ".env.example",
         "vite.config.ts",
         "facilis.config.ts",
       ]),
@@ -35,6 +38,18 @@ describe("example project source", () => {
     expect(Object.keys(example).some((path) => path.startsWith("db/migrations/"))).toBe(false);
     expect(example).not.toHaveProperty("package.json");
     expect(example).not.toHaveProperty("tsconfig.json");
+  });
+
+  it("ships the example's dotfiles, read from disk and not from a build-time glob", () => {
+    // Vite's `import.meta.glob` matches no dotfile in a production build (#301), so the
+    // template imports them with plain `?raw` imports. Comparing against the file on disk
+    // keeps that import honest: dropping it leaves the key absent here.
+    const disk = (name: string): string =>
+      readFileSync(join(import.meta.dirname, "../../../examples/todo-app", name), "utf8");
+    expect(files[".gitignore"]).toBe(disk(".gitignore"));
+    expect(files[".env.example"]).toBe(disk(".env.example"));
+    // The install output the IDE writes after the scaffold commit stays out of the gate.
+    expect(files[".gitignore"]).toContain("package-lock.json");
   });
 
   it("reads the package.json the generated one is built from", () => {
