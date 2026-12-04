@@ -69,9 +69,54 @@ gates ignore `vendor/` entirely.
    the change.
 2. `diff -r vendor/vivari/packages/studio ide` — the only differences must be the IDE patch
    set documented in [`ide/README.md`](../ide/README.md#local-modifications-vs-upstream-the-complete-patch-set).
-3. From the repo root: `pnpm lint && pnpm typecheck && pnpm test && pnpm build` (rebuild the
+3. When `packages/studio/public/sw.js` changed, run upstream's Service Worker gates against
+   **the IDE's** copy, because that is the one that ships: overlay it on the submodule's file,
+   run `node scripts/spike-sw-routing.mjs`, `spike-sw-multitab.mjs`,
+   `spike-sw-isolation-policy.mjs` and `spike-sw-nested-tunnel.mjs` from
+   `vendor/vivari`, then restore the submodule copy
+   (`git -C vendor/vivari checkout -- packages/studio/public/sw.js`).
+4. From the repo root: `pnpm lint && pnpm typecheck && pnpm test && pnpm build` (rebuild the
    Wasm first with `pnpm ide:wasm` if the fork touched a Rust crate).
-4. Update the pinned commit here and in `ide/README.md`.
+5. Update the pinned commit here and in `ide/README.md`.
+
+## Verification (2026-12-04, pin `23c9fcf` / `facilis/main` = upstream v1.3.11 + 23 fork commits)
+
+The pin moves from `d2a8d52` (`v1.3.4-21`) to `23c9fcf` (`v1.3.11-23-g23c9fcf`): six upstream
+releases (v1.3.5 … v1.3.11) plus the 23 fork commits on `facilis/main` (mirror lane, scoped
+restore, cache replay, pnpm-env isolation, the SSR-eval debug seam, the fork docs). No Rust
+crate changed between the pins, so the Wasm artifacts are the ones this pin builds.
+
+Most of the window is the preview Service Worker, and the IDE ships its **own** copy of it
+(`ide/public/sw.js`), so the seven upstream SW commits had to be replayed into it — #142/#147
+ported only v1.3.5's `X-Frame-Options` hunk, and the pin was already stale when that merged: a
+frame inside a preview can use the ws/SSE tunnel (`a202b8d`), a preview's root-path navigation
+stays in the preview (`dd0006a`, 307 so a form POST keeps its method and body) and a root-path
+frame the app opens is served by its own tab (`7599cee`), the #57/#58/#59 follow-ups
+(`ce6f38f`), HMR on untagged wildcard hosts (`bb79d05`), a request from a window with no
+kernel routed to the kernel's window (`ca23a90`) and kernel hosts remembered across a Service
+Worker restart (`e23177d`). The copy was merged three-way (old upstream / new upstream / IDE
+copy) so the local patches survived: D-132's persisted routing state, D-227's capped preview
+timeout and D-230's session replay.
+
+`e23177d` makes the kernel-host half of the persisted route upstream's own
+(`https://vv.config/kernel-hosts`), so the D-132 blob keeps only the frame→tab map, the token
+map and the per-tab keep-prefix sets; two copies of the same state would race on restore.
+
+Runtime fixes in the window: `http.Server.close()` closes its connections (`02e7b47`), a fresh
+connection stays active (`8aa959d`), one server per address family per port (`640a232`), OPFS
+reapplies the manifest's `mode` on restore (`4e033c8`), and Nuxt 4 graduates upstream
+(`f8d22b8`) — upstream's template catalog, which the IDE does not carry (D-051).
+
+| Check | Result |
+|---|---|
+| `git submodule status` | clean at `23c9fcf…` (`v1.3.11-23-g23c9fcf`), no worktree edits |
+| fork SW gates on the IDE copy (overlay) | `spike-sw-routing`, `spike-sw-multitab`, `spike-sw-isolation-policy` and the new `spike-sw-nested-tunnel` all PASS |
+| `pnpm lint` | 0 errors / 491 pre-existing warnings; `check-file-length` OK (1387 files, 7 baseline entries); theme and decisions gates OK |
+| `pnpm typecheck` | 24/24 tasks |
+| `pnpm test` | all workspace tasks green; IDE suite 309 files / 2477 tests (1 skipped), scripts suite 85 tests |
+| `pnpm build` | 15/15 tasks |
+| `pnpm ide:smoke` | 205 checks, 1 failure: `data explorer: preview dev server serving`. The preview frame parks on D-227's four-retry page while the in-VM dev server boots after the A12 reboot, and that check's fixed 120 s wait expires first — every later preview check in the same run passes (release preview, schema through the preview proxy, HMR). **Reproduced at the previous pin on `main` on the same host, same check, same point**, so it is the host's latency, not this pin |
+| `pnpm ide:smoke:multitab` | 86/86 checks pass (per-tab routing across reloads, one-project-per-tab Web Lock, scoped OPFS restore, deferred cache replay, registry merge, prerender); the run then aborts on its closing full-page screenshot — CDP `Page.captureScreenshot` timed out — after the last check |
 
 ## Verification (2026-11-20, pin `d2a8d52` / `facilis/main` = upstream v1.3.4 + 1 post-release commit + 20 fork commits)
 
