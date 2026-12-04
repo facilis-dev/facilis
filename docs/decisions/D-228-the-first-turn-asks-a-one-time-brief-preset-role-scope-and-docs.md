@@ -53,3 +53,17 @@ D-185's consequence stands — existing projects keep their look, because the br
 the three questions on every turn (the brief removes friction, it must not add it); inferring the
 preset from the first message (a guess the owner never sees and cannot correct); asking about the
 auth mechanism (there is no configuration to receive the answer).
+
+**Update (2026-12-03, #290).** Two live 0.1.13 runs showed the brief degrading on a *concrete*
+request. Run A asked one information-architecture question and none of the three, then named the
+defaults only at the end of the build turn, after 21 files; run B asked three in the designed
+shape, but the docs question was dropped in both. "At most three, only for what the request
+leaves open" was read as "zero is fine", and "no answer within the turn: apply the defaults and
+name them in the final message" was satisfied after the writes rather than in the answering turn.
+The section now orders the brief ahead of "Ask before you guess" inside the same budget of at most
+three; states that a concrete request which never names a preset still leaves it open, so the
+preset always takes one slot; gives the role scope the second slot when the request is silent on
+it; allows the docs item to fold into the preset line but forbids dropping it; and makes the first
+answer the brief turn — the questions, or the three defaults stated in full, and no patch set, no
+write until the user answers or waves it through. Wording only: no validator rule, and the
+at-most-three budget is unchanged.
