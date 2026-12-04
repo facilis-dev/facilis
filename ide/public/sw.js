@@ -14,12 +14,14 @@
 // `vendor/vivari/packages/studio/public/sw.js`; keep the routing logic in sync with
 // upstream and treat the brand strings plus the patches below as the only divergence.
 //
-// Two deliberate divergences must be re-applied whenever this file is synced with
+// Three deliberate divergences must be re-applied whenever this file is synced with
 // upstream (the canonical fix belongs in packages/studio there):
 // - the persisted preview-routing state (D-132 / issue #4): an evicted SW used to
 //   forget which tab served a preview and answered with the other project;
 // - the capped preview timeout and its self-retrying document (D-227 / issue #248):
-//   a navigation the kernel never answers used to leave the frame blank for a minute.
+//   a navigation the kernel never answers used to leave the frame blank for a minute;
+// - the session replay round trip (D-230 / issue #250): the app's cookie jar dies with
+//   the kernel, so the IDE replays it from the project's VFS.
 
 const PREVIEW_MARKER = "/preview/";
 
@@ -65,9 +67,11 @@ const WILDCARD_MODE = WILDCARD_PORT > 0;
 // request to one of these — NOT simply the top-level window — because Vivari can
 // run inside an iframe (e.g. the docs /embed/ playground). There the top-level
 // window is the host doc, which has no kernel; posting the request to it would
-// hang. Persisted with the rest of the routing state (see ROUTING_KEY): nothing
-// re-announces a page that is already open, so a revived SW restores this from Cache
-// Storage instead of falling back to the top-level heuristic.
+// hang. Persisted (see loadKernelHosts): Chrome stops an idle SW after about 30 s, and a
+// revived SW that had forgotten the hosts fell back to the top-level heuristic, which
+// takes a popped-out preview whose app rewrote its URL to `/` for a kernel window and
+// sends its requests back to itself ("Preview timed out"). Client ids outlive the SW,
+// so a remembered id still names the same tab; ids of closed tabs are pruned.
 const kernelHostIds = new Set();
 
 // Which kernel a preview FRAME belongs to, by the frame's client id. More than one
@@ -126,8 +130,6 @@ function loadRouting() {
             continue;
           kernelByToken.set(token, kernel);
         }
-      if (Array.isArray(blob.hosts))
-        for (const id of blob.hosts) if (typeof id === "string") kernelHostIds.add(id);
       if (Array.isArray(blob.keepPrefix))
         for (const entry of blob.keepPrefix) {
           if (!Array.isArray(entry)) continue;
@@ -150,7 +152,6 @@ function persistRouting() {
   const blob = {
     frames: [...frameKernel].map(([frame, kernel]) => [frame, kernel, frameSeenAt.get(frame) || 0]),
     tokens: [...kernelByToken],
-    hosts: [...kernelHostIds],
     keepPrefix: [...keepPrefixByClient].map(([id, ports]) => [id, [...ports]]),
   };
   if (blob.frames.length > ROUTING_MAX_FRAMES)
@@ -323,6 +324,25 @@ async function writeConfig(key, value) {
   }
 }
 
+// The kernel hosts as of the last announcement or prune, merged into the live set once
+// per SW lifetime. Awaited before anything reads kernelHostIds to route a request.
+const KERNEL_HOSTS_KEY = "https://vv.config/kernel-hosts";
+let kernelHostsLoaded = null;
+function loadKernelHosts() {
+  if (!kernelHostsLoaded) {
+    kernelHostsLoaded = readConfig(KERNEL_HOSTS_KEY, []).then((ids) => {
+      if (Array.isArray(ids))
+        for (const id of ids) if (typeof id === "string" && id) kernelHostIds.add(id);
+    });
+  }
+  return kernelHostsLoaded;
+}
+// Written after the load, so a revived SW's first announcement adds to what it
+// remembered instead of replacing it.
+function persistKernelHosts() {
+  return loadKernelHosts().then(() => writeConfig(KERNEL_HOSTS_KEY, [...kernelHostIds]));
+}
+
 function loadIsolationPolicy() {
   if (!isolationPolicy) isolationPolicy = readConfig(ISOLATION_POLICY_KEY, null);
   return isolationPolicy;
@@ -408,7 +428,10 @@ function forwardOutboundFrame(d, sourceClientId) {
     kernelPort.postMessage(d);
     return Promise.resolve();
   }
-  return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+  return Promise.all([
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }),
+    loadKernelHosts(),
+  ]).then(([clients]) => {
     const ownerId = sourceClientId ? frameKernel.get(sourceClientId) : null;
     const k = ownerId ? clients.find((c) => c.id === ownerId) : pickKernelClient(clients);
     if (k) k.postMessage(d);
@@ -448,6 +471,7 @@ self.addEventListener("message", (event) => {
     if (event.source && event.source.id) {
       kernelHostIds.add(event.source.id);
       if (typeof d.token === "string" && d.token) kernelByToken.set(d.token, event.source.id);
+      event.waitUntil(persistKernelHosts());
       // So the token still names this tab after the next eviction (see loadRouting).
       persistRouting();
     }
@@ -529,13 +553,27 @@ async function resolveKernelSink(event, hintKernelId) {
       return { post: (m, t) => kernelPort.postMessage(m, t || []), cross: true, clientId: null };
     return null;
   }
+  await loadKernelHosts();
   pruneRouting(clients);
   // The kernel this request belongs to: the one its URL named (hintKernelId), else the
   // frame's owner if a navigation recorded one, else the window the request names,
   // accepted only when it can host a kernel.
   const requester = (event && (event.clientId || event.resultingClientId)) || "";
   const ownerId = hintKernelId || (requester && frameKernel.get(requester)) || requester;
-  const owner = ownerId ? clients.find((c) => c.id === ownerId && isKernelWindow(c)) : null;
+  // The requesting window itself counts only once it is known to host a kernel, when
+  // any is: a preview tab whose app rewrote its URL to the bare path (a router with base
+  // `/`) has a creation URL outside /preview/, so it passed isKernelWindow, and its own
+  // navigation back into the preview was sent to it and timed out ("Preview timed out").
+  // The set survives an SW restart (loadKernelHosts above), so this holds after the tab
+  // sat idle too.
+  const owner = ownerId
+    ? clients.find(
+        (c) =>
+          c.id === ownerId &&
+          isKernelWindow(c) &&
+          (ownerId !== requester || !kernelHostIds.size || kernelHostIds.has(c.id)),
+      )
+    : null;
   const client = owner || pickKernelClient(clients);
   return client
     ? { post: (m, t) => client.postMessage(m, t || []), cross: false, clientId: client.id }
@@ -572,11 +610,13 @@ function pruneRouting(clients, now = Date.now()) {
       keepPrefixByClient.delete(id);
       routingChanged = true;
     }
+  let hostGone = false;
   for (const id of kernelHostIds)
     if (!live.has(id)) {
       kernelHostIds.delete(id);
-      routingChanged = true;
+      hostGone = true;
     }
+  if (hostGone) persistKernelHosts();
   // Do not leave a dead tab's route on disk to be restored after the next eviction.
   if (routingChanged) persistRouting();
 }
@@ -816,7 +856,7 @@ window.__vvNet = {
 // preview port -> a genuine in-VM WebSocket to the dev server's HMR socket.
 const WS_SHIM = `(function(){
 if (window.__vvWsInstalled) return; window.__vvWsInstalled = true;
-var hm = location.hostname.match(/^[a-z0-9]+--(\\d+)-vv\\./i);
+var hm = location.hostname.match(/^[a-z0-9]+--(\\d+)(?:-[a-z0-9]+)?\\./i);
 var m = location.pathname.match(/\\/preview\\/(\\d+)\\//);
 var previewPort = hm ? parseInt(hm[1], 10) : (m ? parseInt(m[1], 10) : 0);
 var tok = Math.random().toString(36).slice(2, 8);
@@ -847,6 +887,29 @@ function _onIn(ev){
 }
 window.addEventListener('message', _onIn);
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', _onIn);
+// A preview can frame pages of its own app, such as Nuxt DevTools' panel. Their shims
+// post to THIS window, which does not talk to the kernel, and the kernel's frames come
+// back only to this one. So hand a child's outbound ws/SSE frame up to our host, and
+// send what comes back for that connection to the window that opened it. Remembered
+// per connId rather than looked up in window.frames, which leaves out frames in a
+// shadow root (where DevTools' dock keeps its panel).
+var relayed = {};
+function _relay(ev){
+  var d = ev.data; if (!d || (d.type !== 'vv-ws' && d.type !== 'vv-sse')) return;
+  // Same-origin children only. The bridge trusts nothing but preview origins in
+  // modes B/C, and a frame relayed from here arrives with OUR origin, so relaying a
+  // cross-origin child (a widget the app embeds) would hand it the tunnel.
+  if (d.dir === 'out' && ev.source && ev.source !== window && ev.origin === location.origin) {
+    relayed[d.connId] = ev.source;
+    post(d);
+  } else if (d.dir === 'in' && relayed[d.connId]) {
+    var to = relayed[d.connId];
+    if (d.sub === 'close' || d.sub === 'error') delete relayed[d.connId];
+    try { to.postMessage(d, '*'); } catch(e){ delete relayed[d.connId]; }
+  }
+}
+window.addEventListener('message', _relay);
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', _relay);
 window.addEventListener('pagehide', function(){
   for (var k in conns){ try { conns[k].close(1001, 'unload'); } catch(e){} }
 });
@@ -963,7 +1026,7 @@ try {
 // message/named events per the SSE spec. SSE is one-way, so there's no send() leg.
 const SSE_SHIM = `(function(){
 if (window.__vvSseInstalled) return; window.__vvSseInstalled = true;
-var hm = location.hostname.match(/^[a-z0-9]+--(\\d+)-vv\\./i);
+var hm = location.hostname.match(/^[a-z0-9]+--(\\d+)(?:-[a-z0-9]+)?\\./i);
 var m = location.pathname.match(/\\/preview\\/(\\d+)\\//);
 var previewPort = hm ? parseInt(hm[1], 10) : (m ? parseInt(m[1], 10) : 0);
 var tok = Math.random().toString(36).slice(2, 8);
@@ -1080,7 +1143,7 @@ var seq = 0;
 // (http://localhost:<port>/<path>), so the Network panel matches what the ws/SSE
 // shims already show. Display-only: the requestId (and thus getResponseBody) is
 // untouched.
-var _hp = location.hostname.match(/^[a-z0-9]+--(\\d+)-vv\\./i);
+var _hp = location.hostname.match(/^[a-z0-9]+--(\\d+)(?:-[a-z0-9]+)?\\./i);
 var _pp = location.pathname.match(/^\\/preview\\/(\\d+)\\//);
 var previewPort = _hp ? parseInt(_hp[1], 10) : (_pp ? parseInt(_pp[1], 10) : 0);
 function cleanUrl(u){
@@ -1516,6 +1579,35 @@ self.addEventListener("fetch", (event) => {
   // ever served from one.
   if (referrerIsOwnDevModule(event.request.referrer)) return;
 
+  // A frame a preview page navigates to a root path, such as Nuxt DevTools' panel at
+  // /__nuxt_devtools__/client/, belongs to that preview: the app means its own server's
+  // root, as it does for a root-path subresource (routeByClient). Left to the network,
+  // it loaded the embedding page itself inside the preview — for an app that embeds
+  // Vivari, a second copy of that app, booting a second VM. The referrer names the
+  // preview (a resulting client has no URL yet), so the navigation is redirected to the
+  // same path under it. Not Response.redirect(): see the 302 above for why WebKit needs
+  // COEP on it. 307, not 302: a 302 turns a form POST into a GET and drops its body, so
+  // `<form method="post" action="/login">` would reach the guest as an empty GET.
+  if (event.request.mode === "navigate") {
+    const prefix = previewPrefixOfReferrer(event.request.referrer);
+    if (prefix !== null) {
+      event.respondWith(
+        rememberReferrerFrame(event).then(
+          () =>
+            new Response(null, {
+              status: 307,
+              headers: {
+                Location: prefix + url.pathname + url.search,
+                "Cross-Origin-Embedder-Policy": "require-corp",
+                "Cross-Origin-Resource-Policy": "same-origin",
+              },
+            }),
+        ),
+      );
+      return;
+    }
+  }
+
   // A top-level navigation that reached here is NOT a preview (preview navigations
   // match the PREVIEW_MARKER branch above). It is the studio app's own document —
   // never proxy it: let the browser fetch it from the network so it loads even
@@ -1562,6 +1654,45 @@ function referrerIsOwnDevModule(referrer) {
     return false;
   }
   return r.origin === self.location.origin && r.pathname.startsWith("/@fs/");
+}
+
+// Which tab a root-path navigation from a preview belongs to. The redirect above carries
+// no kernel token, and a frame the app creates navigates with an EMPTY clientId (see
+// frameKernel), so the redirected request would fall back to "the first kernel window"
+// and, with two Studio tabs, could be served by the other tab. Its referrer is the
+// preview document that created it, and that document's own navigation was recorded in
+// frameKernel, so find the window client at the referrer's URL and give the new frame
+// its kernel. The redirect keeps resultingClientId, so the next request finds it.
+// Ambiguous when two tabs show the same preview URL: then nothing is recorded and the
+// old guess stands, as it does after a revived SW has lost the map.
+async function rememberReferrerFrame(event) {
+  const frame = event.resultingClientId;
+  if (!frame) return;
+  try {
+    const known = event.clientId && frameKernel.get(event.clientId);
+    if (known) return rememberFrame(frame, known);
+    const ref = stripHash(event.request.referrer);
+    const clients = await self.clients.matchAll({ type: "window" });
+    const kernels = new Set();
+    for (const c of clients) {
+      const k = frameKernel.get(c.id);
+      if (k && stripHash(c.url) === ref) kernels.add(k);
+    }
+    if (kernels.size === 1) rememberFrame(frame, [...kernels][0]);
+  } catch {
+    /* no client list: keep the fallback */
+  }
+}
+const stripHash = (u) => {
+  const i = (u || "").indexOf("#");
+  return i === -1 ? u || "" : u.slice(0, i);
+};
+
+// The `<scope>/preview/<port>` a same-origin preview referrer is under, or null.
+function previewPrefixOfReferrer(referrer) {
+  if (!referrerIsPreview(referrer)) return null;
+  const m = new URL(referrer).pathname.match(/^(.*?\/preview\/\d+)\//);
+  return m ? m[1] : null;
 }
 
 function referrerIsPreview(referrer) {
