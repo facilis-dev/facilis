@@ -7,7 +7,7 @@ Facilis project inside a WebContainer, where `vite dev` is the single dev server
 **It starts from the current Vivari Studio** — upstream `packages/studio` at tag `v1.1.2`
 (commit `1f00a48c6d8009e7f369c1cf36959d61ad262b19`), imported in full — **and forks from
 here.** The kernel is the [`vendor/vivari/`](../vendor/vivari) submodule of our Vivari fork,
-pinned to `facilis/main` (upstream `v1.3.4` + 1 post-release commit + 20 fork commits; D-030): it is never edited
+pinned to `facilis/main` (upstream `v1.3.11` + 23 fork commits; D-030): it is never edited
 in the worktree, only bumped to a fork commit ([`vendor/README.md`](../vendor/README.md),
 branch map in the fork's `FORK.md`).
 
@@ -24,7 +24,7 @@ preview Service Worker is the one synced file whose copy diverges (noted at the 
 | Upstream repository | <https://github.com/maitrungduc1410/vivari> |
 | Upstream tag / commit | `v1.1.2` / `1f00a48c6d8009e7f369c1cf36959d61ad262b19` (branch `master`, 2026-10-16) |
 | App source | upstream `packages/studio/` |
-| Kernel | our fork [`kele23/vivari`](https://github.com/kele23/vivari), pinned at `facilis/main` = upstream `v1.3.4` + 1 post-release commit + 20 fork commits (`d2a8d52`, D-030) |
+| Kernel | our fork [`kele23/vivari`](https://github.com/kele23/vivari), pinned at `facilis/main` = upstream `v1.3.11` + 23 fork commits (`23c9fcf`, D-030) |
 | License | MIT — [`LICENSE`](./LICENSE) (Copyright (c) 2026 Duc Trung Mai and Vivari contributors); Facilis code is covered by the root [`LICENSE`](../LICENSE) |
 
 ## Layout
@@ -116,7 +116,10 @@ immediately.
    away, and the routing maps are pruned. The IDE serves its own copy of the upstream Service
    Worker, so a change there is made in `vendor/vivari/packages/studio/public/sw.js` first and
    mirrored here — keep the two in sync (the IDE copy is mirrored through the repo's Prettier,
-   with `catch {}` and a `Set` for the isolation policies to satisfy our lint).
+   with `catch {}` and a `Set` for the isolation policies to satisfy our lint). The copy also
+   carries three local patches that every upstream sync must re-apply, listed in its header:
+   the D-132 persisted routing state, the D-227 capped preview timeout and the D-230 session
+   replay.
 9. **AI chat** (D-045…D-048): `src/ai/` is the Facilis AI layer — provider presets and a
    streaming client for the OpenAI-compatible and Anthropic protocols, prompt assembly for the PTC tool runtime (the only mode, D-101/D-103),
    the `AIResponse` parser, the diff used by the review card, and `ChatSession` behind a small
