@@ -208,7 +208,10 @@ recipe, pinned tool versions, in-VM constraints and troubleshooting live in
 The templates ship **Vite 8** (`8.3.5` in the examples): the version comes from the inlined
 example, not from `project-files.ts`, and D-207 lifts the D-021 Vite 7 pin. The
 `@rolldown/binding-wasm32-wasi` entries stay so the wasm binding resolves in the WebContainer;
-bump Vite only with a green `pnpm ide:smoke` (see `ide/README.md`).
+bump Vite only with a green `pnpm ide:smoke` (see `ide/README.md`). A template's **dotfiles**
+(`.gitignore`, `.env.example`) are plain `?raw` imports merged by `exampleSources(...,
+dotfiles)`, never `import.meta.glob` patterns: the build's glob matches no dotfile, so such a
+pattern ships nothing while every test stays green (D-20261204, #301).
 A generated project installs with **npm**, the package manager the IDE vendors (D-032), pinned in
 lockstep with the VM's Node: `NPM_VERSION` in `scripts/dev/vendor-assets.sh` must equal the
 template's `packageManager` (`ide/src/facilis/package-manager.test.ts` fails if they drift;

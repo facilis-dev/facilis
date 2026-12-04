@@ -28,6 +28,10 @@ import { loadGitIdentity, type GitIdentity } from "./git-config";
 export const IGNORE_RE =
   /(^|\/)(node_modules|\.git|\.facilis|dist|build|\.next|\.turbo|\.cache|coverage|\.vite|\.vite-cache|\.output)(\/|$)/;
 
+// The fallback for a repository with no .gitignore of its own (a plain folder opened in
+// the IDE). It carries the same package-manager output the templates ignore: the IDE's
+// own install writes it after the scaffold commit, and the clean-tree gate must not pause
+// on it (#301, D-181).
 export const DEFAULT_GITIGNORE = `node_modules/
 dist/
 build/
@@ -35,6 +39,11 @@ build/
 .turbo/
 .cache/
 coverage/
+package-lock.json
+npm-shrinkwrap.json
+pnpm-lock.yaml
+yarn.lock
+.vite-cache/
 *.log
 .DS_Store
 `;

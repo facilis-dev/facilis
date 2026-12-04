@@ -19,7 +19,20 @@ import { assembleTemplate } from "./template-files";
 import { PROJECT_DOCS } from "./project-docs";
 import type { FacilisManifest } from "./template-types";
 
+// Dotfiles are plain `?raw` imports, never a glob pattern: Vite's `import.meta.glob`
+// matches no dotfile in a production build, so a ".gitignore" pattern silently ships
+// nothing — the scaffold then arrives without its ignore rules and the clean-tree gate
+// pauses on the install's own output (#301).
+import gitignoreSource from "../../../examples/starter-app/.gitignore?raw";
+import envExampleSource from "../../../examples/starter-app/.env.example?raw";
+
 const EXAMPLE_DIR = "examples/starter-app/";
+
+/** The example's dotfiles, keyed by their path in the project. */
+const DOTFILES: Readonly<Record<string, string>> = {
+  ".gitignore": gitignoreSource,
+  ".env.example": envExampleSource,
+};
 
 const rawSources = import.meta.glob<string>(
   [
@@ -30,8 +43,6 @@ const rawSources = import.meta.glob<string>(
     "../../../examples/starter-app/db/schema.ts",
     "../../../examples/starter-app/locales/*.json",
     "../../../examples/starter-app/index.html",
-    "../../../examples/starter-app/.gitignore",
-    "../../../examples/starter-app/.env.example",
     "../../../examples/starter-app/vite.config.ts",
     "../../../examples/starter-app/facilis.config.ts",
     "../../../examples/starter-app/DESIGN.md",
@@ -71,7 +82,7 @@ npm it was built and tested against, and keeps it aligned with its Node version.
 
 /** Build the empty full-stack template. */
 export function createStarterTemplate(): ProjectTemplate {
-  const example = exampleSources(rawSources, EXAMPLE_DIR);
+  const example = exampleSources(rawSources, EXAMPLE_DIR, DOTFILES);
   const config = example.files["facilis.config.ts"];
   if (config === undefined) {
     throw new Error("template: " + EXAMPLE_DIR + " has no facilis.config.ts");

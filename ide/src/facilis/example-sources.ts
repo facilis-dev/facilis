@@ -12,10 +12,19 @@ import type { ExampleSources } from "./template-types";
  * `rawSources` is an eager `?raw` glob rooted at `exampleDir` (e.g. "examples/todo-app/");
  * a key may carry the repository path in front of it — the directory's position in the key
  * is what selects a file.
+ *
+ * `dotfiles` are the example's dotfiles (".gitignore", ".env.example"), passed from plain
+ * `?raw` imports by each template. Vite's `import.meta.glob` never matches a dotfile in a
+ * production build (#301): a pattern that names ".gitignore" compiles to nothing, while a
+ * test-time transform still resolves it, so the drift test stayed green and the scaffold
+ * shipped no ignore rules. `scm.init` then seeded its fallback, and the clean-tree gate
+ * (D-181) paused the first AI write for the "package-lock.json" the IDE's own install
+ * wrote.
  */
 export function exampleSources(
   rawSources: Record<string, string>,
   exampleDir: string,
+  dotfiles: Readonly<Record<string, string>> = {},
 ): ExampleSources {
   const files: Record<string, string> = {};
   let packageJson: string | undefined;
@@ -26,6 +35,7 @@ export function exampleSources(
     if (path === "package.json") packageJson = source;
     else files[path] = source;
   }
+  for (const [path, source] of Object.entries(dotfiles)) files[path] = source;
   if (packageJson === undefined) {
     throw new Error("template: " + exampleDir + "package.json not found");
   }

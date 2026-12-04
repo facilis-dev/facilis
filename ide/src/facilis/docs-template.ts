@@ -13,7 +13,16 @@ import { staticPackageJson, DOCS_README, STATIC_TSCONFIG_INCLUDE } from "./stati
 import { assembleTemplate } from "./template-files";
 import type { FacilisManifest } from "./template-types";
 
+// Dotfiles are plain `?raw` imports, never a glob pattern: Vite's `import.meta.glob`
+// matches no dotfile in a production build, so a ".gitignore" pattern silently ships
+// nothing — the scaffold then arrives without its ignore rules and the clean-tree gate
+// pauses on the install's own output (#301).
+import gitignoreSource from "../../../examples/docs-app/.gitignore?raw";
+
 const EXAMPLE_DIR = "examples/docs-app/";
+
+/** The example's dotfiles, keyed by their path in the project. */
+const DOTFILES: Readonly<Record<string, string>> = { ".gitignore": gitignoreSource };
 
 const rawSources = import.meta.glob<string>(
   [
@@ -23,7 +32,6 @@ const rawSources = import.meta.glob<string>(
     "../../../examples/docs-app/src/content/docs/**/*.mdx",
     "../../../examples/docs-app/locales/*.json",
     "../../../examples/docs-app/index.html",
-    "../../../examples/docs-app/.gitignore",
     "../../../examples/docs-app/DESIGN.md",
     "../../../examples/docs-app/vite.config.ts",
     "../../../examples/docs-app/package.json",
@@ -33,7 +41,7 @@ const rawSources = import.meta.glob<string>(
 
 /** The example's sources: every file, and the package.json the generated one is built from. */
 export function docsExampleSources() {
-  return exampleSources(rawSources, EXAMPLE_DIR);
+  return exampleSources(rawSources, EXAMPLE_DIR, DOTFILES);
 }
 
 /**

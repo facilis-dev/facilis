@@ -10,8 +10,20 @@
 
 import { exampleSources } from "./example-sources";
 import type { ExampleSources } from "./template-types";
+// Dotfiles are plain `?raw` imports, never a glob pattern: Vite's `import.meta.glob`
+// matches no dotfile in a production build, so a ".gitignore" pattern silently ships
+// nothing — the scaffold then arrives without its ignore rules and the clean-tree gate
+// pauses on the install's own output (#301).
+import gitignoreSource from "../../../examples/todo-app/.gitignore?raw";
+import envExampleSource from "../../../examples/todo-app/.env.example?raw";
 
 const EXAMPLE_DIR = "examples/todo-app/";
+
+/** The example's dotfiles, keyed by their path in the project. */
+const DOTFILES: Readonly<Record<string, string>> = {
+  ".gitignore": gitignoreSource,
+  ".env.example": envExampleSource,
+};
 
 const rawSources = import.meta.glob<string>(
   [
@@ -22,8 +34,6 @@ const rawSources = import.meta.glob<string>(
     "../../../examples/todo-app/db/schema.ts",
     "../../../examples/todo-app/locales/*.json",
     "../../../examples/todo-app/index.html",
-    "../../../examples/todo-app/.gitignore",
-    "../../../examples/todo-app/.env.example",
     "../../../examples/todo-app/vite.config.ts",
     "../../../examples/todo-app/facilis.config.ts",
     "../../../examples/todo-app/DESIGN.md",
@@ -34,7 +44,7 @@ const rawSources = import.meta.glob<string>(
 
 /** The example's sources: every file, and the package.json the generated one is built from. */
 export function todoExampleSources(): ExampleSources {
-  return exampleSources(rawSources, EXAMPLE_DIR);
+  return exampleSources(rawSources, EXAMPLE_DIR, DOTFILES);
 }
 
 /** Every file the template takes from the example, keyed by its path in the project. */
