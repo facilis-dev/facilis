@@ -152,6 +152,10 @@ A change is done when all of the following are true:
   agent may start an issue **only** when it carries the **`agent:ready`** label: claim it by
   assigning yourself before the first edit, and stop if triage turns out to be incomplete.
   Templates, label semantics and the agent protocol: [`docs/ISSUES.md`](./docs/ISSUES.md).
+- **A release is a tag, not a push (D-20261204):** `main` deploys nothing. Pushing
+  `vX.Y.Z` publishes the `@facilis.dev` packages and deploys that commit's IDE; the tag must
+  name the committed version, and a `packages/` change without a bump fails CI
+  (`pnpm release:check`). Runbook: [`docs/RELEASING.md`](./docs/RELEASING.md).
 - **`main` is protected (policy from 2026-11-12): every change reaches it through a pull
   request with at least one approving review — no direct push and no direct merge to
   `main`.** The PR description carries the Definition-of-done evidence (`pnpm lint`,

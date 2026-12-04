@@ -10,33 +10,26 @@ name: Deploy IDE
 # The ide.facilis.dev custom domain is added once from the project's Custom domains page; the
 # deploy job also attempts it, but only a token with zone permissions can do that.
 #
-# This is the single release workflow (D-164): when the tree has something to publish — packages/
-# or tsconfig.base.json differs from the last release tag (D-183/D-184) — it publishes the
-# @facilis.dev packages at their committed versions first (D-198), then builds the IDE, which
-# reads those same manifests itself. Publishing rides the deploy instead of racing it in a
-# parallel workflow, which could deploy an IDE pinned to versions npm does not serve yet.
+# A release is a tag, not a push (D-20261204): pushing `vX.Y.Z` publishes the @facilis.dev
+# packages at their committed versions (D-198) and deploys that commit's IDE, so main can move
+# without shipping work in progress and shipping is one reviewable act. The tag must name the
+# committed version (checked below), which is why a packages/ change without a bump now fails
+# on the pull request (scripts/check-release-bump.mjs) instead of at release time.
+#
+# Publishing rides the deploy instead of racing it in a parallel workflow, which could deploy
+# an IDE pinned to versions npm does not serve yet: one run publishes, then deploys the tree it
+# just published. `workflow_dispatch` stays for a re-deploy, or a forced re-publish of a set
+# already on npm (a failed upload).
 # The upload authenticates with npm trusted publishing (OIDC), not a stored token: the job
 # mints a short-lived GitHub identity token, the npm CLI exchanges it for a publish credential,
 # and provenance is attached automatically. There is no NPM_TOKEN secret to leak or rotate.
 on:
   push:
-    branches: [main]
-    paths:
-      - "ide/**"
-      - "packages/**"
-      - "examples/**"
-      - "deploy/**"
-      - "scripts/dev/**"
-      - "vendor/**"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - "tsconfig.base.json"
-      - ".github/workflows/deploy-ide.yml"
+    tags: ["v[0-9]*"]
   workflow_dispatch:
     inputs:
       publish:
-        description: "Force a publish even when packages/ has not changed since the last release tag"
+        description: "Force a re-publish of the committed versions even when npm already serves them"
         type: boolean
         default: false
 
@@ -79,24 +72,49 @@ jobs:
           node-version: 26
           cache: pnpm
 
+      # The tag is the release name, and the workflow publishes what the manifests say: a tag
+      # that does not name the committed version would publish the wrong set, or none at all
+      # (npm refuses a version it already serves). Fail before the install, not after the build.
+      - name: Check the tag names the committed version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          set -eu
+          case "$GITHUB_REF_NAME" in
+            v[0-9]*) ;;
+            *) echo "::error::release tags look like v0.1.14, got $GITHUB_REF_NAME"; exit 1 ;;
+          esac
+          node --input-type=module -e '
+            import { readManifests, headline } from "./scripts/release-check.mjs";
+            const { version, error } = headline(readManifests());
+            if (error !== null) { console.error("::error::" + error); process.exit(1); }
+            const expected = "v" + version;
+            if (process.env.GITHUB_REF_NAME !== expected) {
+              console.error("::error::tag " + process.env.GITHUB_REF_NAME + " does not name the committed version " + expected);
+              console.error("Bump every packages/*/package.json in a PR, merge it, then tag that commit.");
+              process.exit(1);
+            }
+            console.log("tag " + expected + " names the committed version");
+          '
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Publishing must ride the deploy instead of racing it: a parallel workflow could deploy
-      # an IDE pinned to a version npm does not serve yet (or an older one). A push publishes
-      # when it can have changed packages/; a manual run publishes only when asked to.
-      # Publishing is decided by the tree, not by the event (D-184): the last release tag records
-      # what was published, so the diff against it says whether this commit has anything new to
-      # publish. A push and a manual run agree, and re-running a deploy publishes nothing — the
-      # retry used to bump a patch merely for being a retry. The `publish` input forces a
-      # re-publish when the diff is empty (a failed upload, or a bad one).
+      # A tag push IS the publish decision (D-20261204): the tag names the versions, so the run
+      # publishes exactly them and nothing else has to be inferred. A manual run has no such
+      # declaration, so it keeps the tree-based rule (D-184: the last release tag records what
+      # was published) and publishes only when packages/ or tsconfig.base.json differs from it,
+      # or when `publish` is forced (a failed upload, or a bad one). Re-running a deploy by hand
+      # publishes nothing.
       - name: Decide whether to publish the packages
         id: packages
         env:
           FORCE_PUBLISH: ${{ inputs.publish }}
         run: |
           set -eu
-          if [ "$FORCE_PUBLISH" = "true" ]; then
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            echo "publishing: $GITHUB_REF_NAME is a release tag"
+            changed=true
+          elif [ "$FORCE_PUBLISH" = "true" ]; then
             echo "publishing: publish=true was requested"
             changed=true
           elif ! last=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null); then
@@ -188,7 +206,13 @@ jobs:
             console.log(renderReleaseLedger(set));
           ')
           notes=$(printf 'Published set (D-198):\n\n%s\n' "$ledger")
-          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes --notes "$notes"
+          # A release run starts from the tag the operator pushed, so it already exists; a
+          # manual run creates both. `--target` is only valid when the tag does not exist yet.
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            gh release create "$tag" --title "$tag" --generate-notes --notes "$notes"
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes --notes "$notes"
+          fi
           body=$(gh release view "$tag" --json body --jq .body)
           printf '%s' "$body" | node --input-type=module -e '
             import fs from "node:fs";
