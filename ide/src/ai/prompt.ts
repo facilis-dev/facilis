@@ -11,7 +11,7 @@
 import type { WritePolicy } from "@facilis.dev/ai";
 import { describeTools, type PtcToolSpec } from "./ptc/protocol";
 import { DESIGN_PROMPT } from "./prompt-design";
-import { DEV_LOG_PROMPT } from "./prompt-dev-log";
+import { DEV_LOG_PROMPT, devLogHints } from "./prompt-dev-log";
 import {
   PROJECT_DOC_CHAR_CAP,
   PROJECT_DOCS_CHAR_CAP,
@@ -196,6 +196,7 @@ export function buildSystemPrompt(context: PromptContext): string {
   const files = context.files.toSorted();
   const tools = context.tools ?? [];
   const writeMode = tools.some((tool) => tool.name === "write_file" || tool.name === "write_files");
+  const hasDevLogs = tools.some((tool) => tool.name === "dev_logs");
   const lines: string[] = [SYSTEM_PROMPT, ""];
 
   // The writable set is a build fact, so it follows the deployment profile (D-167) rather
@@ -210,7 +211,7 @@ export function buildSystemPrompt(context: PromptContext): string {
   lines.push(PATTERNS_PROMPT, "");
 
   if (tools.length > 0) {
-    lines.push(PTC_PROMPT, describeTools(tools), "");
+    lines.push(PTC_PROMPT, describeTools(tools), ...devLogHints(hasDevLogs), "");
     if (writeMode) {
       lines.push(WRITE_PROMPT, "");
     }
@@ -223,7 +224,7 @@ export function buildSystemPrompt(context: PromptContext): string {
     if (tools.some((tool) => tool.name.startsWith("preview_"))) {
       lines.push(PREVIEW_PROMPT, "");
     }
-    if (tools.some((tool) => tool.name === "dev_logs")) {
+    if (hasDevLogs) {
       lines.push(DEV_LOG_PROMPT, "");
     }
     if (tools.some((tool) => tool.name.startsWith("graph_"))) {

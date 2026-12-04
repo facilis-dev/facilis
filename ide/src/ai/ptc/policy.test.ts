@@ -99,6 +99,21 @@ describe("assertReadablePath", () => {
       if (isPtcToolError(error)) expect(error.message).toContain("excluded");
     }
   });
+
+  it("names the dev_logs tool for the dev log's own tree (#287)", () => {
+    const refusal = (path: string): string => {
+      try {
+        assertReadablePath(path);
+      } catch (error) {
+        return isPtcToolError(error) ? error.message : "";
+      }
+      throw new Error("expected a refusal: " + path);
+    };
+    expect(refusal(".facilis/logs")).toContain("dev_logs");
+    expect(refusal(".facilis/logs/dev-server.log")).toContain("dev_logs");
+    // Other IDE state has no read tool of its own, so the refusal stays generic.
+    expect(refusal(".facilis/graph/layout.json")).not.toContain("dev_logs");
+  });
 });
 
 describe("assertSafeGlob", () => {

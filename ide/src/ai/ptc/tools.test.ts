@@ -198,6 +198,15 @@ describe("read_file", () => {
     expect((await refusal(call("read_file", {}))).message).toContain("path is required");
   });
 
+  it("points at dev_logs when a tool reads the dev-server log as a file (#287)", async () => {
+    for (const [name, args] of [
+      ["read_file", { path: ".facilis/logs/dev.log" }],
+      ["list_files", { dir: ".facilis/logs" }],
+    ] as const) {
+      expect((await refusal(call(name, args))).message).toContain("dev_logs");
+    }
+  });
+
   it("keeps locale labels readable so a whole-file write can round-trip them", async () => {
     const catalog = (await call<{ content: string }>("read_file", { path: "locales/en.json" }))
       .content;

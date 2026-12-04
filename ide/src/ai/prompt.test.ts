@@ -252,9 +252,18 @@ describe("buildSystemPrompt with the PTC runtime", () => {
     ]) {
       expect(prompt).toContain(token);
     }
-    expect(buildSystemPrompt(context({ tools: TOOLS }))).not.toContain(
-      "## The dev server's own output (dev_logs)",
+    // #287: the line lives in the tool list itself, next to the read tools, so the model sees
+    // that the dev log is a tool before it reaches for the file tree.
+    const hint =
+      "- dev_logs reads the dev server's output; the `.facilis/` tree is not readable as files.";
+    expect(prompt).toContain(hint);
+    expect(prompt.indexOf(hint)).toBeGreaterThan(prompt.indexOf("Tools:"));
+    expect(prompt.indexOf(hint)).toBeLessThan(
+      prompt.indexOf("## The dev server's own output (dev_logs)"),
     );
+    const without = buildSystemPrompt(context({ tools: TOOLS }));
+    expect(without).not.toContain("## The dev server's own output (dev_logs)");
+    expect(without).not.toContain("the `.facilis/` tree is not readable as files");
   });
 
   it("teaches how to get past the app's own login", () => {

@@ -61,6 +61,15 @@ export function isReadablePath(path: string): boolean {
   return isSafeProjectPath(path) && !isExcludedPath(path);
 }
 
+/**
+ * `.facilis/logs` is IDE state with a tool of its own (#287): the model reached for the file
+ * tree and spent a call on a refusal that never said where the dev server's output lives.
+ */
+function isDevLogPath(path: string): boolean {
+  const [root, area] = path.split("/");
+  return root === ".facilis" && area === "logs";
+}
+
 /** Refuse a path before any VFS access; the error kind is `capability` (a policy refusal,
  * not a bug), which the runner reports to the model as data. */
 export function assertReadablePath(path: string): void {
@@ -71,7 +80,11 @@ export function assertReadablePath(path: string): void {
     );
   }
   if (isExcludedPath(path)) {
-    throw new PtcToolError("capability", "path is excluded from tool reads: " + path);
+    // Name the tool that exists for this output, so the correcting turn does not retry the tree.
+    const hint = isDevLogPath(path)
+      ? " (use the dev_logs tool: it reads the dev server's output)"
+      : "";
+    throw new PtcToolError("capability", "path is excluded from tool reads: " + path + hint);
   }
 }
 
