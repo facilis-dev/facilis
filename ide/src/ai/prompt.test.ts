@@ -65,7 +65,7 @@ describe("SYSTEM_PROMPT", () => {
       "ctx.runtime.<key>",
       "never ask for it in the chat",
       "environment panel",
-      "O-022",
+      "Vivari #7",
     ]) {
       expect(SYSTEM_PROMPT).toContain(token);
     }

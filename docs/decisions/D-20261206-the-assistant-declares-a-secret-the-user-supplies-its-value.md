@@ -12,12 +12,15 @@ handoff was never mentioned, and the one instruction the model had reads as "you
 with a key at all". The rules had also drifted from D-224: `process.env` in project code is the
 `no-direct-env` warning, and `publicConfig()` replaced `import.meta.env` for client values.
 
-The first version of this change told users to put the value in the project's `.env`. Booting
-the IDE disproved it: Nitro's dev dotenv loader calls `node:util.parseEnv`, which the
-WebContainer's Node runtime does not implement, so a `.env` at the project root kills the dev
-server (`TypeError: …parseEnv is not a function` in `readEnvFile → loadDotenv → setupDotenv`).
-The file is fine on Node outside the IDE; inside it, the value has to be in the environment of
-the dev-server process, and the IDE has no environment panel. O-022 records that gap.
+The value belongs in the project's `.env`. In the IDE it cannot go there yet: the
+WebContainer's Node exposes `node:util.parseEnv` as a non-function, and Nitro's dev dotenv
+loader calls it, so a `.env` at the project root kills the dev server (`TypeError: …parseEnv is
+not a function` in `readEnvFile → loadDotenv → setupDotenv`). That is a runtime gap in the VM,
+not something Facilis can paper over without re-implementing Nitro's env loading, so it is filed
+as [Vivari #7](https://github.com/kele23/vivari/issues/7) and tracked here as O-022. Until it is
+fixed the value goes in the environment of the dev-server process — the run shell; the IDE has no
+environment panel — and `.env` is the flow the docs and the assistant return to once the runtime
+provides a callable `parseEnv`.
 
 **Decision.** The secret model is documented once, in [SECRETS.md](../SECRETS.md), and the
 assistant is taught the handoff in the system prompt:
@@ -25,11 +28,12 @@ assistant is taught the handoff in the system prompt:
 - **The declaration is code, the value is environment.** A credential is a `runtime` key
   declared `{ secret: true }` in `facilis.config.ts`; its environment variable is `FACILIS_` +
   UPPER_SNAKE(key). Nothing secret is ever a `public` key.
-- **In the IDE the user supplies the value to the dev server.** The assistant tells the user —
-  in the turn's message, in their language — the exact line to type in the terminal:
-  `FACILIS_<KEY>=<value> npm run dev`. It never suggests a `.env` in the IDE (it stops the
-  server) and never points at an environment panel (there is none). The Run button does not
-  carry the variables; that is the accepted limitation until O-022.
+- **In the IDE the user supplies the value to the dev server.** The target is the project's
+  `.env`; while Vivari #7 is open the assistant tells the user — in the turn's message, in their
+  language — the exact line to type in the terminal: `FACILIS_<KEY>=<value> npm run dev`. It
+  never points at an environment panel (there is none) and never asks the user to put the value
+  in a committed file. The Run button does not carry the variables; that is the accepted
+  limitation until the runtime fix lands.
 - **Outside the IDE** the same variable comes from `.env` / `.env.local` (the dev server on
   Node loads them) or, in production, from the operator's environment.
 - **The assistant never handles the value.** It does not ask for it in the chat, does not write
