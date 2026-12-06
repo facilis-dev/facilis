@@ -18,7 +18,7 @@ import { loadGitIdentity, saveGitIdentity } from "@/vv/git-config";
 import { normalizeGitToken, providerForInput } from "@/vv/git-provider";
 import { ProjectPublish, type PushPlan } from "@/vv/project-publish";
 import { publishSession } from "@/vv/publish-session";
-import { githubSessionToken } from "@/vv/github-oauth";
+import { githubSessionToken, subscribeGitHubSession } from "@/vv/github-oauth";
 import { FormError } from "./FormError";
 import { GitHubSignIn } from "./GitHubSignIn";
 import { PushRemoteFields } from "./PushRemoteFields";
@@ -67,6 +67,7 @@ export function PushRemoteDialog() {
   const [plan, setPlan] = useState<PushPlan | null>(null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState<"idle" | "planning" | "publishing">("idle");
+  const sessionToken = useSyncExternalStore(subscribeGitHubSession, githubSessionToken);
   const [progress, setProgress] = useState<{ label: string; done: number; total: number } | null>(
     null,
   );
@@ -94,8 +95,11 @@ export function PushRemoteDialog() {
 
   const root = snap.workspaceFolders.find((f) => f.id === snap.activeFolderId)?.rootPath ?? null;
   const folderName = root === null ? null : folderLabelOf(root);
-  // An empty field falls back to the tab's GitHub sign-in (D-082).
-  const effectiveToken = token.trim() !== "" ? token.trim() : (githubSessionToken() ?? "");
+  // An empty field falls back to the tab's GitHub sign-in (D-082), but a bare owner/repo is
+  // GitHub (providerForInput): the token is never sent to a host it cannot authenticate.
+  const provider = providerForInput(repository.trim());
+  const effectiveToken =
+    token.trim() !== "" ? token.trim() : provider === "github" ? (sessionToken ?? "") : "";
   const blocked = !pushAllowed(deployment)
     ? t("push.disabled")
     : root === null
@@ -249,6 +253,7 @@ export function PushRemoteDialog() {
               }}
             />
           }
+          signedIn={sessionToken !== null && provider === "github"}
           repository={repository}
           token={token}
           tokenInvalid={tokenInvalid}

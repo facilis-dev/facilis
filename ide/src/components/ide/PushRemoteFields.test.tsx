@@ -9,6 +9,7 @@ const noop = () => {};
 
 function props(overrides: Partial<PushRemoteFieldsProps> = {}): PushRemoteFieldsProps {
   return {
+    signedIn: false,
     repository: "owner/repo",
     token: "not-a-token",
     tokenInvalid: true,
@@ -55,5 +56,16 @@ describe("PushRemoteFields", () => {
     expect(tokenInput(html)).not.toContain("aria-describedby");
     expect(tokenInput(html)).not.toContain('aria-invalid="');
     expect(html).not.toContain(t("push.tokenInvalid"));
+  });
+
+  it("drops the token field when the tab is already signed in", () => {
+    const html = renderToStaticMarkup(
+      <PushRemoteFields
+        {...props({ signedIn: true, token: "", tokenInvalid: false, signIn: <span>session</span> })}
+      />,
+    );
+    expect(html).not.toContain('type="password"');
+    expect(html).toContain(t("push.sessionHint"));
+    expect(html).toContain(t("push.repository"));
   });
 });

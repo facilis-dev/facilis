@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Loader from "~icons/lucide/loader-circle";
 import { Button } from "@/components/ui/button";
 import { t, type MessageKey } from "@/i18n";
@@ -9,6 +9,7 @@ import {
   githubSessionToken,
   setGitHubSessionToken,
   signInWithGitHub,
+  subscribeGitHubSession,
   type GitHubDeviceCode,
 } from "@/vv/github-oauth";
 import { FormError } from "./FormError";
@@ -39,7 +40,13 @@ export function GitHubSignIn(props: {
   const [phase, setPhase] = useState<"idle" | "starting" | "waiting" | "error">("idle");
   const [deviceCode, setDeviceCode] = useState<GitHubDeviceCode | null>(null);
   const [errorKey, setErrorKey] = useState<MessageKey>("github.invalid");
-  const [signedIn, setSignedIn] = useState(() => githubSessionToken() !== null);
+  // The session is shared with the dialogs: whether this tab is signed in must not depend
+  // on which component happened to mount first.
+  const sessionToken = useSyncExternalStore(
+    subscribeGitHubSession,
+    githubSessionToken,
+    githubSessionToken,
+  );
   const [copied, setCopied] = useState(false);
   const controller = useRef<AbortController | null>(null);
 
@@ -66,8 +73,13 @@ export function GitHubSignIn(props: {
           setPhase("waiting");
         },
       });
+      // Cancel can win the race with the last poll: a dismissed sign-in stores nothing.
+      if (abort.signal.aborted) {
+        setPhase("idle");
+        setDeviceCode(null);
+        return;
+      }
       setGitHubSessionToken(token);
-      setSignedIn(true);
       setPhase("idle");
       setDeviceCode(null);
       props.onToken(token);
@@ -108,11 +120,10 @@ export function GitHubSignIn(props: {
 
   const signOut = () => {
     setGitHubSessionToken(null);
-    setSignedIn(false);
     props.onToken(null);
   };
 
-  if (signedIn) {
+  if (sessionToken !== null) {
     return (
       <div className="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1.5">
         <span className="text-xs text-muted-foreground">{t("github.signedIn")}</span>

@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Input } from "@/components/ui/input";
 import { t, type MessageKey } from "@/i18n";
 import { deployment, githubOAuthClientId } from "@/deploy/current";
 import { proxyBase } from "@/vv/git-remote";
+import { githubSessionToken, subscribeGitHubSession } from "@/vv/github-oauth";
 import { GIT_PROVIDERS, type GitAuthTarget, type GitProvider } from "@/vv/git-provider";
 import { GitHubSignIn } from "./GitHubSignIn";
 import { TokenHelp } from "./TokenHelp";
@@ -75,6 +76,13 @@ export function GitAuthPanel(props: {
 }) {
   const [tokenFallback, setTokenFallback] = useState(false);
   const [passwordMode, setPasswordMode] = useState(false);
+  // The token branch below still needs a credential for its host; the hint explains why
+  // the GitHub session in this tab does not cover it.
+  const sessionToken = useSyncExternalStore(
+    subscribeGitHubSession,
+    githubSessionToken,
+    githubSessionToken,
+  );
   const targetKind = props.target?.kind ?? null;
   const write = props.write === true;
   const tokenHint: MessageKey = write ? "gitAuth.tokenHintWrite" : "gitAuth.tokenHint";
@@ -146,6 +154,9 @@ export function GitAuthPanel(props: {
 
   return (
     <div className="flex flex-col gap-2">
+      {sessionToken !== null && (
+        <p className="text-xs text-muted-foreground">{t("gitAuth.sessionOtherHost")}</p>
+      )}
       <label className="flex flex-col gap-1.5">
         <span className="text-xs font-medium text-muted-foreground">
           {t(passwordMode ? "gitAuth.passwordLabel" : "gitAuth.tokenLabel")}

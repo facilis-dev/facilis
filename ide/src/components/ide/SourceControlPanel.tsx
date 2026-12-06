@@ -30,7 +30,7 @@ import { Panel, baseName } from "./SourceControlParts";
 import { RepoSection } from "./SourceControlRepoSection";
 
 export function SourceControlPanel() {
-  const { c } = useIde();
+  const { c, snap: ideSnap } = useIde();
   const scm = c.scm;
   const snap = useSyncExternalStore(scm.subscribe, scm.getSnapshot);
   // The generator uses the chat's configured model, so the control follows that same state.
@@ -103,6 +103,9 @@ export function SourceControlPanel() {
   // Single repo → skip the outer collapse chrome and show it expanded, so the
   // common case stays as compact as before.
   const single = snap.repos.length === 1;
+  const activeRoot = ideSnap.workspaceFolders.find(
+    (folder) => folder.id === ideSnap.activeFolderId,
+  )?.rootPath;
 
   return (
     <Panel>
@@ -112,6 +115,7 @@ export function SourceControlPanel() {
             key={repo.root}
             repo={repo}
             scm={scm}
+            active={repo.root === activeRoot}
             collapsible={!single}
             collapsed={collapsed.has(repo.root)}
             onToggle={() => toggleCollapse(repo.root)}

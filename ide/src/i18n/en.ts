@@ -181,6 +181,7 @@ export const en = {
   "push.tokenHint":
     "Needs write access (GitHub Contents write, GitLab write_repository, Gitea write:repository). Used for this publish and never stored.",
   "push.tokenInvalid": "That does not look like a valid token.",
+  "push.sessionHint": "This publish uses the GitHub session in this tab.",
   "push.branch": "Branch",
   "push.branchPlaceholder": "main",
   "push.branchHint": "Leave empty to use the repository's default branch.",

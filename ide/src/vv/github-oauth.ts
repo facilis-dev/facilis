@@ -193,6 +193,9 @@ export async function signInWithGitHub(options: GitHubSignInOptions): Promise<st
     const payload = await readPayload(response);
     const token = text(payload.access_token);
     if (token !== "") {
+      // A cancellation that lands with the response still wins: a dismissed prompt must
+      // never leave a token the caller would then silently use.
+      if (signal?.aborted) throw new GitHubOAuthError("cancelled");
       // The same shape normalizeGitToken accepts; anything else cannot be a header.
       if (token.length > 255 || /\s/.test(token)) throw new GitHubOAuthError("invalid");
       return token;
@@ -212,13 +215,27 @@ export async function signInWithGitHub(options: GitHubSignInOptions): Promise<st
 // ── session token (memory only, per tab) ────────────────────────────────────
 
 let sessionToken: string | null = null;
+const sessionListeners = new Set<() => void>();
 
 /** The token signed in during this page's lifetime, or null. */
 export function githubSessionToken(): string | null {
   return sessionToken;
 }
 
+/**
+ * Observe the session token (D-082). Every auth surface reads the same value: one
+ * component signing in or out must not leave another one asking for credentials.
+ */
+export function subscribeGitHubSession(listener: () => void): () => void {
+  sessionListeners.add(listener);
+  return () => {
+    sessionListeners.delete(listener);
+  };
+}
+
 /** Keep the token in memory for the tab; never write it to storage. */
 export function setGitHubSessionToken(token: string | null): void {
+  if (sessionToken === token) return;
   sessionToken = token;
+  for (const listener of sessionListeners) listener();
 }

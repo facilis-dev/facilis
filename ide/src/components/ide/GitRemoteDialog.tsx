@@ -15,7 +15,7 @@ import { useIde } from "./useIde";
 import { t, type MessageKey } from "@/i18n";
 import type { Credentials } from "@/vv/git-remote";
 import { gitRemoteUi } from "@/vv/git-remote-ui";
-import { githubSessionToken } from "@/vv/github-oauth";
+import { githubSessionToken, subscribeGitHubSession } from "@/vv/github-oauth";
 import { gitAuthTarget, hostOfGitInput } from "@/vv/git-provider";
 import { BusyStatus } from "./BusyStatus";
 import { FormError } from "./FormError";
@@ -43,6 +43,11 @@ export function GitRemoteDialog() {
   const { c, snap } = useIde();
   const { open } = useSyncExternalStore(gitRemoteUi.subscribe, gitRemoteUi.getSnapshot);
   const state = useSyncExternalStore(c.gitRemote.subscribe, c.gitRemote.getSnapshot);
+  const sessionToken = useSyncExternalStore(
+    subscribeGitHubSession,
+    githubSessionToken,
+    githubSessionToken,
+  );
   const [remote, setRemote] = useState("");
   const [edited, setEdited] = useState(false);
   const [token, setToken] = useState("");
@@ -87,13 +92,15 @@ export function GitRemoteDialog() {
     state.ahead === 0 && state.behind === 0
       ? t("gitRemote.upToDate")
       : t("gitRemote.aheadBehind", { ahead: state.ahead, behind: state.behind });
-  // A field left empty falls back to the tab's GitHub sign-in (D-082). Operations
-  // keep clearing the field, so the token itself is never shown after use.
-  const effectiveToken = token.trim() !== "" ? token.trim() : (githubSessionToken() ?? "");
   // The typed URL names the host first (the flow is URL → provider → auth); the saved
   // remote stands in until the field is filled. GitHub takes the device flow, the rest a token.
   const authSource = remote.trim() !== "" ? remote : (state.url ?? "");
   const authTarget = gitAuthTarget(authSource);
+  // A field left empty falls back to the tab's GitHub sign-in (D-082) only for a GitHub
+  // target: that token authenticates no other host. Operations keep clearing the field,
+  // so the token itself is never shown after use.
+  const effectiveToken =
+    token.trim() !== "" ? token.trim() : authTarget?.kind === "github" ? (sessionToken ?? "") : "";
   const authHost = hostOfGitInput(authSource);
   const credentials = (): Credentials | undefined => {
     if (effectiveToken === "") return undefined;

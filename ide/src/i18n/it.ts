@@ -180,6 +180,7 @@ export const it: Partial<Record<MessageKey, string>> = {
   "push.tokenHint":
     "Serve l'accesso in scrittura (GitHub Contents write, GitLab write_repository, Gitea write:repository). Usato per questa pubblicazione e mai salvato.",
   "push.tokenInvalid": "Non sembra un token valido.",
+  "push.sessionHint": "Questa pubblicazione usa la sessione GitHub di questa scheda.",
   "push.branch": "Branch",
   "push.branchPlaceholder": "main",
   "push.branchHint": "Lascia vuoto per usare il branch predefinito del repository.",
