@@ -26,7 +26,6 @@ import { useProjectGraphEscape } from "./useProjectGraphEscape";
 import { useProjectGraphFocus } from "./useProjectGraphFocus";
 import { useProjectGraphLayout } from "./useProjectGraphLayout";
 import { useProjectGraphNotes } from "./use-project-graph-notes";
-import { useProjectGraphRichCard } from "./use-project-graph-rich-card";
 import { useProjectGraphSearchJump } from "./useProjectGraphSearchJump";
 import { useProjectGraphLens } from "./use-project-graph-lens";
 import { useProjectGraphSources } from "./use-project-graph-sources";
@@ -113,14 +112,6 @@ export function ProjectGraphPanel() {
     setDrawerOpen(id !== null);
   }, []);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
-  // The rich card is view state only; it closes when the selection leaves its node.
-  const richCard = useProjectGraphRichCard({
-    selectedNodeId,
-    view,
-    details,
-    nodeLabel,
-    onSelectNode: selectNode,
-  });
   const clearSelection = useCallback(() => {
     setSelectedNodeId(null);
     setDrawerOpen(false);
@@ -158,8 +149,6 @@ export function ProjectGraphPanel() {
     onExitFullscreen: exitFullscreen,
     focusActive: focus !== null,
     onClearFocus: clearGraphFocus,
-    richCardOpen: richCard.card !== null,
-    onCloseRichCard: richCard.close,
     drawerOpen,
     onCloseDrawer: closeDrawer,
     selectedNodeId,
@@ -189,7 +178,6 @@ export function ProjectGraphPanel() {
         mode={mode}
         selectedNodeId={selectedNodeId}
         drawerOpen={drawerOpen}
-        richCard={richCard.card}
         jump={jump}
         lens={lensHighlightValue}
         savedPositions={layout.nodes}
@@ -198,7 +186,6 @@ export function ProjectGraphPanel() {
         noteState={noteState}
         onModeChange={changeMode}
         onSelectNode={handleSelectNode}
-        onOpenRichCard={richCard.open}
         onMoveNode={graph.moveNode}
         onViewportChange={graph.changeViewport}
       />

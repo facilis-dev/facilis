@@ -2,7 +2,7 @@
 // #191). The inspector reserves a right column on wide viewports and a bottom sheet on narrow
 // ones: fit, centre, the breadcrumb and the hint all read these numbers from one place, so no
 // control can overlap the drawer and fit never forgets its footprint. Pure geometry, unit-testable
-// without a DOM. The sheet breakpoint matches the rich card's sheet breakpoint (#188).
+// without a DOM. The sheet breakpoint is shared with the graph's narrow-viewport layout.
 
 import type { SurfaceRect } from "./layout.ts";
 

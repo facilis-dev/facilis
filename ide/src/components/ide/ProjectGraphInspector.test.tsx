@@ -88,9 +88,10 @@ describe("ProjectGraphInspector", () => {
     expect(diagnosis).toBeGreaterThan(scroll);
   });
 
-  it("no longer offers the floating rich card's expand button", () => {
-    expect(render()).not.toContain("Open rich card");
-    expect(render()).not.toContain("maximize");
+  it("renders only the inspector: the floating rich card is retired", () => {
+    const html = render();
+    expect(html).not.toContain("project-graph-rich-card");
+    expect(html).not.toContain("Node rich card");
   });
 
   it("puts the questions under the node's own facts and the group correction last", () => {

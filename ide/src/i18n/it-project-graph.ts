@@ -50,7 +50,7 @@ export const projectGraphIt: Partial<Record<MessageKey, string>> = {
   "projectGraph.noMatches": "Nessun nodo corrisponde alla ricerca.",
   "projectGraph.legend": "Legenda",
   "projectGraph.hint":
-    "Trascina un nodo per spostarlo, doppio clic per aprire la scheda dettagliata. Clicca un dominio per aprirlo. Scorri o pizzica per lo zoom, trascina lo sfondo per spostarti.",
+    "Trascina un nodo per spostarlo, cliccalo per aprire i dettagli. Clicca un dominio per aprirlo. Scorri o pizzica per lo zoom, trascina lo sfondo per spostarti.",
   "projectGraph.addNote": "Aggiungi nota",
   "projectGraph.noteEmpty": "Nota vuota — clicca per modificare",
   "projectGraph.noteDelete": "Elimina nota",
@@ -266,17 +266,4 @@ export const projectGraphIt: Partial<Record<MessageKey, string>> = {
   "projectGraph.surface.diag.elevated.label": "Rotta elevated",
   "projectGraph.surface.diag.shared.label": "Nodo condiviso",
   "projectGraph.surface.diag.unknown.label": "Dichiarazione unknown",
-
-  // ── on-demand rich card (issue #188) ────────────────────────────────────────
-  "projectGraph.surface.card.label": "Scheda dettagliata del nodo",
-  "projectGraph.surface.card.close": "Chiudi scheda dettagliata",
-  "projectGraph.surface.card.routes": "Route",
-  "projectGraph.surface.card.noDetails": "Dati non disponibili per questo nodo.",
-  "projectGraph.surface.card.more": "+{count} altri",
-  "projectGraph.surface.card.marker.pk": "PK",
-  "projectGraph.surface.card.marker.nn": "NN",
-  "projectGraph.surface.card.marker.uq": "UQ",
-  "projectGraph.surface.card.marker.def": "DEF",
-  "projectGraph.surface.card.marker.fk": "FK",
-  "projectGraph.surface.card.marker.unknown": "?",
 };

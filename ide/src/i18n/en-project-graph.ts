@@ -49,7 +49,7 @@ export const projectGraphEn = {
   "projectGraph.noMatches": "No node matches the search.",
   "projectGraph.legend": "Legend",
   "projectGraph.hint":
-    "Drag a node to move it, double-click to open its rich card. Click a domain to drill down. Scroll or pinch to zoom, drag the pane to pan.",
+    "Drag a node to move it, click it to open its details. Click a domain to drill down. Scroll or pinch to zoom, drag the pane to pan.",
   "projectGraph.addNote": "Add note",
   "projectGraph.noteEmpty": "Empty note — click to edit",
   "projectGraph.noteDelete": "Delete note",
@@ -264,17 +264,4 @@ export const projectGraphEn = {
   "projectGraph.surface.diag.elevated.label": "Elevated route",
   "projectGraph.surface.diag.shared.label": "Shared node",
   "projectGraph.surface.diag.unknown.label": "Unknown declaration",
-
-  // ── on-demand rich card (issue #188) ────────────────────────────────────────
-  "projectGraph.surface.card.label": "Node rich card",
-  "projectGraph.surface.card.close": "Close rich card",
-  "projectGraph.surface.card.routes": "Routes",
-  "projectGraph.surface.card.noDetails": "Facts unavailable for this node.",
-  "projectGraph.surface.card.more": "+{count} more",
-  "projectGraph.surface.card.marker.pk": "PK",
-  "projectGraph.surface.card.marker.nn": "NN",
-  "projectGraph.surface.card.marker.uq": "UQ",
-  "projectGraph.surface.card.marker.def": "DEF",
-  "projectGraph.surface.card.marker.fk": "FK",
-  "projectGraph.surface.card.marker.unknown": "?",
 } as const;
