@@ -1,5 +1,5 @@
-// Escape-ladder regression tests (issues #187/#188): one press does one thing, and the rich
-// card closes before the drawer without swallowing the rest of the ladder.
+// Escape-ladder regression tests (issues #187): one press does one thing, and every layer keeps
+// its place without swallowing the rest of the ladder.
 
 import { describe, expect, it } from "vitest";
 import { resolveEscapeAction, type EscapeLadderState } from "./project-graph-escape.ts";
@@ -9,7 +9,6 @@ const BASE: EscapeLadderState = {
   fullscreen: false,
   typing: false,
   focusActive: false,
-  richCardOpen: false,
   drawerOpen: false,
   selectedNodeId: null,
   lensActive: false,
@@ -40,17 +39,6 @@ describe("resolveEscapeAction", () => {
     expect(resolveEscapeAction({ ...BASE, lensActive: true, selectedNodeId: "table:todos" })).toBe(
       "clear-selection",
     );
-  });
-
-  it("closes the rich card before the drawer and selection", () => {
-    expect(
-      resolveEscapeAction({
-        ...BASE,
-        richCardOpen: true,
-        drawerOpen: true,
-        selectedNodeId: "table:todos",
-      }),
-    ).toBe("close-rich-card");
   });
 
   it("does not steal Escape from a typing target unless fullscreen is the only way out", () => {

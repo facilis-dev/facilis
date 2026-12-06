@@ -24,11 +24,9 @@ import {
 import { ProjectGraphNodeRail } from "./ProjectGraphNodeRail";
 import { ProjectGraphNotesLayer } from "./ProjectGraphNotesLayer";
 import { ProjectGraphSurfaceChrome } from "./ProjectGraphSurfaceChrome";
-import type { RichCardRequest } from "./ProjectGraphRichCard";
 import { useGraphSurfaceCamera, type SurfaceSize } from "./use-graph-surface-camera";
 import { useGraphSurfaceKeyboard } from "./use-graph-surface-keyboard";
 import { useGraphSurfaceRender } from "./use-graph-surface-render";
-import { useGraphSurfaceCard } from "./use-graph-surface-card";
 import { useGraphSurfaceInteractions } from "./use-graph-surface-interactions";
 import { useGraphSurfaceNotes } from "./use-graph-surface-notes";
 import { useNarrowViewport } from "./use-narrow-viewport";
@@ -48,7 +46,6 @@ export function ProjectGraphSurface({
   mode,
   selectedNodeId,
   drawerOpen,
-  richCard,
   jump,
   lens,
   savedPositions,
@@ -57,7 +54,6 @@ export function ProjectGraphSurface({
   noteState,
   onModeChange,
   onSelectNode,
-  onOpenRichCard,
   onMoveNode,
   onViewportChange,
 }: {
@@ -67,7 +63,6 @@ export function ProjectGraphSurface({
   mode: ProjectGraphMode;
   selectedNodeId: string | null;
   drawerOpen: boolean;
-  richCard: RichCardRequest | null;
   jump: GraphJumpRequest | null;
   /** The active lens highlight (draw state only; never a layout input). */
   lens: GraphLensHighlight | null;
@@ -78,7 +73,6 @@ export function ProjectGraphSurface({
   noteState: ProjectGraphNoteState;
   onModeChange: (mode: ProjectGraphMode) => void;
   onSelectNode: (id: string | null) => void;
-  onOpenRichCard: (id: string) => void;
   onMoveNode: (id: string, position: GraphPosition) => void;
   onViewportChange: (viewport: GraphViewport) => void;
 }) {
@@ -136,10 +130,6 @@ export function ProjectGraphSurface({
     };
     dirtyRef.current = true;
   }, [selectedNodeId, search, scene, lens]);
-  useEffect(() => {
-    dirtyRef.current = true;
-  }, [scene, richCard]);
-
   const modeKey = mode.kind === "overview" ? "overview" : "detail:" + mode.domain;
   const { cameraRef, fitNow, restoreOrFit, centerOn, noteGestureEnd, scheduleViewportPersist } =
     useGraphSurfaceCamera({
@@ -163,18 +153,6 @@ export function ProjectGraphSurface({
     fitNow,
     scheduleViewportPersist,
   });
-  // The rich card is placed from the draw loop (pan/zoom) and re-measured on open/resize.
-  const {
-    cardRef,
-    layout: richCardLayout,
-    position: positionRichCard,
-  } = useGraphSurfaceCard({
-    sceneRef,
-    cameraRef,
-    sizeRef,
-    nodeId: richCard?.nodeId ?? null,
-  });
-
   // The notes overlay reads the same camera/insets as the canvas and places its cards from
   // the draw loop; the DOM never re-renders per frame (issue #194).
   const getInsets = useCallback(
@@ -219,7 +197,6 @@ export function ProjectGraphSurface({
     uiRef,
     restoreOrFit,
     scheduleViewportPersist,
-    positionRichCard,
     positionNotes,
     getInsets,
   });
@@ -236,7 +213,6 @@ export function ProjectGraphSurface({
     dirtyRef,
     hoverRef,
     onSelectNode,
-    onOpenRichCard,
     onMoveNode,
     onModeChange,
     onGestureEnd: noteGestureEnd,
@@ -272,11 +248,6 @@ export function ProjectGraphSurface({
         onDeleteNote={noteState.deleteNote}
         onMoveNote={noteState.moveNote}
       />
-      {richCard !== null && (
-        <div className="pointer-events-none absolute inset-0 z-30">
-          {richCard.render(richCardLayout, cardRef)}
-        </div>
-      )}
       <ProjectGraphNodeRail
         nodes={view.nodes}
         domains={domains}

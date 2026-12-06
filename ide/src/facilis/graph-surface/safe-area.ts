@@ -2,7 +2,7 @@
 // #191). The inspector reserves a right column on wide viewports and a bottom sheet on narrow
 // ones: fit, centre, the breadcrumb and the hint all read these numbers from one place, so no
 // control can overlap the drawer and fit never forgets its footprint. Pure geometry, unit-testable
-// without a DOM. The sheet breakpoint matches the rich card's sheet breakpoint (#188).
+// without a DOM. The sheet breakpoint is shared with the graph's narrow-viewport layout.
 
 import type { SurfaceRect } from "./layout.ts";
 
@@ -16,15 +16,12 @@ export const DRAWER_TOP = 48;
 export const HUD_GAP = 8;
 /** Breadcrumb row: top gap + one text-xs line with its border. */
 export const HUD_BREADCRUMB_HEIGHT = 30;
-/** The lens switcher row starts under the breadcrumb (Tailwind `top-12`). */
-export const HUD_LENS_BAR_TOP = 48;
-/** The collapsed lens switcher: p-1 + one line of Q&A chips. */
-export const HUD_LENS_BAR_HEIGHT = 32;
 /**
- * The top HUD footprint fit/centre must clear: the breadcrumb AND the lens switcher row, plus a
- * gap before the first card. A domain card under the switcher is the #144 overlap class.
+ * The top HUD footprint fit/centre must clear: the breadcrumb plus a gap before the first card.
+ * The lens switcher moved to a right-hand rail, so it no longer reserves a top row; a
+ * domain card under the breadcrumb is still the #144 overlap class.
  */
-export const HUD_TOP_INSET = HUD_LENS_BAR_TOP + HUD_LENS_BAR_HEIGHT + HUD_GAP;
+export const HUD_TOP_INSET = HUD_GAP + HUD_BREADCRUMB_HEIGHT + HUD_GAP;
 /** Below this viewport width the inspector is a bottom sheet, not a side column. */
 export const DRAWER_SHEET_BREAKPOINT = 640;
 /** The sheet fills at most this fraction of the surface height (it scrolls inside). */
@@ -122,8 +119,6 @@ export function drawerGeometry(width: number, height: number, drawerOpen: boolea
 
 export interface HudLayout {
   readonly breadcrumb: SurfaceRect;
-  /** The collapsed lens switcher row under the breadcrumb. */
-  readonly lensBar: SurfaceRect;
   readonly hint: SurfaceRect;
   /** null when the drawer is closed. */
   readonly drawer: SurfaceRect | null;
@@ -149,12 +144,6 @@ export function hudLayout(width: number, height: number, drawerOpen: boolean): H
       y: HUD_GAP,
       w: Math.max(0, Math.min(260, leftLimit)),
       h: HUD_BREADCRUMB_HEIGHT,
-    },
-    lensBar: {
-      x: HUD_GAP,
-      y: HUD_LENS_BAR_TOP,
-      w: Math.max(0, Math.min(448, leftLimit)),
-      h: HUD_LENS_BAR_HEIGHT,
     },
     hint: { x: HUD_GAP, y: hintY, w: Math.max(0, Math.min(320, leftLimit)), h: HINT_HEIGHT },
     drawer,

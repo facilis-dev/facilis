@@ -27,7 +27,6 @@ export function useGraphSurfaceRender({
   uiRef,
   restoreOrFit,
   scheduleViewportPersist,
-  positionRichCard,
   positionNotes,
   getInsets,
 }: {
@@ -40,7 +39,6 @@ export function useGraphSurfaceRender({
   uiRef: RefObject<SurfaceInteraction>;
   restoreOrFit: () => void;
   scheduleViewportPersist: () => void;
-  positionRichCard: () => void;
   /** The notes overlay follows the same camera frame without a React render (issue #194). */
   positionNotes: () => void;
   /** Read live: the HUD/drawer insets change with the mode and the sheet, not per frame. */
@@ -95,7 +93,6 @@ export function useGraphSurfaceRender({
           sizeRef.current,
           getInsetsRef.current(),
         );
-        positionRichCard();
         positionNotes();
       },
       requestFrame: (callback) => requestAnimationFrame(callback),
@@ -130,7 +127,6 @@ export function useGraphSurfaceRender({
     uiRef,
     restoreOrFit,
     scheduleViewportPersist,
-    positionRichCard,
     positionNotes,
   ]);
 }

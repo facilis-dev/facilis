@@ -2,9 +2,8 @@
 // layout and the kind switch; the facts, the source snippet and the styling primitives live in
 // the per-kind section modules, so no one file grows past the limit as sections are added.
 
-import Maximize2 from "~icons/lucide/maximize-2";
 import X from "~icons/lucide/x";
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import type { GraphDiagnostic, GraphEdge, PrerenderEligibilityFact } from "@facilis.dev/analyze";
 import { Button } from "@/components/ui/button";
 import { t, type MessageKey } from "@/i18n";
@@ -27,7 +26,8 @@ export interface ProjectGraphInspectorProps {
   sources: ReadonlyMap<string, string>;
   nodeLabel: (id: string) => string | null;
   onClose: () => void;
-  onExpand: () => void;
+  /** The selected node's analyzer/state callout, scrolled with the sections. */
+  diagnosis?: ReactNode;
   onOpenFileAt: (file: string, line: number) => void;
   onOpenPreview: (path: string) => void;
   onSelectNode: (id: string) => void;
@@ -56,7 +56,7 @@ export function ProjectGraphInspector({
   sources,
   nodeLabel,
   onClose,
-  onExpand,
+  diagnosis,
   onOpenFileAt,
   onOpenPreview,
   onSelectNode,
@@ -88,7 +88,7 @@ export function ProjectGraphInspector({
   return (
     <aside
       data-testid="project-graph-inspector"
-      className="flex h-full w-full min-h-0 flex-col bg-sidebar text-xs"
+      className="flex min-h-0 w-full flex-1 flex-col bg-sidebar text-xs"
     >
       {/* The drawer's dialog focus lands here on open, so the status line announces which node
           the inspector is now showing to every screen reader (issue #216). */}
@@ -105,15 +105,6 @@ export function ProjectGraphInspector({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={t("projectGraph.surface.card.open")}
-          title={t("projectGraph.surface.card.open")}
-          onClick={onExpand}
-        >
-          <Maximize2 />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
           aria-label={t("projectGraph.closeDetails")}
           title={t("projectGraph.closeDetails")}
           onClick={onClose}
@@ -122,21 +113,7 @@ export function ProjectGraphInspector({
         </Button>
       </div>
       <div className="min-h-0 flex-1 space-y-2 overflow-auto p-2">
-        <ProjectGraphGroupControl
-          nodeId={node.id}
-          assignment={assignment}
-          groups={groupNames}
-          onSetGroup={onSetGroup}
-        />
-        <ProjectGraphAnswers
-          node={node}
-          view={view}
-          details={detailsMap}
-          diagnostics={diagnostics}
-          groups={groups}
-          onNavigateNode={onNavigateNode}
-          onOpenFileAt={onOpenFileAt}
-        />
+        {diagnosis}
         {node.data.kind === "route" && (
           <ProjectGraphRouteDetails
             {...shared}
@@ -173,6 +150,23 @@ export function ProjectGraphInspector({
             details={details?.kind === "workflow" ? details.workflow : null}
           />
         )}
+        {/* The questions come after the node's own facts, so "Static DB usage" is read first
+            The group control is last: it is a rare correction, not a primary section. */}
+        <ProjectGraphAnswers
+          node={node}
+          view={view}
+          details={detailsMap}
+          diagnostics={diagnostics}
+          groups={groups}
+          onNavigateNode={onNavigateNode}
+          onOpenFileAt={onOpenFileAt}
+        />
+        <ProjectGraphGroupControl
+          nodeId={node.id}
+          assignment={assignment}
+          groups={groupNames}
+          onSetGroup={onSetGroup}
+        />
       </div>
     </aside>
   );

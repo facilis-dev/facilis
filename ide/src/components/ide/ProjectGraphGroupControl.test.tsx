@@ -1,6 +1,6 @@
-// Static-render tests for the inspector's feature-group control (issue #194 follow-up): the
-// rule and its evidence are visible, existing groups are suggested, and the automatic reset is
-// offered only when the node is actually pinned.
+// Static-render tests for the inspector's feature-group control (#194): the rule and its
+// evidence stay visible, while the editor itself moves behind a button (a modal, not a datalist
+// over the sections below it).
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -36,24 +36,14 @@ describe("ProjectGraphGroupControl", () => {
     expect(html).toContain(">auth<");
     expect(html).toContain(t("projectGraph.group.reason.routePath"));
     expect(html).toContain("/api/auth/login");
-    expect(html).toContain('aria-label="' + t("projectGraph.group.label") + '"');
-    expect(html).toContain(t("projectGraph.group.apply"));
-    expect(html).toContain(t("projectGraph.group.reset"));
-    expect(html).toContain('value="auth"');
   });
 
-  it("offers the existing groups as datalist suggestions", () => {
+  it("opens the editor from a button instead of an inline datalist", () => {
     const html = render({ group: "core", reason: "core", evidence: null });
-    expect(html).toContain('value="auth"');
-    expect(html).toContain('value="todos"');
-    expect(html).toContain(t("projectGraph.group.reason.core"));
-  });
-
-  it("enables reset only on a manual override", () => {
-    const automatic = render({ group: "auth", reason: "route-path", evidence: "/api/auth/login" });
-    expect(automatic).toContain('disabled=""');
-    const pinned = render({ group: "auth", reason: "override", evidence: null });
-    expect(pinned).toContain(t("projectGraph.group.reason.override"));
-    expect(pinned).not.toContain('disabled=""');
+    expect(html).toContain('data-testid="project-graph-group-change"');
+    expect(html).toContain(t("projectGraph.group.change"));
+    expect(html).toContain('aria-haspopup="dialog"');
+    expect(html).not.toContain("<datalist");
+    expect(html).not.toContain(t("projectGraph.group.apply"));
   });
 });
