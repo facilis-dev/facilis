@@ -46,9 +46,15 @@ The declaration is checked at boot:
 
 ## Supplying the value in the IDE (development)
 
-The value has to be in the environment of the process that runs the app. The IDE has **no
-environment panel**, and it must not be a `.env` file in the project root either — see the
-limitation below. The supported route is the run shell:
+The value belongs in the project's **`.env`**: the template's `.gitignore` already excludes it,
+the dev server loads it at boot, and nothing reaches a commit. That is the whole flow — create
+`.env` from `.env.example`, fill the line, restart the app.
+
+**It does not work yet, for a runtime reason outside the framework.** The WebContainer's Node
+exposes `node:util.parseEnv` as a non-function, and Nitro's dotenv loader calls it, so the dev
+server dies before it starts ([Vivari issue #7](https://github.com/kele23/vivari/issues/7), open
+item O-022). Until that runtime fix lands, the value goes in the environment of the process that
+runs the app, through the run shell:
 
 1. Stop the app, or open the project's terminal.
 2. Start the dev server there yourself, with the variable in front of the command:
@@ -61,11 +67,10 @@ limitation below. The supported route is the run shell:
    gone when the shell ends. Several variables go in front of the same command, space-separated.
 3. The value is readable server-side as `ctx.runtime.stripeSecret`; the client never sees it.
 
-The Run button starts the dev server **without** your variables. Until the IDE has an
-environment panel (O-022), a secret is not part of the managed run: you start the server
-yourself when you need it.
+The Run button starts the dev server **without** your variables, so a secret is not part of the
+managed run until the bug below is fixed: you start the server yourself when you need it.
 
-### Known limitation: `.env` stops the IDE's dev server (2026-12-06)
+### Known limitation: `.env` stops the IDE's dev server (Vivari #7)
 
 A `.env` file in the project root makes the WebContainer's dev server fail to start:
 
@@ -75,10 +80,11 @@ TypeError: oe.parseEnv is not a function
 error when starting dev server
 ```
 
-Nitro reads `.env` with `node:util.parseEnv`, which the WebContainer's Node runtime does not
-implement. The file is harmless to the build (the loader runs in dev only), but it kills the
-preview. Delete it and use the run shell above. Fixing this — loading `.env` with a parser the
-VM has, or an environment panel — is O-022.
+Nitro reads `.env` with `node:util.parseEnv`, and the VM's runtime exposes that export as a
+non-function, so c12's `dotenv` fallback is skipped. The file is harmless to the build (the
+loader runs in dev only) but it kills the preview. The runtime fix is
+[Vivari #7](https://github.com/kele23/vivari/issues/7); O-022 tracks it from this side. Delete the
+file and use the run shell above until it lands.
 
 ## Supplying the value outside the IDE
 
