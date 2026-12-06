@@ -9,8 +9,10 @@ import { t } from "@/i18n";
 import { useNarrowViewport } from "./use-narrow-viewport";
 import { useProjectGraphDialogFocus } from "./use-project-graph-dialog-focus";
 
+// The lens rail owns the last 3rem of the surface edge: the drawer docks beside it, not over it
+// so a lens stays switchable while the inspector is open.
 const SIDE_CLASS =
-  "absolute right-2 top-12 bottom-2 z-20 flex w-80 max-w-[calc(100%-1rem)] flex-col overflow-hidden rounded-lg border bg-sidebar shadow-xl";
+  "absolute right-14 top-12 bottom-2 z-20 flex w-80 max-w-[calc(100%-4rem)] flex-col overflow-hidden rounded-lg border bg-sidebar shadow-xl";
 const SHEET_CLASS =
   "absolute inset-x-2 bottom-2 z-20 flex h-[60%] max-h-[360px] flex-col overflow-hidden rounded-t-lg border bg-sidebar pb-[env(safe-area-inset-bottom)] shadow-xl";
 

@@ -63,7 +63,6 @@ function renderBar(
       onSelectLens={vi.fn()}
       onClose={vi.fn()}
       onActivate={vi.fn()}
-      drawerOpen={false}
       availabilityOf={availabilityOf}
     />,
   );
@@ -105,6 +104,22 @@ describe("ProjectGraphLensBar", () => {
     const html = renderBar(null, []);
     // The chord is the registry's platform spelling, never a hard-coded macOS string (#223).
     expect(html.split(LENS_PICKER_CHORD).length - 1).toBe(GRAPH_LENSES.length * 2);
+  });
+
+  it("keeps the rail but steps the panel aside while the inspector is open", () => {
+    const html = renderToStaticMarkup(
+      <ProjectGraphLensBar
+        lens="security"
+        view={{ kind: "diagnostics", summary: summarizeLens("security", [WRITE]) }}
+        nodeLabel={(id) => LABELS[id] ?? null}
+        onSelectLens={vi.fn()}
+        onClose={vi.fn()}
+        onActivate={vi.fn()}
+        drawerOpen
+      />,
+    );
+    expect(html).toContain("project-graph-lens-rail");
+    expect(html).not.toContain("project-graph-lens-banner");
   });
 
   it("shows the banner, legend, total count and answer list for an active lens", () => {

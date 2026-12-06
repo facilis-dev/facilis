@@ -241,37 +241,36 @@ export function ProjectGraphPanel() {
         onTableVisibilityChange={graph.changeTableVisibility}
       />
       <div className="relative flex min-h-0 flex-1">
-        <div className="relative min-h-0 flex-1">
-          {body}
-          {state === null && view !== null && (
-            <ProjectGraphLensBar
-              lens={lens}
-              view={lensView}
-              nodeLabel={nodeLabel}
-              onSelectLens={selectLens}
-              onClose={closeLens}
-              onActivate={jumpToNode}
-              drawerOpen={drawerOpen}
-              availabilityOf={availabilityOf}
-            />
-          )}
-        </div>
+        <div className="relative min-h-0 flex-1">{body}</div>
+        {state === null && view !== null && (
+          <ProjectGraphLensBar
+            lens={lens}
+            view={lensView}
+            nodeLabel={nodeLabel}
+            onSelectLens={selectLens}
+            onClose={closeLens}
+            onActivate={jumpToNode}
+            drawerOpen={drawerOpen}
+            availabilityOf={availabilityOf}
+          />
+        )}
         {state === null && selectedNode !== null && drawerOpen && view !== null && (
           <ProjectGraphDrawer onClose={closeDrawer}>
-            <ProjectGraphDiagnosisCallout
-              diagnostics={selectedDiagnostics}
-              lens={lens}
-              view={lensView}
-              selectedNodeId={selectedNodeId}
-            />
             <ProjectGraphInspector
+              diagnosis={
+                <ProjectGraphDiagnosisCallout
+                  diagnostics={selectedDiagnostics}
+                  lens={lens}
+                  view={lensView}
+                  selectedNodeId={selectedNodeId}
+                />
+              }
               node={selectedNode}
               edges={selectedEdges}
               details={details.get(selectedNode.id) ?? null}
               sources={sources}
               nodeLabel={nodeLabel}
               onClose={closeDrawer}
-              onExpand={() => richCard.open(selectedNode.id)}
               onOpenFileAt={openFileAt}
               onOpenPreview={(path) => openPageInPreview(c, path)}
               onSelectNode={selectNode}

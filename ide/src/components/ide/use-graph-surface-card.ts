@@ -32,12 +32,30 @@ export function useGraphSurfaceCard({
 
   const position = useCallback(() => {
     const element = cardRef.current;
+    if (element === null) return;
+    // A node without a scene rect (overview, or a cross-domain row) has no anchor to clamp
+    // against: fall back to the sheet, which is inside the viewport by construction.
+    const toSheet = () => {
+      element.style.left = "";
+      element.style.top = "";
+      element.style.width = "";
+      setLayout("sheet");
+    };
     const scene = sceneRef.current;
-    if (element === null || scene === null || nodeId === null || scene.mode !== "detail") return;
+    if (scene === null || nodeId === null || scene.mode !== "detail") {
+      toSheet();
+      return;
+    }
     const rect = scene.layout.positions.get(nodeId);
-    if (rect === undefined) return;
+    if (rect === undefined) {
+      toSheet();
+      return;
+    }
     const viewport = { width: sizeRef.current.width, height: sizeRef.current.height };
-    if (viewport.width <= 0 || viewport.height <= 0) return;
+    if (viewport.width <= 0 || viewport.height <= 0) {
+      toSheet();
+      return;
+    }
     const anchor = anchorScreenRect(rect, cameraRef.current);
     const width = cardWidth(viewport);
     if (width > 0) element.style.width = width + "px";

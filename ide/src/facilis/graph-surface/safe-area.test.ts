@@ -172,7 +172,7 @@ describe("#191: mobile bottom sheet", () => {
     );
   });
 
-  it("reserves the top HUD in the camera fit, never under the lens switcher", () => {
+  it("reserves the breadcrumb row in the camera fit", () => {
     const insets = drawerInsets(false, HEIGHT, false);
     const box = contentBox(WIDTH, HEIGHT, insets);
     expect(box.y).toBe(HUD_TOP_INSET);
@@ -186,7 +186,6 @@ describe("#191: mobile bottom sheet", () => {
       maxScale: 1.1,
     });
     const fitted = screenRect(camera, BOUNDS);
-    expect(fitted.top).toBeGreaterThanOrEqual(hud.lensBar.y + hud.lensBar.h);
     expect(fitted.top).toBeGreaterThanOrEqual(box.y);
     expect(fitted.bottom).toBeLessThanOrEqual(box.y + box.h + 0.001);
     expect(
@@ -198,17 +197,6 @@ describe("#191: mobile bottom sheet", () => {
           h: fitted.bottom - fitted.top,
         },
         hud.breadcrumb,
-      ),
-    ).toBe(false);
-    expect(
-      rectsOverlap(
-        {
-          x: fitted.left,
-          y: fitted.top,
-          w: fitted.right - fitted.left,
-          h: fitted.bottom - fitted.top,
-        },
-        hud.lensBar,
       ),
     ).toBe(false);
   });

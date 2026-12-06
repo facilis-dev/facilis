@@ -1,11 +1,14 @@
-// The inspector's feature-group control (issue #194 follow-up): show the current group and the
-// rule that chose it, then let the user pin the node to another group. The override is saved in
-// .facilis/graph/groups/<key>.json as team state; clearing the field restores the automatic rule.
+// The inspector's feature-group control (issue #194 follow-up): show the current group and
+// the rule that chose it, then let the user pin the node to another group through a modal. The
+// override is saved in .facilis/graph/groups/<key>.json as team state; the modal's automatic
+// reset restores the rule. The control is deliberately the last section: it is a rare correction,
+// not the first thing the inspector asks the reader to look at.
 
-import { useEffect, useId, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { t, type MessageKey } from "@/i18n";
 import type { DomainAssignment, DomainReason } from "@/facilis/graph-surface/domains.ts";
+import { ProjectGraphGroupDialog } from "./ProjectGraphGroupDialog";
 
 const REASON_KEYS: Readonly<Record<DomainReason, MessageKey>> = {
   override: "projectGraph.group.reason.override",
@@ -27,25 +30,11 @@ export function ProjectGraphGroupControl({
 }: {
   nodeId: string;
   assignment: DomainAssignment;
-  /** Existing group names, offered as suggestions; a new name is valid too. */
+  /** Existing group names, offered as chips; a new name is valid too. */
   groups: readonly string[];
   onSetGroup: (id: string, group: string | null) => void;
 }) {
-  const [draft, setDraft] = useState(assignment.group);
-  const listId = useId();
-  useEffect(() => {
-    setDraft(assignment.group);
-  }, [nodeId, assignment.group]);
-
-  const apply = () => {
-    const next = draft.trim();
-    onSetGroup(nodeId, next.length === 0 ? null : next);
-  };
-  const reset = () => {
-    onSetGroup(nodeId, null);
-  };
-  const overridden = assignment.reason === "override";
-
+  const [open, setOpen] = useState(false);
   return (
     <section
       data-testid="project-graph-group-control"
@@ -68,39 +57,24 @@ export function ProjectGraphGroupControl({
           {assignment.evidence}
         </p>
       )}
-      <div className="mt-1.5 flex items-center gap-1">
-        <input
-          type="text"
-          list={listId}
-          value={draft}
-          placeholder={t("projectGraph.group.placeholder")}
-          aria-label={t("projectGraph.group.label")}
-          className="h-6 min-w-0 flex-1 rounded border bg-background px-1.5 text-[11px] outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-ring"
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              apply();
-            } else if (event.key === "Escape") {
-              event.preventDefault();
-              event.stopPropagation();
-              setDraft(assignment.group);
-            }
-          }}
-        />
-        <Button variant="ghost" size="xs" onClick={apply}>
-          {t("projectGraph.group.apply")}
-        </Button>
-        <Button variant="ghost" size="xs" disabled={!overridden} onClick={reset}>
-          {t("projectGraph.group.reset")}
-        </Button>
-      </div>
-      <datalist id={listId}>
-        {groups.map((group) => (
-          <option key={group} value={group} />
-        ))}
-      </datalist>
-      <p className="mt-1 text-[10px] text-muted-foreground">{t("projectGraph.group.hint")}</p>
+      <Button
+        variant="outline"
+        size="xs"
+        className="mt-1.5"
+        data-testid="project-graph-group-change"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        {t("projectGraph.group.change")}
+      </Button>
+      <ProjectGraphGroupDialog
+        open={open}
+        onOpenChange={setOpen}
+        nodeId={nodeId}
+        assignment={assignment}
+        groups={groups}
+        onSetGroup={onSetGroup}
+      />
     </section>
   );
 }
