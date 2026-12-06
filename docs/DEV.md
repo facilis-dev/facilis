@@ -227,7 +227,10 @@ script call to keep it loopback-only; `pnpm ide:smoke` does exactly that for its
   §2); with `FACILIS_IDE_LOCAL_PACKAGES=0` it pins the committed versions like a release build.
 - Deployment values: `pnpm facilis:env --dir examples/todo-app` prints where each runtime and
   public value comes from (secrets redacted), and `--example` regenerates the project's
-  `.env.example` from `facilis.config.ts` (D-224).
+  `.env.example` from `facilis.config.ts` (D-224). A value for local testing — a secret
+  included — goes in the dev server's environment, never in the config: `.env` when the example
+  runs on Node outside the IDE, the run shell inside it, because a `.env` stops the
+  WebContainer dev server (O-022). See [SECRETS.md](./SECRETS.md).
 
 ## 5. Headless acceptance — `scripts/dev/smoke-ide.mjs`
 

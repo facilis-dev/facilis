@@ -25,6 +25,7 @@ Start with one of these three, depending on the question:
 |---|---|
 | [DEV.md](./DEV.md) | Build, run and verify on a bare machine (the only setup recipe). |
 | [MANAGED-DEPLOYMENT.md](./MANAGED-DEPLOYMENT.md) | Open/managed builds, policy, CSP, admission. |
+| [SECRETS.md](./SECRETS.md) | Declaring a secret, getting its value into the dev server, and what the assistant may do (D-20261206). |
 | [APP-UPDATES.md](./APP-UPDATES.md) | Offline project-update recipes and the marker. |
 | [MIGRATION-PLAN.md](./MIGRATION-PLAN.md) | Release-time DDL and artifacts (P0–P2, P5/P6 and the P4 preview slice landed; the deploy applier is withdrawn, D-204). |
 | [POSTGRES.md](./POSTGRES.md) | Running a generated app on Postgres. |

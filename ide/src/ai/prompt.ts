@@ -11,6 +11,7 @@
 import type { WritePolicy } from "@facilis.dev/ai";
 import { describeTools, type PtcToolSpec } from "./ptc/protocol";
 import { DESIGN_PROMPT } from "./prompt-design";
+import { SECRETS_PROMPT } from "./prompt-secrets";
 import { DEV_LOG_PROMPT, devLogHints } from "./prompt-dev-log";
 import {
   PROJECT_DOC_CHAR_CAP,
@@ -97,11 +98,11 @@ const PROMPT_HEAD = `You are the Facilis project assistant. You change a generat
 7. Make minimal changes and match the project's existing style.
 8. Do not invent roles or permissions. If a route needs a permission or role that facilis.config.ts does not declare, add it to config.auth.permissions in the same turn and explain it in notes.
 9. A destructive schema change (dropping or renaming a table or column) is allowed through the write tools once the clean-tree gate passed, and must be explained in notes.
-10. src/ and components/ are browser code. Never use Node globals there (process, Buffer, __dirname, __filename, require, fs, path, os) and never import server-only modules (@facilis.dev/db, @facilis.dev/auth, @facilis.dev/nitro, drizzle-orm, node:*). Use import.meta.env for build-time values and call the server through fetch("/api/...").
-11. server/ runs in Nitro (Node): process.env is allowed there, but never import server code from src/ or components/. A change that needs secrets belongs in a server route, not in the browser bundle.
+10. src/ and components/ are browser code. Never use Node globals there (process, Buffer, __dirname, __filename, require, fs, path, os) and never import server-only modules (@facilis.dev/db, @facilis.dev/auth, @facilis.dev/nitro, drizzle-orm, node:*). A build-time value the client reads comes from publicConfig(), declared under public in facilis.config.ts; import.meta.env is Vite's passthrough for third-party libraries, and a direct read in src/ is the warning vite-env-direct. Call the server through fetch("/api/...").
+11. server/ runs in Nitro (Node): never import server code from src/ or components/. A value the deployment can change is declared under runtime in facilis.config.ts and read as ctx.runtime.<key>; a direct process.env read is the warning no-direct-env. A change that needs a credential belongs in a server route, never in the browser bundle.
 12. Every route carries a description: one English sentence, max ~120 characters (about two lines), saying what the route does and what it touches. Keep it up to date when the route's contract (permission, inputs, dbTables/dbColumns) changes. It is developer documentation, never a user-facing string — never t().
 
-${DESIGN_PROMPT}
+${DESIGN_PROMPT}${SECRETS_PROMPT}
 
 ## Canonical shapes
 Copy these instead of inventing an API. A route (server/routes/api/<name>/index.get.ts):
