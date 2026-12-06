@@ -4,6 +4,7 @@ import {
   githubSessionToken,
   setGitHubSessionToken,
   signInWithGitHub,
+  subscribeGitHubSession,
 } from "./github-oauth";
 
 const BASE = "https://ide.example/git-proxy/";
@@ -230,5 +231,44 @@ describe("GitHub device flow", () => {
     expect(githubSessionToken()).toBe("gho_memory");
     setGitHubSessionToken(null);
     expect(githubSessionToken()).toBeNull();
+  });
+
+  it("drops a token that arrives after the sign-in was cancelled", async () => {
+    const controller = new AbortController();
+    const { fetchImpl } = fetchScript([
+      () => json(DEVICE),
+      () => {
+        // The cancellation lands while the last poll is already in flight: the response
+        // still carries a token, and the dismissed prompt must not record it.
+        controller.abort();
+        return json({ access_token: "gho_late" });
+      },
+    ]);
+    await expect(
+      signInWithGitHub({
+        base: BASE,
+        clientId: "Iv1.facilis",
+        onCode: () => {},
+        fetchImpl,
+        signal: controller.signal,
+        sleepImpl: async () => {},
+      }),
+    ).rejects.toMatchObject({ code: "cancelled" });
+    expect(githubSessionToken()).toBeNull();
+  });
+});
+
+describe("GitHub session subscribers", () => {
+  it("notifies on a real change and ignores the same value", () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeGitHubSession(listener);
+    setGitHubSessionToken("gho_one");
+    setGitHubSessionToken("gho_one");
+    setGitHubSessionToken(null);
+    unsubscribe();
+    setGitHubSessionToken("gho_two");
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(githubSessionToken()).toBe("gho_two");
+    setGitHubSessionToken(null);
   });
 });

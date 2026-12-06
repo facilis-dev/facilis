@@ -63,6 +63,8 @@ export const gitRemoteIt: Partial<Record<MessageKey, string>> = {
   "gitAuth.otherHost": "altro host",
   "gitAuth.host": "({host})",
   "gitAuth.hintEmpty": "Incolla l'URL del repository per scegliere come accedere.",
+  "gitAuth.sessionOtherHost":
+    "Accesso effettuato a GitHub in questa scheda — questo host richiede un suo token.",
   "gitAuth.githubUnavailable":
     "L'accesso con GitHub non è configurato in questa installazione — usa un token di accesso.",
   "gitAuth.tokenLabel": "Token di accesso",

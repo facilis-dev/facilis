@@ -18,6 +18,7 @@ export const sourceControlEn = {
   "scm.createBranchDescription": "Branch off the current HEAD and switch to it.",
   "scm.create": "Create",
   "scm.refresh": "Refresh",
+  "scm.remotes": "Git remotes",
   "scm.checkingRepo": "Checking for a repository…",
   "scm.notRepo":
     "This project is not a git repository. Initialize one to track changes, commit, and branch — all locally in your browser.",

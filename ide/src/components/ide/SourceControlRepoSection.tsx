@@ -3,6 +3,7 @@ import GitCommitHorizontal from "~icons/lucide/git-commit-horizontal";
 import GitFork from "~icons/lucide/git-fork";
 import FilePenLine from "~icons/lucide/file-pen-line";
 import RefreshCw from "~icons/lucide/refresh-cw";
+import CloudUpload from "~icons/lucide/cloud-upload";
 import Check from "~icons/lucide/check";
 import Plus from "~icons/lucide/plus";
 import Minus from "~icons/lucide/minus";
@@ -22,6 +23,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { t } from "@/i18n";
+import { proxyBase } from "@/vv/git-remote";
+import { gitRemoteUi } from "@/vv/git-remote-ui";
 import type { CommitGenerator } from "@/ai/commit-generation";
 import type { GitChange, RepoState, ScmSession } from "@/vv/scm-session";
 import { IconBtn, Row, Section, relTime } from "./SourceControlParts";
@@ -34,6 +37,7 @@ import { SourceControlCommitBox } from "./SourceControlCommitBox";
 export function RepoSection({
   repo,
   scm,
+  active,
   collapsible,
   collapsed,
   onToggle,
@@ -49,6 +53,8 @@ export function RepoSection({
 }: {
   repo: RepoState;
   scm: ScmSession;
+  /** The git dialog drives the active folder only; another root would target the wrong remote. */
+  active: boolean;
   collapsible: boolean;
   collapsed: boolean;
   onToggle: () => void;
@@ -126,6 +132,12 @@ export function RepoSection({
         {repo.isRepo && (
           <IconBtn label={t("commitGraph.open")} onClick={onOpenGraph}>
             <GitFork className="size-3.5" />
+          </IconBtn>
+        )}
+
+        {repo.isRepo && active && proxyBase() !== null && (
+          <IconBtn label={t("scm.remotes")} onClick={() => gitRemoteUi.open()}>
+            <CloudUpload className="size-3.5" />
           </IconBtn>
         )}
 

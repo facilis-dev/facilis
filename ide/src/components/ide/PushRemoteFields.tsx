@@ -22,6 +22,8 @@ function Field(props: { label: string; hint?: ReactNode; error?: ReactNode; chil
 export interface PushRemoteFieldsProps {
   /** Optional "sign in with GitHub" block rendered under the token field (D-082). */
   signIn?: ReactNode;
+  /** The tab already holds a GitHub session: show it instead of asking for a token (D-082). */
+  signedIn: boolean;
   repository: string;
   token: string;
   tokenInvalid: boolean;
@@ -46,7 +48,9 @@ export interface PushRemoteFieldsProps {
  */
 export function PushRemoteFields(props: PushRemoteFieldsProps) {
   const busy = props.busy;
-  const tokenError = useFormError(props.tokenInvalid ? t("push.tokenInvalid") : null);
+  const tokenError = useFormError(
+    !props.signedIn && props.tokenInvalid ? t("push.tokenInvalid") : null,
+  );
   return (
     <div className="flex flex-col gap-3">
       <Field label={t("push.repository")} hint={t("push.repositoryHint")}>
@@ -59,21 +63,29 @@ export function PushRemoteFields(props: PushRemoteFieldsProps) {
         />
       </Field>
 
-      <Field label={t("push.token")} hint={t("push.tokenHint")} error={tokenError.node}>
-        <Input
-          type="password"
-          autoComplete="off"
-          spellCheck={false}
-          value={props.token}
-          onChange={props.onToken}
-          placeholder={t("push.tokenPlaceholder")}
-          disabled={busy}
-          {...tokenError.controlProps}
-        />
-        <TokenHelp write />
-      </Field>
-
-      {props.signIn}
+      {props.signedIn ? (
+        <div className="flex flex-col gap-1">
+          {props.signIn}
+          <span className="text-xs text-muted-foreground">{t("push.sessionHint")}</span>
+        </div>
+      ) : (
+        <>
+          <Field label={t("push.token")} hint={t("push.tokenHint")} error={tokenError.node}>
+            <Input
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              value={props.token}
+              onChange={props.onToken}
+              placeholder={t("push.tokenPlaceholder")}
+              disabled={busy}
+              {...tokenError.controlProps}
+            />
+            <TokenHelp write />
+          </Field>
+          {props.signIn}
+        </>
+      )}
 
       <label className="flex cursor-pointer items-center gap-2 text-sm">
         <input

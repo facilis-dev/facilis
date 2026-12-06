@@ -17,6 +17,7 @@ export const sourceControlIt: Partial<Record<MessageKey, string>> = {
   "scm.createBranchDescription": "Crea un branch dal HEAD corrente e passaci.",
   "scm.create": "Crea",
   "scm.refresh": "Aggiorna",
+  "scm.remotes": "Remote git",
   "scm.checkingRepo": "Ricerca di un repository…",
   "scm.notRepo":
     "Questo progetto non è un repository git. Inizializzane uno per tracciare modifiche, commit e branch — tutto localmente nel browser.",

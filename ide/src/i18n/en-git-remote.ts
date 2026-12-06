@@ -63,6 +63,7 @@ export const gitRemoteEn = {
   "gitAuth.otherHost": "other host",
   "gitAuth.host": "({host})",
   "gitAuth.hintEmpty": "Paste a repository URL to choose how to sign in.",
+  "gitAuth.sessionOtherHost": "Signed in to GitHub in this tab — this host needs its own token.",
   "gitAuth.githubUnavailable":
     "GitHub sign-in is not configured in this deployment — use an access token.",
   "gitAuth.tokenLabel": "Access token",
