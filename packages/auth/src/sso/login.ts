@@ -1,5 +1,6 @@
 import { randomToken } from "../crypto.ts";
-import type { FetchLike, IdentityClaims, SsoAudit, SystemRunner } from "./contracts.ts";
+import type { SsoFlowDeps } from "./flow-deps.ts";
+import type { IdentityClaims } from "./contracts.ts";
 import { isSsoError, SsoError, ssoErrorCode } from "./errors.ts";
 import { resolveIdentity, type IdentityResolution } from "./identity.ts";
 import {
@@ -17,10 +18,9 @@ import {
   missingCredentialEnv,
   resolveProvider,
   type ResolvedSsoProvider,
-  type SsoConfigLike,
   type SsoProviderConfig,
 } from "./providers.ts";
-import { buildSamlRedirect, validateSamlResponse, type SamlValidatorFactory } from "./saml.ts";
+import { buildSamlRedirect, validateSamlResponse } from "./saml.ts";
 import { consumeSsoState, createSsoState, normalizeRedirectTo } from "./state.ts";
 import type { AuthSsoStateRow } from "./tables.ts";
 /**
@@ -31,29 +31,6 @@ import type { AuthSsoStateRow } from "./tables.ts";
  * and never exposes an internal message. Every failure is an {@link SsoError} whose code is safe
  * to append to `failureRedirect`.
  */
-export interface SsoFlowDeps {
-  /** `config.auth.sso` after defaults. */
-  readonly sso: SsoConfigLike;
-  /** `config.auth.defaultRole`: the role a provisioned user gets without a provider override. */
-  readonly defaultRole: string;
-  /** `config.auth.verification.enabled`: allows the SSO identity to claim a pending account. */
-  readonly verificationEnabled: boolean;
-  /** `config.auth.passkeys.enabled`: a passkey-only account refuses SSO (D-20261206 §8). */
-  readonly passkeysEnabled?: boolean;
-  /** Deployment origin (`FACILIS_PUBLIC_ORIGIN` or the request origin), no trailing slash. */
-  readonly publicOrigin: string;
-  readonly system: SystemRunner;
-  readonly audit: SsoAudit;
-  readonly fetch?: FetchLike;
-  readonly now?: () => number;
-  readonly environment?: Readonly<Record<string, string | undefined>>;
-  /** Diagnostic line for an unusable provider; must never receive a secret value. */
-  readonly warn?: (message: string, data: Record<string, unknown>) => void;
-  /** Test seam for discovery/JWKS; defaults to the flow's fetch/now. */
-  readonly oidc?: OidcDeps;
-  /** Test seam for the lazily imported SAML validator. */
-  readonly samlValidatorFactory?: SamlValidatorFactory;
-}
 function oidcDeps(deps: SsoFlowDeps): OidcDeps {
   if (deps.oidc !== undefined) return deps.oidc;
   return {
@@ -230,6 +207,7 @@ async function completeGet(
     defaultRole: deps.defaultRole,
     claimUnverifiedPasswordAccount: deps.verificationEnabled,
     passkeysEnabled: deps.passkeysEnabled === true,
+    passkeyEnforcement: deps.passkeyEnforcement ?? "off",
     audit: deps.audit,
   });
   return { userId: resolution.userId, redirectTo: postLoginPath(state), resolution };
@@ -257,6 +235,7 @@ async function completePost(
     defaultRole: deps.defaultRole,
     claimUnverifiedPasswordAccount: deps.verificationEnabled,
     passkeysEnabled: deps.passkeysEnabled === true,
+    passkeyEnforcement: deps.passkeyEnforcement ?? "off",
     audit: deps.audit,
   });
   return { userId: resolution.userId, redirectTo: postLoginPath(state), resolution };

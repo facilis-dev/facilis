@@ -11,6 +11,7 @@ import {
 import {
   authPasskeyChallenges,
   authPasskeyRecoveryCodes,
+  authPasskeyRecoveryTokens,
   authPasskeys,
 } from "./passkeys/tables.ts";
 import { authIdentities, authSsoStates } from "./sso/tables.ts";
@@ -137,6 +138,14 @@ export const AUTH_TABLE_STATEMENTS: readonly string[] = [
     used_at timestamp,
     tenant_id uuid NOT NULL DEFAULT nullif(current_setting('app.tenant_id', true), '')::uuid
   )`,
+  `CREATE TABLE IF NOT EXISTS auth_passkey_recovery_tokens (
+    id text PRIMARY KEY,
+    user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at timestamp DEFAULT now() NOT NULL,
+    expires_at timestamp NOT NULL,
+    used_at timestamp,
+    tenant_id uuid NOT NULL DEFAULT nullif(current_setting('app.tenant_id', true), '')::uuid
+  )`,
 ];
 
 const RLS_TABLES: readonly (readonly [string, PgTable])[] = [
@@ -153,6 +162,7 @@ const RLS_TABLES: readonly (readonly [string, PgTable])[] = [
   ["auth_passkeys", authPasskeys],
   ["auth_passkey_challenges", authPasskeyChallenges],
   ["auth_passkey_recovery_codes", authPasskeyRecoveryCodes],
+  ["auth_passkey_recovery_tokens", authPasskeyRecoveryTokens],
 ];
 
 /**

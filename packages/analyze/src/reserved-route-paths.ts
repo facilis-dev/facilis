@@ -49,7 +49,7 @@ export const RESERVED_ROUTE_PATHS: readonly ReservedRoutePath[] = [
   {
     path: "/api/auth/passkey",
     match: "prefix",
-    why: "the framework-owned passkey (WebAuthn) namespace (D-20261206): registration, login, credentials, passkey-only and recovery are one handler, registered in dev and production",
+    why: "the framework-owned passkey (WebAuthn) namespace (D-20261206/D-20261207): registration, login, credentials, passkey-only, recovery codes and emailed recovery are one handler, registered in dev and production",
   },
   {
     path: "/api/auth/token",

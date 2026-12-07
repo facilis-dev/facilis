@@ -28,6 +28,8 @@ export interface Session {
   passkeyOnly?: boolean;
   /** Whether the account can still prove itself with a password. */
   hasPassword?: boolean;
+  /** The deployment's passkey policy (D-20261207): "enrolled" or "all" also block the password. */
+  passkeyPolicy?: "off" | "enrolled" | "all";
 }
 
 export interface SessionValue {

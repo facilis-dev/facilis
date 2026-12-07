@@ -19,7 +19,16 @@ export default defineConfig({
     sessionDurationMs: 1000 * 60 * 60 * 24 * 7,
     // Passkeys are the template's second sign-in method (D-20261206). The relying party is
     // derived from the request origin at runtime, so rpId and origins stay unset here.
-    passkeys: { enabled: true, rpName: "Facilis starter" },
+    // "enrolled" ends the password for an account as soon as it registers a passkey; the email
+    // link is the opt-in recovery channel (D-20261207). A production deploy must set
+    // FACILIS_EMAIL_WEBHOOK_URL (D-156); development returns the link in the response so the
+    // demo works without a mailbox.
+    passkeys: {
+      enabled: true,
+      rpName: "Facilis starter",
+      enforcement: "enrolled",
+      emailRecovery: true,
+    },
   },
   // Operator logging (D-119): entries are JSON Lines files under <project>/.facilis/logs in
   // development and stdout in production; the sink itself is environment-owned.

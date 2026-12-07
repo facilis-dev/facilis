@@ -62,6 +62,18 @@ export async function loadPasskeyDescriptors(
   }));
 }
 
+/** How many credentials the account has: the fact `enforcement: "enrolled"` keys on. */
+export async function countPasskeyCredentials(
+  db: PolicyScopedDatabase,
+  userId: string,
+): Promise<number> {
+  const rows = await db
+    .select({ id: authPasskeys.id })
+    .from(authPasskeys)
+    .where(eq(authPasskeys.userId, userId));
+  return rows.length;
+}
+
 /** Renames one credential; `null` means the id is not one of this user's credentials. */
 export async function renamePasskeyCredential(
   db: PolicyScopedDatabase,

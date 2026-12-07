@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import type { FacilisConfig } from "@facilis.dev/core";
 import {
   activatePasskeyOnly,
   createAuthenticationOptions,
@@ -6,10 +7,12 @@ import {
   createSession,
   deletePasskeyCredential,
   disablePasskeyOnly,
+  issueRecoveryEmailToken,
   listPasskeyCredentials,
   loadPasskeyDescriptors,
   PasskeyError,
   renamePasskeyCredential,
+  startEmailPasskeyRecovery,
   startPasskeyRecovery,
   summarizePasskeyCredential,
   users,
@@ -25,7 +28,9 @@ import {
 import type { PolicyScopedDatabase } from "@facilis.dev/db";
 
 import { setSessionCookie } from "../session-cookie.ts";
+import { isProductionEnvironment } from "./env.ts";
 import { passkeyDeps, type PasskeyRequestContext } from "./passkeys-http.ts";
+import { passkeyEmailWebhook, sendPasskeyEmail } from "./passkeys-email.ts";
 
 /**
  * Passkey orchestration between the framework route and @facilis.dev/auth
@@ -197,6 +202,71 @@ export async function finishRecovery(
   const user = await issueSession(context, recovered.user.id);
   context.log.audit({ operation: "passkey.recovered", details: { userId: recovered.user.id } });
   return user;
+}
+
+export interface IssuedRecoveryEmailResponse {
+  readonly sent: true;
+  /** Development only, with no webhook: the link the demo would otherwise have mailed. */
+  readonly devLink?: string;
+}
+
+/**
+ * `POST /recover/email`: issues a single-use link for the account, if it exists, and answers the
+ * same body either way (no account probe). Delivery goes through the deployment webhook
+ * (D-156); in development without one the link comes back in the body so the demo can finish.
+ */
+export async function requestRecoveryEmail(
+  context: PasskeyRequestContext,
+  email: string,
+): Promise<IssuedRecoveryEmailResponse> {
+  const deps = passkeyDeps(context);
+  // Fail before the account lookup: a 500 only for existing accounts would be a user probe.
+  const webhook = passkeyEmailWebhook(context.runtime);
+  if (webhook === null && isProductionEnvironment()) {
+    throw new PasskeyError(
+      "passkey_misconfigured",
+      "FACILIS_EMAIL_WEBHOOK_URL is required for passkey email recovery",
+    );
+  }
+  const issued = await issueRecoveryEmailToken(deps, email);
+  if (issued === null) return { sent: true };
+
+  const link = `${deps.publicOrigin}/recover/email?token=${encodeURIComponent(issued.token)}`;
+  await sendPasskeyEmail(context.runtime, {
+    to: issued.email,
+    subject: "Your sign-in recovery link",
+    text: [
+      "Use this single-use link within 15 minutes to add a new passkey to your account:",
+      "",
+      link,
+      "",
+      "If you did not request it, you can ignore this email.",
+    ].join("\n"),
+  });
+  context.log.audit({
+    operation: "passkey.recovery_email_sent",
+    details: { userId: issued.userId },
+  });
+  return webhook === null ? { sent: true, devLink: link } : { sent: true };
+}
+
+/** `POST /recover/email/options`: burns the link and issues registration options. */
+export function startEmailRecovery(
+  context: PasskeyRequestContext,
+  token: string,
+): Promise<IssuedRegistrationOptions> {
+  return startEmailPasskeyRecovery(passkeyDeps(context), token);
+}
+
+/** The public (unauthenticated) capability slice the login page reads. */
+export function publicPasskeyConfig(config: FacilisConfig): {
+  readonly enforcement: FacilisConfig["auth"]["passkeys"]["enforcement"];
+  readonly emailRecovery: boolean;
+} {
+  return {
+    enforcement: config.auth.passkeys.enforcement,
+    emailRecovery: config.auth.passkeys.emailRecovery,
+  };
 }
 
 export async function enableOnly(

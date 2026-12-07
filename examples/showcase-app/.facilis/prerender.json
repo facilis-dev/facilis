@@ -1,9 +1,9 @@
 {
-  "outDir": "/home/deepseek/workspace/facilis/facilis-repo/.agents/worktrees/feat/shared-build-guide/examples/showcase-app/dist",
+  "outDir": "/home/deepseek/workspace/facilis/facilis-repo/.agents/worktrees/feat/passkey-enforcement-recovery/examples/showcase-app/dist",
   "routes": [
     "/",
     "/contact"
   ],
   "origin": "https://showcase.example.com",
-  "builtAt": 1796071546013
+  "builtAt": 1796628910845
 }

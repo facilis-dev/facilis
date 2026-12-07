@@ -6,17 +6,18 @@ import { randomBytes, sha256Hex } from "../crypto.ts";
 import { normalizeEmail } from "../email.ts";
 import { verifyPassword } from "../password.ts";
 import { users } from "../tables.ts";
-import { loadPasskeyDescriptors } from "./credentials.ts";
+import { countPasskeyCredentials, loadPasskeyDescriptors } from "./credentials.ts";
 import {
   PASSKEY_RECOVERY_CODE_COUNT,
   PASSKEY_RECOVERY_TABLES,
   passkeyNow,
   runPasskeySystem,
   type PasskeyDeps,
+  type PasskeyEnforcement,
 } from "./deps.ts";
 import { PasskeyError } from "./errors.ts";
 import { createRegistrationOptions, type PasskeyOptionsResult } from "./options.ts";
-import { authPasskeys, authPasskeyRecoveryCodes } from "./tables.ts";
+import { authPasskeyRecoveryCodes } from "./tables.ts";
 
 /**
  * Recovery codes and the passkey-only switch (D-20261206-passkey-authentication §3, §4).
@@ -147,14 +148,6 @@ async function loadUserState(
   return rows[0] ?? null;
 }
 
-async function countCredentials(db: PolicyScopedDatabase, userId: string): Promise<number> {
-  const rows = await db
-    .select({ id: authPasskeys.id })
-    .from(authPasskeys)
-    .where(eq(authPasskeys.userId, userId));
-  return rows.length;
-}
-
 export interface ActivatePasskeyOnlyInput {
   readonly userId: string;
   /** Required when the account still stores a password hash. */
@@ -178,7 +171,7 @@ export async function activatePasskeyOnly(
   const user = await loadUserState(db, input.userId);
   if (user === null) throw new PasskeyError("passkey_user_not_found");
   if (user.passkeyOnly) throw new PasskeyError("passkey_only_enabled");
-  if ((await countCredentials(db, input.userId)) === 0) {
+  if ((await countPasskeyCredentials(db, input.userId)) === 0) {
     throw new PasskeyError("passkey_required");
   }
   if (user.passwordHash !== null) {
@@ -242,11 +235,29 @@ export async function disablePasskeyOnly(
   await db.update(users).set({ passkeyOnly: false }).where(eq(users.id, input.userId));
 }
 
+/** What the password gate needs beyond the user row: the policy and the credential count. */
+export interface PasswordLoginPolicy {
+  readonly enforcement: PasskeyEnforcement;
+  /** `countPasskeyCredentials(userId)` for this account. */
+  readonly credentialCount: number;
+}
+
 /**
  * The app-owned password login calls this after `verifyPassword` and answers
- * `403 { code: "passkey_required" }` when it returns false (D-20261206 §8): the framework cannot
- * intercept a project route, so the gate is a documented contract of the template plus a test.
+ * `403 { code: "passkey_required" }` when it returns false (D-20261206 §8,
+ * D-20261207-passkey-enforcement-and-email-recovery): the framework cannot intercept a project
+ * route, so the gate is a documented contract of the template plus a test.
+ *
+ * The default policy is "off", so a project that upgrades the packages without touching its
+ * login route keeps the per-user switch it already had. "all" also refuses an account with no
+ * passkey: that deployment must offer the email recovery link (or provisioned credentials),
+ * otherwise nobody can sign in.
  */
-export function passwordLoginAllowed(user: { readonly passkeyOnly: boolean }): boolean {
-  return !user.passkeyOnly;
+export function passwordLoginAllowed(
+  user: { readonly passkeyOnly: boolean },
+  policy: PasswordLoginPolicy = { enforcement: "off", credentialCount: 0 },
+): boolean {
+  if (user.passkeyOnly) return false;
+  if (policy.enforcement === "all") return false;
+  return !(policy.enforcement === "enrolled" && policy.credentialCount > 0);
 }

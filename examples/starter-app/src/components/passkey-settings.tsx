@@ -45,6 +45,7 @@ export function PasskeySettings() {
   );
   const passkeyOnly = session?.passkeyOnly === true;
   const hasPassword = session?.hasPassword ?? true;
+  const passkeyPolicy = session?.passkeyPolicy ?? "off";
 
   useEffect(() => {
     let active = true;
@@ -203,6 +204,15 @@ export function PasskeySettings() {
           {passkeyOnly || credentials.length > 0 ? null : (
             <p className="text-xs text-muted-foreground">
               {t("auth.passkeys.only_requires_passkey")}
+            </p>
+          )}
+          {passkeyPolicy === "off" ? null : (
+            <p className="text-xs text-muted-foreground">
+              {t(
+                passkeyPolicy === "all"
+                  ? "auth.passkeys.policy_all"
+                  : "auth.passkeys.policy_enrolled",
+              )}
             </p>
           )}
         </div>

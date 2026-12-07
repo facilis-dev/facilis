@@ -1,6 +1,7 @@
 import { z } from "zod";
 // The serialized-credential types are re-exported by @facilis.dev/auth: the nitro package does
 // not depend on @simplewebauthn/server (the protocol lives in auth alone).
+import { normalizeEmail } from "@facilis.dev/auth";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@facilis.dev/auth";
 import { parseRequestInput, type FacilisHandlerEvent } from "@facilis.dev/core";
 
@@ -87,6 +88,16 @@ export const disablePasskeyOnlySchema = z.strictObject({
 
 export const renameCredentialSchema = z.strictObject({
   label: z.string().max(64).trim(),
+});
+
+/** POST /recover/email: canonical form before the lookup, exactly like the login route (D-150). */
+export const recoverEmailSchema = z.strictObject({
+  email: z.email().transform(normalizeEmail),
+});
+
+/** POST /recover/email/options: the single-use token carried by the emailed link. */
+export const recoverEmailOptionsSchema = z.strictObject({
+  token: z.string().min(16).max(256),
 });
 
 export type PasskeyParseResult<T> =

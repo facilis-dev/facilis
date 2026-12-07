@@ -56,6 +56,7 @@ const ERROR_KEYS: Readonly<Record<string, string>> = {
   passkey_credential_exists: "auth.passkeys.errors.passkey_credential_exists",
   passkey_only_enabled: "auth.passkeys.errors.passkey_only_enabled",
   passkey_only_disabled: "auth.passkeys.errors.passkey_only_disabled",
+  passkey_email_failed: "auth.passkeys.errors.email_failed",
   invalid_password: "auth.passkeys.errors.invalid_password",
   unauthorized: "errors.unauthorized",
   forbidden: "errors.forbidden",
@@ -105,7 +106,7 @@ function failure(error: unknown, missingMeansDisabled = true): PasskeyResult<nev
   return { status: "error", messageKey: "errors.internal_error" };
 }
 
-async function call<T>(
+export async function call<T>(
   path: string,
   init?: RequestInit,
   missingMeansDisabled = true,
@@ -117,7 +118,7 @@ async function call<T>(
   }
 }
 
-async function registrationOptions(
+export async function registrationOptions(
   path: string,
   init: RequestInit,
 ): Promise<PasskeyResult<PublicKeyCredentialCreationOptionsJSON>> {
@@ -133,7 +134,7 @@ async function authenticationOptions(
   return unwrap(result, (body) => body.options);
 }
 
-async function promptRegistration(
+export async function promptRegistration(
   options: PublicKeyCredentialCreationOptionsJSON,
 ): Promise<PasskeyResult<RegistrationResponseJSON>> {
   try {

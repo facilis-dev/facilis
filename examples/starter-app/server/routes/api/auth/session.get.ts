@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { defineAuthorizedHandler, fail } from "@facilis.dev/core";
 import { users } from "@facilis.dev/auth";
+import config from "~/facilis.config";
 
 export default defineAuthorizedHandler(
   {
@@ -30,6 +31,9 @@ export default defineAuthorizedHandler(
       permissions: auth.permissions,
       passkeyOnly: user?.passkeyOnly ?? false,
       hasPassword: user?.passwordHash !== null && user?.passwordHash !== undefined,
+      // The settings UI explains the deployment policy ("enrolled" ends the password for this
+      // account as soon as a passkey exists); "off" when the feature is not enabled.
+      passkeyPolicy: config.auth.passkeys.enabled ? config.auth.passkeys.enforcement : "off",
     };
   },
 );

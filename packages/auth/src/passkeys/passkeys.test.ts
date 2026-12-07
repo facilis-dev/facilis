@@ -11,15 +11,19 @@ import { users } from "../tables.ts";
 import { createAuthTestDb } from "../test-support.ts";
 import {
   activatePasskeyOnly,
+  countPasskeyCredentials,
   createAuthenticationOptions,
   createRegistrationOptions,
   deletePasskeyCredential,
   disablePasskeyOnly,
   hashRecoveryCode,
+  issueRecoveryEmailToken,
   listPasskeyCredentials,
   loadPasskeyDescriptors,
   passwordLoginAllowed,
+  PASSKEY_RECOVERY_EMAIL_TTL_MS,
   renamePasskeyCredential,
+  startEmailPasskeyRecovery,
   startPasskeyRecovery,
   verifyPasskeyLogin,
   verifyPasskeyRecovery,
@@ -41,7 +45,13 @@ let clock: Date;
 
 function deps(overrides: Partial<PasskeyDeps> = {}): PasskeyDeps {
   return {
-    config: { enabled: true, rpName: "Facilis test", rpId: undefined, origins: [] },
+    config: {
+      enabled: true,
+      rpName: "Facilis test",
+      rpId: undefined,
+      origins: [],
+      enforcement: "off",
+    },
     publicOrigin: ORIGIN,
     db: db.db,
     system,
@@ -329,7 +339,13 @@ describe("passkey registration and login", () => {
     const userId = await insertUser(EMAIL);
     const extra = "http://localhost:5173";
     const d = deps({
-      config: { enabled: true, rpName: "Facilis test", rpId: undefined, origins: [extra] },
+      config: {
+        enabled: true,
+        rpName: "Facilis test",
+        rpId: undefined,
+        origins: [extra],
+        enforcement: "off",
+      },
     });
     const issued = await scoped((scopedDb) =>
       createRegistrationOptions(d, scopedDb, {
@@ -358,6 +374,7 @@ describe("passkey registration and login", () => {
         rpName: "Facilis test",
         rpId: "other.example.com",
         origins: [],
+        enforcement: "off",
       },
     });
     await expect(
@@ -526,6 +543,28 @@ describe("passkey-only switch", () => {
   it("exposes the password-login gate as a pure helper", () => {
     expect(passwordLoginAllowed({ passkeyOnly: false })).toBe(true);
     expect(passwordLoginAllowed({ passkeyOnly: true })).toBe(false);
+    expect(
+      passwordLoginAllowed({ passkeyOnly: false }, { enforcement: "off", credentialCount: 1 }),
+    ).toBe(true);
+    expect(
+      passwordLoginAllowed({ passkeyOnly: false }, { enforcement: "enrolled", credentialCount: 0 }),
+    ).toBe(true);
+    expect(
+      passwordLoginAllowed({ passkeyOnly: false }, { enforcement: "enrolled", credentialCount: 1 }),
+    ).toBe(false);
+    expect(
+      passwordLoginAllowed({ passkeyOnly: false }, { enforcement: "all", credentialCount: 0 }),
+    ).toBe(false);
+    expect(
+      passwordLoginAllowed({ passkeyOnly: true }, { enforcement: "off", credentialCount: 1 }),
+    ).toBe(false);
+  });
+
+  it("counts the account's credentials", async () => {
+    const userId = await insertUser(EMAIL);
+    expect(await countPasskeyCredentials(db.db, userId)).toBe(0);
+    await registerPasskey(new SoftwareAuthenticator(), { id: userId, email: EMAIL });
+    expect(await countPasskeyCredentials(db.db, userId)).toBe(1);
   });
 });
 
@@ -610,5 +649,84 @@ describe("SSO refusal", () => {
       audit: noSsoAudit,
     });
     expect(resolution.userId).toBe(userId);
+  });
+
+  it("refuses an account with a credential when enforcement is enrolled", async () => {
+    const userId = await insertUser("sso@example.com");
+    await registerPasskey(new SoftwareAuthenticator(), { id: userId, email: "sso@example.com" });
+    await expect(
+      resolveIdentity(system, claims, provider, {
+        defaultRole: "user",
+        claimUnverifiedPasswordAccount: false,
+        passkeysEnabled: true,
+        passkeyEnforcement: "enrolled",
+        audit: noSsoAudit,
+      }),
+    ).rejects.toMatchObject({ code: "sso_passkey_required" });
+  });
+
+  it("refuses every account when enforcement is all", async () => {
+    await insertUser("sso@example.com");
+    await expect(
+      resolveIdentity(system, claims, provider, {
+        defaultRole: "user",
+        claimUnverifiedPasswordAccount: false,
+        passkeysEnabled: true,
+        passkeyEnforcement: "all",
+        audit: noSsoAudit,
+      }),
+    ).rejects.toMatchObject({ code: "sso_passkey_required" });
+  });
+});
+describe("email recovery links", () => {
+  it("issues a single-use link that registers a replacement passkey", async () => {
+    const userId = await insertUser(EMAIL);
+    const d = deps();
+    const issued = await issueRecoveryEmailToken(d, EMAIL);
+    expect(issued).toMatchObject({ userId, email: EMAIL });
+    if (issued === null) throw new Error("token was not issued");
+    expect(issued.expiresAt.getTime()).toBe(clock.getTime() + PASSKEY_RECOVERY_EMAIL_TTL_MS);
+
+    const options = await startEmailPasskeyRecovery(d, issued.token);
+    const authenticator = new SoftwareAuthenticator();
+    const response = await authenticator.register({ options: options.options, origin: ORIGIN });
+    const recovered = await verifyPasskeyRecovery(d, {
+      challengeId: options.challengeId,
+      response,
+    });
+    expect(recovered.user.id).toBe(userId);
+    expect(await countPasskeyCredentials(db.db, userId)).toBe(1);
+
+    // The link is burned when the registration options are issued, like a recovery code.
+    await expect(startEmailPasskeyRecovery(d, issued.token)).rejects.toMatchObject({
+      code: "passkey_recovery_invalid",
+    });
+  });
+
+  it("rotates earlier links when a new one is issued", async () => {
+    const d = deps();
+    await insertUser(EMAIL);
+    const first = await issueRecoveryEmailToken(d, EMAIL);
+    const second = await issueRecoveryEmailToken(d, EMAIL);
+    if (first === null || second === null) throw new Error("tokens were not issued");
+    await expect(startEmailPasskeyRecovery(d, first.token)).rejects.toMatchObject({
+      code: "passkey_recovery_invalid",
+    });
+    await expect(startEmailPasskeyRecovery(d, second.token)).resolves.toMatchObject({
+      challengeId: expect.any(String),
+    });
+  });
+
+  it("answers null for an unknown account and refuses an expired link", async () => {
+    const d = deps();
+    expect(await issueRecoveryEmailToken(d, "ghost@example.com")).toBeNull();
+
+    await insertUser(EMAIL);
+    const issued = await issueRecoveryEmailToken(d, EMAIL);
+    if (issued === null) throw new Error("token was not issued");
+    clock = new Date(clock.getTime() + PASSKEY_RECOVERY_EMAIL_TTL_MS + 1);
+    await expect(startEmailPasskeyRecovery(d, issued.token)).rejects.toMatchObject({
+      code: "passkey_recovery_invalid",
+    });
   });
 });

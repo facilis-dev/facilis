@@ -1,6 +1,6 @@
 // Framework state tables (users, sessions, roles, role_permissions, user_roles,
 // auth_identities, auth_sso_states, auth_passkeys, auth_passkey_challenges,
-// auth_passkey_recovery_codes, facilis_files, facilis_jobs) are declared inside the
+// auth_passkey_recovery_codes, auth_passkey_recovery_tokens, facilis_files, facilis_jobs) are declared inside the
 // installed @facilis.dev/auth and @facilis.dev/db packages, and a project only re-exports them from
 // db/schema.ts (D-092). The IDE's VFS snapshot index skips node_modules by design
 // (workspace-index.ts), so the browser analyzer never receives those declarations and

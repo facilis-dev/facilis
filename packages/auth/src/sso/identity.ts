@@ -6,6 +6,8 @@ import type { IdentityClaims, SsoAudit, SystemRunner } from "./contracts.ts";
 import { SsoError } from "./errors.ts";
 import { authIdentities } from "./tables.ts";
 import { normalizeEmail } from "../email.ts";
+import { countPasskeyCredentials } from "../passkeys/credentials.ts";
+import type { PasskeyEnforcement } from "../passkeys/deps.ts";
 import { users, userRoles } from "../tables.ts";
 
 /**
@@ -20,7 +22,8 @@ import { users, userRoles } from "../tables.ts";
  * identity and `users.email` for the user, both `ON CONFLICT DO NOTHING` followed by a re-read.
  */
 
-export const IDENTITY_TABLES = ["auth_identities", "users", "user_roles"] as const;
+// `auth_passkeys` is read by the passkey enforcement gate, so the elevation declares it too.
+export const IDENTITY_TABLES = ["auth_identities", "auth_passkeys", "users", "user_roles"] as const;
 
 const IDENTITY_ELEVATION = {
   actor: "system:auth:sso" as const,
@@ -50,6 +53,11 @@ export interface ResolveIdentityOptions {
    * SSO login. Optional so existing callers keep the pre-passkey behaviour.
    */
   readonly passkeysEnabled?: boolean;
+  /**
+   * `config.auth.passkeys.enforcement` (D-20261207): "enrolled" refuses SSO for an account
+   * that already has a passkey, "all" refuses it for every account.
+   */
+  readonly passkeyEnforcement?: PasskeyEnforcement;
 }
 
 export type IdentityOutcome = "existing" | "linked" | "provisioned";
@@ -107,14 +115,16 @@ async function assertLoginable(db: PolicyScopedDatabase, userId: string): Promis
 }
 
 /**
- * SSO is framework-owned, so the passkey-only refusal lives here (D-20261206 §8): the app-owned
+ * SSO is framework-owned, so the passkey refusal lives here (D-20261206 §8): the app-owned
  * password route uses `passwordLoginAllowed` instead, since the framework cannot intercept it.
- * The gate only fires when the feature is enabled, i.e. when an account could have opted in.
+ * The gate only fires when the feature is enabled; the enforcement policy widens the refusal to
+ * every account with a credential ("enrolled") or to all accounts ("all").
  */
-async function assertPasskeyOnlySsoAllowed(
+async function assertPasskeySsoAllowed(
   db: PolicyScopedDatabase,
   userId: string,
   passkeysEnabled: boolean | undefined,
+  enforcement: PasskeyEnforcement | undefined,
 ): Promise<void> {
   if (passkeysEnabled !== true) return;
   const rows = await db
@@ -122,7 +132,13 @@ async function assertPasskeyOnlySsoAllowed(
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
-  if (rows[0]?.passkeyOnly === true) throw new SsoError("sso_passkey_required");
+  const policy = enforcement ?? "off";
+  if (rows[0]?.passkeyOnly === true || policy === "all") {
+    throw new SsoError("sso_passkey_required");
+  }
+  if (policy === "enrolled" && (await countPasskeyCredentials(db, userId)) > 0) {
+    throw new SsoError("sso_passkey_required");
+  }
 }
 
 async function touchIdentity(
@@ -156,7 +172,12 @@ export async function resolveIdentity(
     if (linked !== null) {
       await assertLoginable(db, linked);
       await touchIdentity(db, claims, now);
-      await assertPasskeyOnlySsoAllowed(db, linked, options.passkeysEnabled);
+      await assertPasskeySsoAllowed(
+        db,
+        linked,
+        options.passkeysEnabled,
+        options.passkeyEnforcement,
+      );
       return { userId: linked, outcome: "existing" };
     }
 
@@ -196,7 +217,7 @@ export async function resolveIdentity(
         inserted[0]?.userId ?? (await findIdentityUserId(db, claims.provider, claims.subject));
       if (raced === null) throw new SsoError("sso_internal_error", "identity link race");
       await touchIdentity(db, claims, now);
-      await assertPasskeyOnlySsoAllowed(db, raced, options.passkeysEnabled);
+      await assertPasskeySsoAllowed(db, raced, options.passkeysEnabled, options.passkeyEnforcement);
       options.audit({
         operation: "auth:sso:link",
         outcome: "succeeded",
@@ -234,7 +255,12 @@ export async function resolveIdentity(
     const resolved =
       identity[0]?.userId ?? (await findIdentityUserId(db, claims.provider, claims.subject));
     if (resolved === null) throw new SsoError("sso_internal_error", "identity provision race");
-    await assertPasskeyOnlySsoAllowed(db, resolved, options.passkeysEnabled);
+    await assertPasskeySsoAllowed(
+      db,
+      resolved,
+      options.passkeysEnabled,
+      options.passkeyEnforcement,
+    );
 
     options.audit({
       operation: "auth:sso:provision",

@@ -11,27 +11,37 @@ export type {
   PublicKeyCredentialRequestOptionsJSON,
   RegistrationResponseJSON,
 } from "@simplewebauthn/server";
-export { authPasskeyChallenges, authPasskeyRecoveryCodes, authPasskeys } from "./tables.ts";
+export {
+  authPasskeyChallenges,
+  authPasskeyRecoveryCodes,
+  authPasskeyRecoveryTokens,
+  authPasskeys,
+} from "./tables.ts";
 export type {
   AuthPasskeyChallengeRow,
   AuthPasskeyRecoveryCodeRow,
+  AuthPasskeyRecoveryTokenRow,
   AuthPasskeyRow,
   NewAuthPasskeyChallengeRow,
   NewAuthPasskeyRecoveryCodeRow,
+  NewAuthPasskeyRecoveryTokenRow,
   NewAuthPasskeyRow,
 } from "./tables.ts";
 export { PASSKEY_ERROR_CODES, isPasskeyError, PasskeyError, passkeyErrorCode } from "./errors.ts";
 export type { PasskeyErrorCode } from "./errors.ts";
 export {
   PASSKEY_CHALLENGE_TTL_MS,
+  PASSKEY_EMAIL_RECOVERY_TABLES,
+  PASSKEY_ENFORCEMENTS,
   PASSKEY_LOGIN_TABLES,
   PASSKEY_PURPOSES,
   PASSKEY_RECOVERY_CODE_COUNT,
+  PASSKEY_RECOVERY_EMAIL_TTL_MS,
   PASSKEY_RECOVERY_TABLES,
   passkeyNow,
   runPasskeySystem,
 } from "./deps.ts";
-export type { PasskeyConfigLike, PasskeyDeps, PasskeyPurpose } from "./deps.ts";
+export type { PasskeyConfigLike, PasskeyDeps, PasskeyEnforcement, PasskeyPurpose } from "./deps.ts";
 export {
   consumePasskeyChallenge,
   createAuthenticationOptions,
@@ -61,6 +71,7 @@ export type {
   VerifyRegistrationInput,
 } from "./verify.ts";
 export {
+  countPasskeyCredentials,
   deletePasskeyCredential,
   listPasskeyCredentials,
   loadPasskeyDescriptors,
@@ -82,5 +93,8 @@ export type {
   ActivatedPasskeyOnly,
   ActivatePasskeyOnlyInput,
   DisablePasskeyOnlyInput,
+  PasswordLoginPolicy,
   StartPasskeyRecoveryInput,
 } from "./recovery.ts";
+export { issueRecoveryEmailToken, startEmailPasskeyRecovery } from "./recovery-email.ts";
+export type { IssuedRecoveryEmail } from "./recovery-email.ts";

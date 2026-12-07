@@ -5,6 +5,7 @@
 export {
   authPasskeyChallenges,
   authPasskeyRecoveryCodes,
+  authPasskeyRecoveryTokens,
   authPasskeys,
   rolePermissions,
   roles,

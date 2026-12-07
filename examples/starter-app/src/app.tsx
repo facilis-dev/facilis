@@ -7,6 +7,7 @@ import { PublicOnly, RequireAuth, SessionProvider } from "./lib/session.tsx";
 import { DashboardPage } from "./pages/dashboard.tsx";
 import { LoginPage } from "./pages/login.tsx";
 import { NotFoundPage } from "./pages/not-found.tsx";
+import { RecoverEmailPage } from "./pages/recover-email.tsx";
 import { RegisterPage } from "./pages/register.tsx";
 
 /**
@@ -47,6 +48,16 @@ export function App() {
             <PublicOnly>
               <AuthLayout>
                 <RegisterPage />
+              </AuthLayout>
+            </PublicOnly>
+          }
+        />
+        <Route
+          path="/recover/email"
+          element={
+            <PublicOnly>
+              <AuthLayout>
+                <RecoverEmailPage />
               </AuthLayout>
             </PublicOnly>
           }
