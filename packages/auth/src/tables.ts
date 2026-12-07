@@ -44,6 +44,9 @@ export const users = pgTable(
     // Service accounts exist only to back an API client. They have no password and every
     // login path rejects them, so the flag is a stored fact the session/SSO code can check.
     isService: boolean("is_service").notNull().default(false),
+    // Passkey-only accounts (D-20261206-passkey-authentication) refuse password and SSO login;
+    // the password hash may still be stored so the account keeps its recovery password gate.
+    passkeyOnly: boolean("passkey_only").notNull().default(false),
     // null means "never verified" (D-156): a password account starts here and only the
     // single-use link consumed by the verification route sets the timestamp.
     emailVerifiedAt: timestamp("email_verified_at"),

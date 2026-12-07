@@ -17,6 +17,9 @@ export const SSO_ERROR_CODES = [
   // email verification is off: linking it would be account pre-hijacking (SEC-02, D-156).
   "sso_email_conflict",
   "sso_account_not_found",
+  // The account is passkey-only and the passkey feature is enabled (D-20261206 §8): SSO is
+  // framework-owned, so this refusal cannot live in the app's login route.
+  "sso_passkey_required",
   "sso_internal_error",
 ] as const;
 

@@ -1,11 +1,19 @@
 # 📘 Facilis — Full Specification
 
-**Version:** 1.52 (a project's app session survives a kernel restart, D-20261129-a-projects-app-session-survives-a-kernel-restart)
+**Version:** 1.53 (passkeys are a framework auth method, D-20261206-passkey-authentication)
 **Status:** Phases 0–4 are complete and verified (headless suites + the browser harness, `pnpm ide:smoke`); Phase 5 is retired (D-131) and Phase 6 (polish + demo) is in progress; Phase 7+ is the post-MVP backlog. The current state is in [`STATUS.md`](./STATUS.md); the phase table is §12.
 **Purpose:** Single source of truth for development
 
 **Changelog:**
 
+- v1.53 — Passkeys are a framework auth method (D-20261206). `auth.passkeys` (default
+  disabled; the starter template enables it) adds a WebAuthn first-factor credential: the
+  framework-owned `/api/auth/passkey/**` namespace (registration, login, credential management,
+  passkey-only activation, recovery codes), the `auth_passkeys`, `auth_passkey_challenges` and
+  `auth_passkey_recovery_codes` tables plus `users.passkey_only`, all RLS-scoped. Passkeys are
+  additive by default; passkey-only is per user, opt-in and requires recovery codes. The
+  template's password login calls `passwordLoginAllowed()` and the SSO callback refuses a
+  passkey-only account with `sso_passkey_required`. §4.2/§5.3/Appendix B follow.
 - v1.52 — A project's app session survives a kernel restart (D-20261129-a-projects-app-session-survives-a-kernel-restart, issue #250). The IDE
   snapshots the kernel's cookie jar per project and per port in `.facilis/session/cookies.json`
   and the preview Service Worker replays it on the request (§10.7), so reopening a project after
@@ -512,7 +520,8 @@ User chat ──→ AI (BYO key) ──→ AIResponse (JSON)
 <project>/
 ├── server/                       Nitro server root (serverDir)
 │   └── routes/api/
-│       ├── auth/                 register, login, logout, session; /api/auth/sso/** is framework-owned (D-120)
+│       ├── auth/                 register, login, logout, session; /api/auth/sso/** (D-120) and
+│       │                         /api/auth/passkey/** (D-20261206) are framework-owned
 │       ├── files/                [id].get — token-only download proxy (D-116)
 │       ├── jobs/                 index.post, [id].get/delete (D-107)
 │       └── todos/                index.get/post, [id].patch/delete,
@@ -819,6 +828,7 @@ Exports:
 - Login/logout/register route blueprints (optional to install)
 - Role-assignment API blueprint (`POST /api/users/:id/roles`)
 - Single sign-on (D-120): `ssoProviderList()` (the public provider list), the start/callback orchestration for OIDC/OAuth2/SAML, the `auth_identities` and `auth_sso_states` tables, and the framework-owned routes `GET /api/auth/sso/providers`, `GET /api/auth/sso/:provider/start` and `GET|POST /api/auth/sso/:provider/callback` (implemented by `@facilis.dev/nitro`)
+- Passkeys (D-20261206): `resolvePasskeyRelyingParty()`, `createPasskeyRegistrationOptions()`, `verifyPasskeyRegistration()`, `createPasskeyAuthenticationOptions()`, `verifyPasskeyAuthentication()`, `listPasskeys()`, `renamePasskey()`, `removePasskey()`, `enablePasskeyOnly()`, `disablePasskeyOnly()`, `startPasskeyRecovery()`, `completePasskeyRecovery()`, `passwordLoginAllowed()`, the `auth_passkeys`, `auth_passkey_challenges` and `auth_passkey_recovery_codes` tables, and the framework-owned `/api/auth/passkey/**` namespace (implemented by `@facilis.dev/nitro`). WebAuthn verification uses `@simplewebauthn/server`; attestation is `none`. A passkey-only account is refused by the SSO callback with `sso_passkey_required`.
 
 **Auth tables (from `@facilis.dev/auth/db`):**
 
@@ -828,6 +838,7 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(), // stored canonical (lowercase); unique index on lower(email) (D-150)
   tenantId: tenantColumn(), // @facilis.dev/db: uuid NOT NULL DEFAULT app.tenant_id (D-040)
   passwordHash: text("password_hash"),
+  passkeyOnly: boolean("passkey_only").notNull().default(false), // D-20261206
   isService: boolean("is_service").default(false).notNull(), // D-142: API service account, never loggable
   emailVerifiedAt: timestamp("email_verified_at"), // null = pending; set by the link or an SSO claim (D-156)
   createdAt: timestamp("created_at").defaultNow(),
@@ -918,6 +929,12 @@ export const authEmailVerifications = pgTable("auth_email_verifications", {
   expiresAt: timestamp("expires_at").notNull(),
   tenantId: tenantColumn(),
 }, () => [...rlsForTable({ tenantColumn: "tenant_id" }).policies])
+
+// Passkeys (D-20261206): one row per credential; the challenge row is single use (5-min TTL)
+// and the recovery code row stores sha256(code). All three are RLS-scoped like the SSO tables.
+export const authPasskeys = pgTable("auth_passkeys", { /* id, user_id, credential_id, public_key, counter, transports, aaguid, label, created_at, last_used_at, tenant_id */ })
+export const authPasskeyChallenges = pgTable("auth_passkey_challenges", { /* id, user_id, purpose, challenge, created_at, expires_at, tenant_id */ })
+export const authPasskeyRecoveryCodes = pgTable("auth_passkey_recovery_codes", { /* id, user_id, created_at, used_at, tenant_id */ })
 ```
 
 **Critical:** the `role_permissions` table is a **projection** of `facilis.config.ts`. It is seeded by the release artifact's seed statements and never written at runtime (D-158); applying the artifact is the operator's job (D-204).
@@ -1051,7 +1068,7 @@ module applies the declared-surface allowlist to project `handlers`, `scannedHan
 `modules` and `tasks`: an undeclared project file is removed, so it cannot be mounted or executed
 at boot (D-226); the same filter is reapplied when Nitro rescans in dev.
 
-When `auth.sso.providers` is non-empty, the module also registers one handler for `/api/auth/sso/**` (D-120) in dev and production alike. The handler is a normal `defineAuthorizedHandler` with `permission: []`: it lists the public providers, starts a login (302 to the IdP) and completes the callback (302 back to `redirectTo`). SAML's ACS POST body is parsed and Zod-validated inside the handler, and `@node-saml/node-saml` is imported lazily so projects without SAML never load it.
+When `auth.sso.providers` is non-empty, the module also registers one handler for `/api/auth/sso/**` (D-120) in dev and production alike. When `auth.passkeys.enabled` is true, it registers one handler for `/api/auth/passkey/**` (D-20261206): registration and login options/verification, credential management, passkey-only activation and recovery. The handlers are normal `defineAuthorizedHandler` routes with `permission: []`; the passkey handler answers `404` when the feature is disabled. The handler is a normal `defineAuthorizedHandler` with `permission: []`: it lists the public providers, starts a login (302 to the IdP) and completes the callback (302 back to `redirectTo`). SAML's ACS POST body is parsed and Zod-validated inside the handler, and `@node-saml/node-saml` is imported lazily so projects without SAML never load it.
 
 **Registration in the starter's `vite.config.ts`:**
 
@@ -1503,6 +1520,12 @@ interface FacilisConfig {
       providers: SsoProvider[]           // oidc | oauth2 | saml; secrets only as ENV VAR names
       failureRedirect: string            // same-origin path, default "/login"
       stateTtlMs: number                 // login-attempt lifetime, default 10 min
+    }
+    passkeys: {                          // D-20261206; every key has a default
+      enabled: boolean                   // expose /api/auth/passkey/**; default false (starter: true)
+      rpName: string                     // relying-party name shown by the platform, default "Facilis app"
+      rpId?: string                      // default: hostname of publicOrigin/request origin
+      origins: string[]                  // extra accepted origins (preview, staging); default []
     }
     verification: {                      // D-156; every key has a default
       enabled: boolean                   // blueprint login requires a verified email; default false
@@ -2900,8 +2923,8 @@ the email-verification link GET (D-156) and the framework read-only blueprint GE
   authority), SELECT via `sudo` is legitimate, and framework seed code is exempt.
 - A project route never shadows a framework-owned path (D-215): the framework registers the
   control plane (`/__facilis/**`), the OpenAPI documents, the SSO namespace
-  (`/api/auth/sso/**`) and the token endpoint (`/api/auth/token`) itself in dev and
-  production. The analyzer diagnostic `reserved-route-prefix` and AI validator rule 23 flag a
+  (`/api/auth/sso/**`), the passkey namespace (`/api/auth/passkey/**`, D-20261206) and the
+  token endpoint (`/api/auth/token`) itself in dev and production. The analyzer diagnostic `reserved-route-prefix` and AI validator rule 23 flag a
   project route on one of those paths, and a route file under
   `server/{routes,api}/__facilis/**` fails on its location. The reserved list is pinned from
   `@facilis.dev/nitro`'s route constants and drift-guarded by a test; `/api/files/**` and

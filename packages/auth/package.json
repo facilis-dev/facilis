@@ -1,6 +1,6 @@
 {
   "name": "@facilis.dev/auth",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "type": "module",
   "description": "Facilis authentication and RBAC primitives: sessions, role expansion, permission checks.",
   "license": "MIT",
@@ -23,6 +23,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@levischuck/tiny-cbor": "0.2.2",
     "@xmldom/xmldom": "0.8.15",
     "oxlint": "catalog:",
     "typescript": "catalog:",
@@ -32,6 +33,7 @@
   "dependencies": {
     "@facilis.dev/db": "workspace:*",
     "@node-saml/node-saml": "5.2.0",
+    "@simplewebauthn/server": "14.1.0",
     "drizzle-orm": "0.45.4",
     "jose": "6.2.13"
   },

@@ -17,6 +17,8 @@ export type {
   FacilisSsoProvider,
   SsoProviderKind,
 } from "./sso-config.ts";
+export { DEFAULT_PASSKEYS_CONFIG, passkeysConfigSchema } from "./passkeys-config.ts";
+export type { FacilisPasskeysConfig, FacilisPasskeysConfigInput } from "./passkeys-config.ts";
 export {
   DEFAULT_EMAIL_VERIFICATION_CONFIG,
   facilisEmailVerificationConfigSchema,

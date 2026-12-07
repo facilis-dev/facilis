@@ -1,7 +1,13 @@
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { defineAuthorizedHandler, fail } from "@facilis.dev/core";
-import { createSession, normalizeEmail, users, verifyPassword } from "@facilis.dev/auth";
+import {
+  createSession,
+  normalizeEmail,
+  passwordLoginAllowed,
+  users,
+  verifyPassword,
+} from "@facilis.dev/auth";
 import { setSessionCookie } from "@facilis.dev/nitro/session";
 import config from "~/facilis.config";
 
@@ -11,13 +17,24 @@ import config from "~/facilis.config";
 const DUMMY_PASSWORD_HASH =
   "pbkdf2-sha256$600000$RmFjaWxpc0R1bW15U2FsdA==$R2c7KfLrtYyb8TrjXFu297bFQ85/YdT+ZBqc1GLuiEc=";
 
+/**
+ * 403 for a passkey-only account. The code is passkey-specific, not one of the framework's
+ * FacilisErrorCode values, so the body is written here instead of going through fail().
+ */
+function passkeyRequired(): Response {
+  return new Response(JSON.stringify({ code: "passkey_required" }), {
+    status: 403,
+    headers: { "content-type": "application/json; charset=utf-8" },
+  });
+}
+
 export default defineAuthorizedHandler(
   {
     permission: [],
     // Canonical form before the lookup: one account per email, regardless of case (D-150).
     body: z.object({ email: z.email().transform(normalizeEmail), password: z.string().min(1) }),
     dbTables: ["users", "sessions"],
-    dbColumns: ["users.email", "users.isService", "sessions.userId"],
+    dbColumns: ["users.email", "users.isService", "users.passkeyOnly", "sessions.userId"],
     // Brute force is throttled per client before the PBKDF2 comparison (SEC-04, D-152).
     rateLimit: { maxRequests: 10, windowMs: 60_000 },
     description: "Log in and start a session.",
@@ -28,6 +45,7 @@ export default defineAuthorizedHandler(
         id: users.id,
         passwordHash: users.passwordHash,
         isService: users.isService,
+        passkeyOnly: users.passkeyOnly,
       })
       .from(users)
       .where(eq(users.email, body.email))
@@ -45,6 +63,14 @@ export default defineAuthorizedHandler(
     if (!(await verifyPassword(passwordHash, body.password))) {
       log.audit({ operation: "auth:login", outcome: "failed", errorCode: "unauthorized" });
       return fail("unauthorized");
+    }
+
+    // Passkey-only accounts keep the hash (it is what just verified) but must sign in with a
+    // passkey: the framework helper owns the gate because this is an app-owned route
+    // (D-20261206). No session is created and no cookie is staged.
+    if (!passwordLoginAllowed(user)) {
+      log.audit({ operation: "auth:login", outcome: "failed", errorCode: "passkey_required" });
+      return passkeyRequired();
     }
 
     const session = await createSession(db, user.id, { ttlMs: config.auth.sessionDurationMs });

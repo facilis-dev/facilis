@@ -67,3 +67,46 @@ export function sessionIdFromRequest(event: FacilisHandlerEvent): string | null 
   const value = getCookie(event as unknown as H3Event, SESSION_COOKIE_NAME);
   return value === undefined || value.length === 0 ? null : value;
 }
+
+/**
+ * Passkey challenge cookie (D-20261206-passkey-authentication §9).
+ *
+ * The value is the opaque id of the server-side row; the WebAuthn challenge itself never reaches
+ * the browser as cookie state. Scoped to the namespace so it cannot leak to app routes, and
+ * HttpOnly because no script needs it: the ceremony is driven by the framework endpoints.
+ */
+export const PASSKEY_CHALLENGE_COOKIE_NAME = "facilis_passkey_challenge";
+const PASSKEY_CHALLENGE_PATH = "/api/auth/passkey";
+// Matches PASSKEY_CHALLENGE_TTL_MS in @facilis.dev/auth: the row and the cookie expire together.
+const PASSKEY_CHALLENGE_MAX_AGE_SECONDS = 300;
+
+export interface PasskeyChallengeCookieOptions {
+  /** `Secure` attribute; defaults to the fail-closed production check (D-146). */
+  readonly secure?: boolean;
+}
+
+/** Sets the single-use challenge cookie for the next ceremony step. */
+export function setPasskeyChallengeCookie(
+  event: FacilisHandlerEvent,
+  challengeId: string,
+  options: PasskeyChallengeCookieOptions = {},
+): void {
+  setCookie(h3Event(event), PASSKEY_CHALLENGE_COOKIE_NAME, challengeId, {
+    httpOnly: true,
+    path: PASSKEY_CHALLENGE_PATH,
+    sameSite: "lax",
+    secure: options.secure ?? isProductionEnvironment(),
+    maxAge: PASSKEY_CHALLENGE_MAX_AGE_SECONDS,
+  });
+}
+
+/** Expires the challenge cookie; called once the attempt is consumed or has failed. */
+export function clearPasskeyChallengeCookie(event: FacilisHandlerEvent): void {
+  deleteCookie(h3Event(event), PASSKEY_CHALLENGE_COOKIE_NAME, { path: PASSKEY_CHALLENGE_PATH });
+}
+
+/** Reads the challenge id from the request; `null` when the request carries none. */
+export function passkeyChallengeIdFromRequest(event: FacilisHandlerEvent): string | null {
+  const value = getCookie(event as unknown as H3Event, PASSKEY_CHALLENGE_COOKIE_NAME);
+  return value === undefined || value.length === 0 ? null : value;
+}

@@ -74,6 +74,9 @@ describe("project analysis with framework sources", () => {
       "api_tokens",
       "auth_email_verifications",
       "auth_identities",
+      "auth_passkey_challenges",
+      "auth_passkey_recovery_codes",
+      "auth_passkeys",
       "auth_sso_states",
       "facilis_files",
       "facilis_jobs",
@@ -87,11 +90,11 @@ describe("project analysis with framework sources", () => {
       "user_roles",
       "users",
     ]);
-    expect(analysis.graph.nodes).toHaveLength(47);
+    expect(analysis.graph.nodes).toHaveLength(50);
     // 81 after #86 added the public-stats page + route (2 nodes, 5 edges); 76 after D-157, the
     // W1/W3 routes and the todos detail/stats routes: session/jobs routes no longer declare tables
     // they do not touch, while the task, workflow and detail routes add their own route-table edges.
-    expect(analysis.graph.edges).toHaveLength(81);
+    expect(analysis.graph.edges).toHaveLength(84);
   });
 
   it("links the file route and the re-exported tables through the graph", () => {
@@ -123,8 +126,8 @@ describe("project analysis with framework sources", () => {
 
   it('draws the whole analysis when no visibility preference is saved ("all" default)', () => {
     const view = buildProjectGraphView({ graph: analysis.graph });
-    expect(view.nodes).toHaveLength(47);
-    expect(view.edges).toHaveLength(81);
+    expect(view.nodes).toHaveLength(50);
+    expect(view.edges).toHaveLength(84);
     expect(view.stats.hiddenNodes).toBe(0);
     expect(routeCount(view)).toBe(24);
     expect(drawnTableNames(view)).toEqual([
@@ -132,6 +135,9 @@ describe("project analysis with framework sources", () => {
       "api_tokens",
       "auth_email_verifications",
       "auth_identities",
+      "auth_passkey_challenges",
+      "auth_passkey_recovery_codes",
+      "auth_passkeys",
       "auth_sso_states",
       "facilis_files",
       "facilis_jobs",
@@ -149,7 +155,7 @@ describe("project analysis with framework sources", () => {
 
   it('hides every framework table and no route in "project" mode', () => {
     const view = buildProjectGraphView({ graph: analysis.graph, tableVisibility: "project" });
-    expect(view.stats.hiddenNodes).toBe(14);
+    expect(view.stats.hiddenNodes).toBe(17);
     expect(view.nodes).toHaveLength(33);
     expect(view.edges).toHaveLength(39);
     expect(drawnTableNames(view)).toEqual(["todo_files", "todos"]);
@@ -164,7 +170,7 @@ describe("project analysis with framework sources", () => {
 
   it('keeps the framework tables the project actually uses in "used" mode', () => {
     const view = buildProjectGraphView({ graph: analysis.graph, tableVisibility: "used" });
-    expect(view.stats.hiddenNodes).toBe(4);
+    expect(view.stats.hiddenNodes).toBe(7);
     expect(view.nodes).toHaveLength(43);
     expect(view.edges).toHaveLength(79);
     expect(drawnTableNames(view)).toEqual([
@@ -203,6 +209,9 @@ describe("project analysis with framework sources", () => {
       .toSorted((left, right) => left.localeCompare(right));
     expect(hidden).toEqual([
       "auth_identities",
+      "auth_passkey_challenges",
+      "auth_passkey_recovery_codes",
+      "auth_passkeys",
       "auth_sso_states",
       "facilis_jobs",
       "role_permissions",

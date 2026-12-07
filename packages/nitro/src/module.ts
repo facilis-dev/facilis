@@ -14,6 +14,7 @@ import {
   MANIFEST_ROUTE,
   NATIVE_OPENAPI_ROUTE,
   OPENAPI_FACADE_ROUTE,
+  PASSKEY_ROUTE,
   SSO_ROUTE,
   TELEMETRY_TRACES_ROUTE,
   TOKEN_ROUTE,
@@ -258,11 +259,12 @@ function registerRuntimeHandlers(nitro: Nitro): void {
   if (dev) add(OPENAPI_FACADE_ROUTE, routeFile("openapi.get.ts"), DEV_ENV);
   else if (nitro.options.openAPI?.production)
     add(OPENAPI_FACADE_ROUTE, routeFile("openapi.get.ts"));
-
   // The SSO namespace is framework auth in every environment (D-120): with no providers
   // configured every path answers not_found, so the handler exists unconditionally and the
   // app never ships its own copy. It is reserved to the framework (SPEC §5.3).
   add(SSO_ROUTE, routeFile("sso.ts"));
+  // Passkey namespace: framework auth in every environment, not_found when disabled.
+  add(PASSKEY_ROUTE, routeFile("passkey.ts"));
   // The token endpoint is framework auth in every environment (v3a): with apiClients disabled
   // it answers not_found, so the app never ships its own copy (reserved to the framework).
   add(TOKEN_ROUTE, routeFile("token.post.ts"));

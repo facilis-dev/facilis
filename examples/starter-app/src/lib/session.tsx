@@ -24,6 +24,10 @@ export interface Session {
   userId?: string;
   roles?: readonly string[];
   permissions?: readonly string[];
+  /** Passkey-only accounts cannot sign in with a password (D-20261206). */
+  passkeyOnly?: boolean;
+  /** Whether the account can still prove itself with a password. */
+  hasPassword?: boolean;
 }
 
 export interface SessionValue {

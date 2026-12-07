@@ -6,6 +6,7 @@ import { AuthShell } from "../components/ui/auth-shell.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { Field } from "../components/ui/field.tsx";
 import { Input } from "../components/ui/input.tsx";
+import { PasskeyLoginOptions } from "../components/passkey-login.tsx";
 import { api, errorMessageKey } from "../lib/api.ts";
 import { loginTarget, rememberEmail, useSession } from "../lib/session.tsx";
 
@@ -76,6 +77,7 @@ export function LoginPage() {
             {t("auth.login.submit")}
           </Button>
         </form>
+        <PasskeyLoginOptions disabled={submitting} onError={setErrorKey} />
       </div>
     </AuthShell>
   );

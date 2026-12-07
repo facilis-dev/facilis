@@ -130,6 +130,8 @@ function flowDeps(context: SsoRequestContext): SsoFlowDeps {
     sso: context.config.auth.sso,
     defaultRole: context.config.auth.defaultRole,
     verificationEnabled: context.config.auth.verification.enabled,
+    // A passkey-only account refuses SSO when the feature is enabled (D-20261206 §8).
+    passkeysEnabled: context.config.auth.passkeys.enabled,
     publicOrigin: resolvePublicOrigin(context.event, context.runtime),
     system: context.system,
     audit: (input) => context.log.audit(input),

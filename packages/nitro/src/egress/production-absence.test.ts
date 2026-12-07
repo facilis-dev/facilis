@@ -11,7 +11,7 @@
  * function are what "no adapter" means.
  */
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createBuilder } from "vite";
@@ -54,7 +54,10 @@ async function artifactFiles(directory: string): Promise<string[]> {
   const nested = await Promise.all(
     entries.map(async (entry) => {
       const full = join(directory, entry.name);
-      return entry.isDirectory() ? artifactFiles(full) : [await readFile(full, "utf8")];
+      // Follow symlinks: pnpm links node_modules packages, and Nitro copies those links into
+      // .output, so a symlinked directory must be walked instead of read as a file (EISDIR).
+      const info = await stat(full);
+      return info.isDirectory() ? artifactFiles(full) : [await readFile(full, "utf8")];
     }),
   );
   return nested.flat();

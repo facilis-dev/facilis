@@ -38,6 +38,8 @@ export interface SsoFlowDeps {
   readonly defaultRole: string;
   /** `config.auth.verification.enabled`: allows the SSO identity to claim a pending account. */
   readonly verificationEnabled: boolean;
+  /** `config.auth.passkeys.enabled`: a passkey-only account refuses SSO (D-20261206 §8). */
+  readonly passkeysEnabled?: boolean;
   /** Deployment origin (`FACILIS_PUBLIC_ORIGIN` or the request origin), no trailing slash. */
   readonly publicOrigin: string;
   readonly system: SystemRunner;
@@ -227,6 +229,7 @@ async function completeGet(
   const resolution = await resolveIdentity(deps.system, claims, identityPolicy(provider.config), {
     defaultRole: deps.defaultRole,
     claimUnverifiedPasswordAccount: deps.verificationEnabled,
+    passkeysEnabled: deps.passkeysEnabled === true,
     audit: deps.audit,
   });
   return { userId: resolution.userId, redirectTo: postLoginPath(state), resolution };
@@ -253,6 +256,7 @@ async function completePost(
   const resolution = await resolveIdentity(deps.system, claims, identityPolicy(config), {
     defaultRole: deps.defaultRole,
     claimUnverifiedPasswordAccount: deps.verificationEnabled,
+    passkeysEnabled: deps.passkeysEnabled === true,
     audit: deps.audit,
   });
   return { userId: resolution.userId, redirectTo: postLoginPath(state), resolution };
