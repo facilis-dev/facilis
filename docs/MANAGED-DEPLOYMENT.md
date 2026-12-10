@@ -214,8 +214,8 @@ pnpm facilis:env --dir examples/todo-app            # KEY | SOURCE | VALUE; secr
 pnpm facilis:env --dir examples/todo-app --example  # writes .env.example next to the config
 ```
 
-In development those values come from the dev server's environment — the run shell in the
-IDE, `.env` outside it; [SECRETS.md](./SECRETS.md) is the contract for declaring a secret,
+In development those values come from the dev server's environment — the project's `.env`,
+which the server loads at boot; [SECRETS.md](./SECRETS.md) is the contract for declaring a secret,
 supplying it, and what the assistant does with it.
 
 The table prints `declared` or `env` per key, so the operator sees where each value came

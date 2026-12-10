@@ -61,11 +61,11 @@ describe("SYSTEM_PROMPT", () => {
       "## Secrets and configuration values",
       "{ secret: true }",
       "FACILIS_",
-      "npm run dev",
+      ".env.example",
+      "restart with Run",
       "ctx.runtime.<key>",
       "never ask for it in the chat",
       "environment panel",
-      "Vivari #7",
     ]) {
       expect(SYSTEM_PROMPT).toContain(token);
     }
@@ -79,7 +79,8 @@ describe("SYSTEM_PROMPT", () => {
       "write_file/delete_file",
       "never return a patch set",
       "Never write a secret value",
-      "FACILIS_<KEY>=<value> npm run dev",
+      "puts it in the project's",
+      ".env.example",
     ]) {
       expect(SYSTEM_PROMPT).toContain(token);
     }

@@ -228,9 +228,8 @@ script call to keep it loopback-only; `pnpm ide:smoke` does exactly that for its
 - Deployment values: `pnpm facilis:env --dir examples/todo-app` prints where each runtime and
   public value comes from (secrets redacted), and `--example` regenerates the project's
   `.env.example` from `facilis.config.ts` (D-224). A value for local testing — a secret
-  included — goes in the dev server's environment, never in the config: `.env` when the example
-  runs on Node outside the IDE, the run shell inside it, because a `.env` stops the
-  WebContainer dev server (O-022). See [SECRETS.md](./SECRETS.md).
+  included — goes in the project's `.env`, never in the config: the dev server loads the file
+  at boot in the IDE and outside it, and the file is gitignored. See [SECRETS.md](./SECRETS.md).
 
 ## 5. Headless acceptance — `scripts/dev/smoke-ide.mjs`
 

@@ -1679,9 +1679,9 @@ the build-only switches and `FACILIS_IDE_ORIGIN`, the IDE's dev-only bridge orig
 They stay out of `runtime`, so an app can neither read nor shadow them.
 
 In development the values come from the environment of the process that runs the app: the
-run shell in the IDE (a `.env` in the WebContainer stops the dev server — O-022), or `.env` /
-`.env.local` when the dev server runs on Node outside it; in production the operator sets the
-same variables. How the user supplies a secret, and what the assistant must do instead of
+project's `.env` (or `.env.local`), which the dev server loads at boot both in the IDE and
+outside it, or the process environment itself; in production the operator sets the same
+variables. How the user supplies a secret, and what the assistant must do instead of
 handling a value, is [SECRETS.md](./SECRETS.md) (D-20261206).
 
 ### 7.2 `BlockManifest`
@@ -3171,8 +3171,8 @@ Rules the AI must obey:
 17. **UI follows the interaction pattern catalog** in [UI-PATTERNS.md](./UI-PATTERNS.md) (D-186): a short create form is a page-header button → dialog → save (a long or multi-step form keeps its own page); an alternate view (calendar, board) is its own route with a view switcher and never replaces the list on mobile; list refinements live in a side drawer with removable chips and URL state; destructive actions are confirmed by name; one responsive breakpoint. The defaults are the contract; an explicit user choice overrides them, and a request whose information architecture is open gets one short question naming the default and the alternative before anything is written.
 18. **A secret is declared, never written.** A credential is a `runtime` key declared
     `{ secret: true }` in `facilis.config.ts`; its value is supplied by the user in the
-    environment of the dev server — the run shell in the IDE, `.env` outside it — or by the
-    operator's environment in production, never by the model, never into a file, the answer or
+    environment of the dev server — the project's `.env`, or the operator's environment in
+    production — never by the model, never into a file, the answer or
     a log. Server code reads it as
     `ctx.runtime.<key>`; a client-visible value is a `public` key or an authorized route. See
     [SECRETS.md](./SECRETS.md) (D-20261206).

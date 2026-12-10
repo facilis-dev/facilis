@@ -68,4 +68,9 @@ until O-022 — the user starts the server themselves when they need one.
 wording; `node scripts/check-decisions.mjs` and `scripts/check-file-length.mjs` pass;
 `pnpm --filter @facilis.dev/ide typecheck` and the package's prompt tests stay green. The
 `.env` failure itself was observed in the IDE's dev log (`…parseEnv is not a function`), which
-is why the documented route is the process environment.
+is why the documented route was the process environment.
+
+**Update (2026-12-10).** The v1.14.0 vendor pin (D-20261210) carries upstream #91, which
+implements `node:util.parseEnv` and `process.loadEnvFile`: the project's `.env` now loads in the
+IDE's dev server. The interim run-shell line is gone from the prompt and the docs, the assistant
+points at `.env` / `.env.example` again, and O-022 is resolved.
