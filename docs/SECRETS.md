@@ -1,6 +1,6 @@
 # Secrets and configuration values
 
-**Status:** implemented (D-20261206).
+**Status:** implemented (D-20261206; `.env` works in the IDE from the v1.14.0 pin, D-20261210).
 
 A secret has two halves and Facilis keeps them in different places: the **declaration** is code
 and is committed, the **value** is environment and is never written anywhere a commit can reach.
@@ -47,53 +47,31 @@ The declaration is checked at boot:
 ## Supplying the value in the IDE (development)
 
 The value belongs in the project's **`.env`**: the template's `.gitignore` already excludes it,
-the dev server loads it at boot, and nothing reaches a commit. That is the whole flow — create
-`.env` from `.env.example`, fill the line, restart the app.
+the dev server loads it at boot, and nothing reaches a commit. That is the whole flow:
 
-**It does not work yet, for a runtime reason outside the framework.** The WebContainer's Node
-exposes `node:util.parseEnv` as a non-function, and Nitro's dotenv loader calls it, so the dev
-server dies before it starts ([Vivari issue #7](https://github.com/kele23/vivari/issues/7), open
-item O-022). Until that runtime fix lands, the value goes in the environment of the process that
-runs the app, through the run shell:
+1. Create `.env` in the project root — the Explorer shows dotfiles, so it is created and edited
+   like any other file, and it never appears in Source Control.
+2. Copy the lines you need from `.env.example` (generated from `facilis.config.ts`, every line
+   commented) and fill only their values.
+3. Restart the app with **Run**. The IDE's dev server reads the file as part of its own boot;
+   there is no terminal step.
 
-1. Stop the app, or open the project's terminal.
-2. Start the dev server there yourself, with the variable in front of the command:
+The file works in the IDE because the pinned runtime carries the fix: Vivari v1.14.0 ships upstream
+#91, which implements `node:util.parseEnv` and `process.loadEnvFile()`, so Nitro's dotenv loader no
+longer dies before the dev server starts (D-20261210; the crash was issue #7 and open item O-022).
 
-   ```
-   FACILIS_STRIPE_SECRET=sk_test_... npm run dev
-   ```
-
-   The shell exports it for that process only: it is not written to a file, not committed, and
-   gone when the shell ends. Several variables go in front of the same command, space-separated.
-3. The value is readable server-side as `ctx.runtime.stripeSecret`; the client never sees it.
-
-The Run button starts the dev server **without** your variables, so a secret is not part of the
-managed run until the bug below is fixed: you start the server yourself when you need it.
-
-### Known limitation: `.env` stops the IDE's dev server (Vivari #7)
-
-A `.env` file in the project root makes the WebContainer's dev server fail to start:
-
-```
-TypeError: oe.parseEnv is not a function
-    at readEnvFile → loadDotenv → setupDotenv (Nitro)
-error when starting dev server
-```
-
-Nitro reads `.env` with `node:util.parseEnv`, and the VM's runtime exposes that export as a
-non-function, so c12's `dotenv` fallback is skipped. The file is harmless to the build (the
-loader runs in dev only) but it kills the preview. The runtime fix is
-[Vivari #7](https://github.com/kele23/vivari/issues/7); O-022 tracks it from this side. Delete the
-file and use the run shell above until it lands.
+The value is readable server-side as `ctx.runtime.<key>`; the client never sees it. Node's
+precedence rule still applies: a variable already set in the process environment wins over the
+file, so a deployment can override a development value without editing it.
 
 ## Supplying the value outside the IDE
 
 The same declaration, with the environment supplied by whoever runs the process:
 
 - **Local development from the repository:** `.env` (or `.env.local`) at the project root
-  works, because there the dev server runs on real Node. The templates ship `.env.example`,
-  the generated list of every declared key with every line commented; copy it and fill only
-  what you need. `.gitignore` carries `.env*` with `!.env.example`, so it is never staged —
+  works the same way and the dev server loads it at boot, inside the IDE and outside it. The
+  templates ship `.env.example`, the generated list of every declared key with every line
+  commented; copy it and fill only what you need. `.gitignore` carries `.env*` with `!.env.example`, so it is never staged —
   but an export or download of the project folder carries it: do not hand that folder around.
 - **Production:** the operator sets `FACILIS_*` variables in the platform's environment; no
   file is read from the repository. `pnpm facilis:env --dir <app>` prints `KEY | SOURCE |
@@ -112,11 +90,10 @@ The assistant has the same split, and it follows it on every turn:
   `ctx.runtime.<key>`;
 - it **never asks for the value in the chat**, never writes it into a file or the answer, and
   never repeats one it saw;
-- it **tells the user**, in the turn's message and in their language, how to put the variable
-  in the dev server's environment — in the IDE, the exact
-  `FACILIS_<KEY>=<value> npm run dev` line to type in the terminal; it never points at an
-  environment panel (there is none) and never suggests creating a `.env` in the IDE (it stops
-  the server);
+- it **tells the user**, in the turn's message and in their language, to create `.env` in the
+  project root, copy the line from `.env.example` and fill the value, then restart with Run; it
+  never asks for the value, never points at an environment panel (there is none), and never
+  sends them to a terminal;
 - it cannot write the value anyway: a managed build's write tools stop at the writable roots
   (`server/`, `src/`, `db/`, `lib/`, `components/`, `locales/`, `facilis.config.ts`), and the
   read tools refuse `.env*` (PTC §6), so the value never crosses the model;
@@ -130,7 +107,6 @@ turn, not with a template.
 
 | symptom | cause |
 |---|---|
-| the dev server dies on start: `…parseEnv is not a function` | a `.env` in the project root inside the IDE — delete it, use the run shell (O-022) |
 | `unknown-env` / `known-env-undeclared` at boot | a `FACILIS_*` name the `runtime` section does not declare (typo, or the declaration is missing) |
 | `empty-secret` at boot | the variable is exported but empty — omit it or set a value |
 | the subsystem refuses at runtime | the declared secret has no value and resolved to `null` |

@@ -9,10 +9,9 @@ export const ENV_EXAMPLE_HEADER =
 const HEADER = [
   ENV_EXAMPLE_HEADER,
   "# Deployment values live in the `runtime` and `public` sections of facilis.config.ts (D-224).",
-  "# Outside the IDE, copy to `.env` and uncomment the lines you need: every entry is a comment,",
-  "# so a copied file changes nothing, and no secret value is ever written here. Inside the IDE a",
-  "# `.env` stops the IDE's dev server until Vivari #7 is fixed: start the app with the variable in",
-  "# front of the command instead — `FACILIS_<KEY>=<value> npm run dev` — see docs/SECRETS.md.",
+  "# Copy to `.env` and uncomment the lines you need: every entry is a comment, so a copied file",
+  "# changes nothing, and no secret value is ever written here. The dev server loads `.env` at",
+  "# boot, in the IDE and outside it; a deployment sets the same names in its own environment.",
 ].join("\n");
 
 /**
