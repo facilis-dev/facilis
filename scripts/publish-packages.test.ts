@@ -6,6 +6,7 @@ import {
   assertPublishable,
   compareSemver,
   headlineVersion,
+  isTransientPublishFailure,
   parseSemver,
   pinWorkspace,
   publishedMetadata,
@@ -227,5 +228,25 @@ describe("stagePackage (fixture tree)", () => {
       if (stage) fs.rmSync(stage, { recursive: true, force: true });
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("isTransientPublishFailure", () => {
+  it("retries the registry's provenance 5xx, which never created the version", () => {
+    expect(
+      isTransientPublishFailure(
+        "npm error code TLOG_CREATE_ENTRY_ERROR\nnpm error error creating tlog entry - (500) unexpected result from transparency log",
+      ),
+    ).toBe(true);
+    expect(isTransientPublishFailure("npm error code EAI_AGAIN")).toBe(true);
+  });
+
+  it("does not retry a refused version or a permission error", () => {
+    expect(
+      isTransientPublishFailure(
+        "npm error code E409\nnpm error Cannot publish over the previously published versions: 0.1.19.",
+      ),
+    ).toBe(false);
+    expect(isTransientPublishFailure("npm error code E403\nnpm error 403 Forbidden")).toBe(false);
   });
 });
