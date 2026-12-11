@@ -26,6 +26,13 @@ export const SSO_ROUTE = "/api/auth/sso/**";
  */
 export const PASSKEY_ROUTE = "/api/auth/passkey/**";
 /**
+ * Framework-owned TOTP second-factor namespace
+ * (D-20261211-totp-is-the-second-factor-for-password-logins): enrollment, status, disable and the
+ * password-login challenge steps are one handler, registered in dev and production like SSO and
+ * passkeys. Reserved to the framework; an app only adds UI.
+ */
+export const TOTP_ROUTE = "/api/auth/totp/**";
+/**
  * Framework-owned OAuth2 client-credentials token endpoint (v3a), registered in every
  * environment; it answers not_found when auth.apiClients is disabled.
  */

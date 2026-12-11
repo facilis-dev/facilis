@@ -17,6 +17,7 @@ import {
   SSO_ROUTE,
   TELEMETRY_TRACES_ROUTE,
   TOKEN_ROUTE,
+  TOTP_ROUTE,
 } from "./constants.ts";
 import {
   VIRTUAL_CONFIG_ID,
@@ -119,6 +120,12 @@ describe("createFacilisNitroModule", () => {
     expect(passkey).toHaveLength(1);
     expect(passkey[0]?.["env"]).toBeUndefined();
     expect(passkey[0]?.["handler"]).toMatch(/routes[\\/]passkey\.ts$/);
+
+    // The TOTP namespace has the same posture (D-20261211): always mounted, not_found when off.
+    const totp = routes.filter((handler) => handler["route"] === TOTP_ROUTE);
+    expect(totp).toHaveLength(1);
+    expect(totp[0]?.["env"]).toBeUndefined();
+    expect(totp[0]?.["handler"]).toMatch(/routes[\\/]totp\.ts$/);
 
     const middleware = mock.options.handlers.filter((handler) => handler["middleware"] === true);
     expect(middleware.map((handler) => handler["route"])).toEqual(["/**", "/**", "/**"]);
@@ -322,6 +329,7 @@ describe("createFacilisNitroModule", () => {
     expect(routes.map((handler) => handler["route"])).toEqual([
       SSO_ROUTE,
       PASSKEY_ROUTE,
+      TOTP_ROUTE,
       TOKEN_ROUTE,
       TELEMETRY_TRACES_ROUTE,
     ]);

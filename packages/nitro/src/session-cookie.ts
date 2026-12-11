@@ -110,3 +110,47 @@ export function passkeyChallengeIdFromRequest(event: FacilisHandlerEvent): strin
   const value = getCookie(event as unknown as H3Event, PASSKEY_CHALLENGE_COOKIE_NAME);
   return value === undefined || value.length === 0 ? null : value;
 }
+
+/**
+ * TOTP challenge cookie (D-20261211-totp-is-the-second-factor-for-password-logins).
+ *
+ * The value is the random the server hashed into the challenge row; it never reaches the
+ * browser as anything but an HttpOnly cookie, scoped to the TOTP namespace so it cannot leak
+ * to app routes. The app login route sets it when a password login needs the second step, and
+ * /verify or /recover clears it.
+ */
+export const TOTP_CHALLENGE_COOKIE_NAME = "facilis_totp_challenge";
+const TOTP_CHALLENGE_PATH = "/api/auth/totp";
+// Matches TOTP_CHALLENGE_TTL_MS in @facilis.dev/auth: the row and the cookie expire together.
+const TOTP_CHALLENGE_MAX_AGE_SECONDS = 300;
+
+export interface TotpChallengeCookieOptions {
+  /** `Secure` attribute; defaults to the fail-closed production check (D-146). */
+  readonly secure?: boolean;
+}
+
+/** Sets the single-use challenge cookie for the next step of the login. */
+export function setTotpChallengeCookie(
+  event: FacilisHandlerEvent,
+  challengeId: string,
+  options: TotpChallengeCookieOptions = {},
+): void {
+  setCookie(h3Event(event), TOTP_CHALLENGE_COOKIE_NAME, challengeId, {
+    httpOnly: true,
+    path: TOTP_CHALLENGE_PATH,
+    sameSite: "lax",
+    secure: options.secure ?? isProductionEnvironment(),
+    maxAge: TOTP_CHALLENGE_MAX_AGE_SECONDS,
+  });
+}
+
+/** Expires the challenge cookie; called once the attempt is consumed or has failed. */
+export function clearTotpChallengeCookie(event: FacilisHandlerEvent): void {
+  deleteCookie(h3Event(event), TOTP_CHALLENGE_COOKIE_NAME, { path: TOTP_CHALLENGE_PATH });
+}
+
+/** Reads the challenge value from the request; `null` when the request carries none. */
+export function totpChallengeIdFromRequest(event: FacilisHandlerEvent): string | null {
+  const value = getCookie(h3Event(event), TOTP_CHALLENGE_COOKIE_NAME);
+  return value === undefined || value.length === 0 ? null : value;
+}
