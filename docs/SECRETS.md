@@ -1,6 +1,7 @@
 # Secrets and configuration values
 
-**Status:** implemented (D-20261206; `.env` works in the IDE from the v1.14.0 pin, D-20261210).
+**Status:** implemented (D-20261206; `.env` works in the IDE from the v1.14.0 pin,
+D-20261210-the-vendor-pin-follows-facilis-main).
 
 A secret has two halves and Facilis keeps them in different places: the **declaration** is code
 and is committed, the **value** is environment and is never written anywhere a commit can reach.
@@ -58,7 +59,8 @@ the dev server loads it at boot, and nothing reaches a commit. That is the whole
 
 The file works in the IDE because the pinned runtime carries the fix: Vivari v1.14.0 ships upstream
 #91, which implements `node:util.parseEnv` and `process.loadEnvFile()`, so Nitro's dotenv loader no
-longer dies before the dev server starts (D-20261210; the crash was issue #7 and open item O-022).
+longer dies before the dev server starts (D-20261210-the-vendor-pin-follows-facilis-main; the crash
+was issue #7 and open item O-022).
 
 The value is readable server-side as `ctx.runtime.<key>`; the client never sees it. Node's
 precedence rule still applies: a variable already set in the process environment wins over the

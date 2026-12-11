@@ -244,5 +244,5 @@ declared as a `file:` dependency in a release project, which stays installable o
 The npm version is pinned in lockstep with the VM's Node — `NPM_VERSION` in
 `scripts/dev/vendor-assets.sh` must equal the template's `packageManager`, and
 `ide/src/facilis/package-manager.test.ts` enforces it. The constraints and the upstream bugs
-behind them are recorded in `docs/DECISIONS.md` D-022…D-024, D-032, D-034 and summarized in
+behind them are recorded in `docs/DECISIONS.md` D-023, D-024, D-032, D-034 and summarized in
 `docs/DEV.md` §6.

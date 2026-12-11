@@ -8,7 +8,7 @@ allowlist is a security bug.
 
 **Decision.** A single `facilis.deploy.json` is compiled into the build and
 emits every other artifact: the dependency allowlist, `mirror-allowlist.json` for the
-registry, the AI provider and skills allowlists, `npmrc.template`, `headers.conf`
+registry, the AI provider allowlist, `npmrc.template`, `headers.conf`
 (COOP/COEP + CSP) and an `environment.json` manifest.
 Invalid configs fail the build. No secrets in the config: the mirror is anonymous read-only. The
 build reads the config path from the **build-time** `FACILIS_DEPLOY_CONFIG` variable (unset means

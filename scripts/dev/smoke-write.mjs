@@ -512,7 +512,7 @@ export async function runWriteChecks({ page, check, ARTIFACTS }) {
   ).slice(-4000);
   // What the mirror's own index says about the file, BEFORE the reload: no index entry
   // means the write-behind queue never drained it, which is an upstream kernel defect
-  // (D-028), not a restore bug in the IDE.
+  // (mirror-priority fix, D-030), not a restore bug in the IDE.
   const mirrorHasProbe = Boolean(
     diagnostics.reboot.opfsBeforeReload && diagnostics.reboot.opfsBeforeReload.hasProbe,
   );
@@ -547,7 +547,7 @@ export async function runWriteChecks({ page, check, ARTIFACTS }) {
     knownIssues.push({
       label: "A12 uncommitted file survives the reboot (OPFS mirror)",
       detail:
-        "blocked upstream (D-028): the OPFS mirror's index never received the file — " +
+        "blocked upstream (fixed by the pin, D-030): the OPFS mirror's index never received the file — " +
         "vv-vfs/manifest.json stayed at " +
         String((diagnostics.reboot.opfsBeforeReload || {}).count) +
         " entries and vv-vfs/files has no copy, so nothing was there to restore",

@@ -7,10 +7,10 @@ and the AI sees neither `styles.css` nor `components/ui/` — visual facts reach
 asks. Measured defects: canvas and card at ΔL ≈ 3% under a 3px shadow, `--accent` at 3.3:1 with
 white, one elevation for every overlay, no label step, no mono, no `success`/`warning`. Rule 5
 also told the model to "use the existing blocks" after the block package was retired (D-131).
-The archived v1 proposal ([archive/DESIGN.md](./archive/DESIGN.md), direction A) had already
+The archived v1 proposal ([archive/DESIGN.md](../archive/DESIGN.md), direction A) had already
 described the right direction; it never reached template v2.
 
-**Decision.** The visual system is [DESIGN.md](./DESIGN.md), enforced as tokens plus a prompt
+**Decision.** The visual system is [DESIGN.md](../DESIGN.md), enforced as tokens plus a prompt
 block, not as prose:
 
 - direction **Institutional Minimal**: bone canvas, white cards with a 1px inset highlight, 6px

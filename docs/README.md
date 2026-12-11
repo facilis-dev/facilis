@@ -15,7 +15,7 @@ Start with one of these three, depending on the question:
 |---|---|
 | [SPEC.md](./SPEC.md) | The contract. If it disagrees with anything else, it wins. |
 | [STATUS.md](./STATUS.md) | Current state: implemented, open, retired, evidence. |
-| [DECISIONS.md](./DECISIONS.md) | Decision log: reading guide and the "Open" table (O-001…O-021). |
+| [DECISIONS.md](./DECISIONS.md) | Decision log: reading guide and the "Open" table (O-001…O-022). |
 | [decisions/](./decisions/) | One file per decision (legacy `D-0NN`, new `D-YYYYMMDD-<slug>`); validated by `pnpm lint`, index generated locally (gitignored). |
 | [../AGENTS.md](../AGENTS.md) | Conventions for working in this repository. |
 
@@ -42,7 +42,7 @@ Start with one of these three, depending on the question:
 | [PATTERNS.md](./PATTERNS.md) | The list → detail → chart section standard used by the AI and humans. |
 | [UI-PATTERNS.md](./UI-PATTERNS.md) | The interaction defaults the AI applies: create dialog, calendar route, filter drawer, confirmations, responsive states (D-186). |
 | [AI-VALIDATION.md](./AI-VALIDATION.md) | Plain-language guide to the AI patch validator: the 24 rules with pass/fail examples. |
-| [AI-SKILLS.md](./AI-SKILLS.md) | AI trust boundary: provider/gateway policy, the blocking validator, PTC + MCP; the skills supply-chain design is historical (D-205). |
+| [AI.md](./AI.md) | AI trust boundary: provider/gateway policy, the blocking validator, PTC + MCP (skills withdrawn, D-205). |
 | [CHAT-UX.md](./CHAT-UX.md) | Chat transcript and compaction direction (the file picker is still open). |
 
 ## Design references

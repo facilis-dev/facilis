@@ -4,14 +4,13 @@
 phase-0 isolation spike ([`spikes/ptc-sandbox/`](../spikes/ptc-sandbox/README.md)) passed 21/21
 checks in Chromium 156; the phase-1 chain and the exploration trace UI landed; the eval corpus
 and the browser matrix remain. Related: [`SPEC.md`](./SPEC.md) §9.1/§9.4/§9.5,
-[`AI-SKILLS.md`](./AI-SKILLS.md) §6–§8 (D-066, D-067), D-045/D-046 (chat), D-084 (validator),
+[`AI.md`](./AI.md) §6–§7 (D-066), D-045/D-046 (chat), D-084 (validator),
 D-100 (repair loop), D-102 (repair hardening), D-181 (validated write tools).
 
 ## Accepted decisions (2026-11-07)
 
 - **PTC pure and single-mode.** The model writes one JavaScript program per step; there is no
-  native function-calling mode in phase 1 (an adapter can be layered on the same registry later),
-  and there is no non-PTC chat fallback (D-103: always on, no dev flag).
+  native function-calling mode and no non-PTC chat fallback (D-103: always on, no dev flag).
 - **Sandbox.** Sandboxed iframe (opaque origin) + one blob Worker per program + parent-side
   tool RPC. The runner page is served with a **CSP response header** (cross-browser), not the
   Chrome-only `csp=""` attribute.
@@ -24,7 +23,7 @@ D-100 (repair loop), D-102 (repair hardening), D-181 (validated write tools).
 
 **One line:** the model stops receiving the project as preloaded context and instead writes a
 small JavaScript program per step; the IDE executes that program in a locked sandbox against a
-tool registry (files, analyzer facts, manifest, later MCP servers; read-only except the validated
+tool registry (files, analyzer facts, manifest, MCP servers; read-only except the validated
 write tools, D-181), returns lossless JSON to the model, and every source change — an incremental
 write through `write_file`/`delete_file`, or one atomic `write_files` set — still goes through
 the 24-rule validator before the VFS. The answer never carries patches: it is the turn's summary (D-192).
@@ -47,8 +46,8 @@ small project and wrong for a large one:
 - **Exploration.** Diagnosing a real change needs *search + read + facts*: "where is this route
   registered?", "which page calls this API?", "is this table scoped?". Those are queries, not
   prose the model should have to be handed.
-- **Extensibility.** A tool registry is also the seam for MCP servers and for skill-scoped
-  capabilities (D-067), without changing the model contract a third time.
+- **Extensibility.** A tool registry is also the seam for MCP servers, without changing the
+  model contract a third time.
 
 The user's direction (2026-11-07): **PTC mode — the AI writes JavaScript, we run it.** This is the
 same execution seam DSH uses for its own `run_code` tool: one program per step, host-provided
@@ -62,7 +61,7 @@ async bindings, lossless-JSON results, size/time guards, failure as data.
 - Source changes only through the validated write tools (D-181); a returned patch set is not
   part of the answer (D-192), and exploration can never touch the VFS.
 - No server-side execution: the IDE is a static SPA; git and files are in the browser/WebContainer.
-- Phase 1 shipped without MCP or skills; the MCP client later landed on the same seam (D-118).
+- Phase 1 shipped without MCP; the MCP client later landed on the same seam (D-118).
 - No replacement of the validator: tools change *how the model learns*, not *what is written*.
 
 ## 3. Architecture
@@ -84,7 +83,7 @@ async bindings, lossless-JSON results, size/time guards, failure as data.
         │                 │                    │            validation ──► applyPatch ──► VFS write
         │                 │                    │
         │                 │                    └► policy: path/glob allowlist, secret redaction,
-        │                 │                       skill capability narrowing, result caps, audit log
+        │                 │                       result caps, audit log
         │                 ▼
         └── final `AIResponse` (message + optional script) ──► shape check ──► transcript summary
 
@@ -161,7 +160,7 @@ Rules for the sandbox host:
 
 ## 6. Tool registry (read tools + validated writes)
 
-The tool set is a primitive, validated, logged API (AI-SKILLS §7). All paths are project-relative,
+The tool set is a primitive, validated, logged API (AI.md §7). All paths are project-relative,
 confined to the project root, and go through one policy function.
 
 | Tool | Arguments | Returns (caps) |
@@ -327,7 +326,7 @@ for the real logic, copy and permissions.
 Never exposed to a program: shell, network (the `web_*` family runs on the host, D-175),
 `process.env`, `node_modules`, `.git` internals (the git tools use the SCM operations, never the
 raw object store), IDE storage,
-any path outside the project root, secrets (AI-SKILLS §3/§6 exclusions, plus the existing
+any path outside the project root, secrets (AI.md §3/§6 exclusions, plus the existing
 `.gitignore`-style ignored paths, D-054).
 
 IDE state under `.facilis/` is not readable as files, and the dev log's own refusal names the
@@ -366,7 +365,7 @@ The registry is transport-agnostic; an MCP server is just another tool provider:
 - **Transport:** remote *Streamable HTTP* (POST/SSE) first — the IDE is a browser and has no
   stdio; a local stdio bridge would be a desktop-host feature later.
 - **Enablement:** the user adds a server per project (URL + auth), sees its tool list and
-  capabilities, and enables it explicitly; nothing is auto-connected (D-067 spirit).
+  capabilities, and enables it explicitly; nothing is auto-connected.
 - **Namespacing:** tools appear as `mcp_<server>_<tool>`; script code calls
   `tools.mcp_crm_lookup(...)`. Schemas come from MCP `tools/list` and are rendered into the
   prompt section.
@@ -385,22 +384,7 @@ enable, dev-only `VITE_MCP_SERVERS` seed) are in `ide/src/ai/mcp/`; the prompt s
 only when an `mcp_` tool is registered, and discovery happens once per open project before the
 first turn. The settings UI and the managed allowlist remain.
 
-## 9. Skills (D-067)
-
-> Design record (D-067), kept as history: the skills extension was never implemented and is
-> withdrawn (D-205). PTC shipped as the chat's tool runtime (D-101/D-103); this section records
-> how skill capabilities were designed to narrow it, not a current contract.
-
-A skill is instructions + declared capabilities; PTC is how the model executes within them.
-
-- `capabilities.tools` narrows the router's allowlist for a turn; `capabilities.read` narrows
-  the path/glob policy; both are enforced on the host side, never in the prompt.
-- Skill resources are readable only through a declared tool call and the read globs.
-- No skill is auto-enabled; the trace shows which skill's capability authorized each call.
-- `network` stays `false` for every skill: the `web_*` family is a deployment capability of the
-  host, not a skill capability (D-175), so a skill still cannot fetch by itself.
-
-## 10. UX and audit
+## 9. UX and audit
 
 - Each turn renders an explorable **"Esplorazione"** card (`ChatTraceView`, landed 2026-11-07):
   the programs (collapsed), each tool call with args/size/duration/outcome, and the typed error
@@ -413,12 +397,11 @@ A skill is instructions + declared capabilities; PTC is how the model executes w
   keeps question → activity → answer in time order and the order survives later turns (D-138). The
   dev mock provider emits one exploration program when the message says "ptc"/"esplora", so the
   card is testable without a provider key.
-- Before the first exploration of a large turn, a "what will be sent" report (AI-SKILLS §6).
 - Cancel stops both the provider call and the sandbox.
-- Audit log: provider/model, skill/server ids, tool calls (path, bytes, duration), proposals and
-  the final git commit (AI-SKILLS §8.6). Local, exportable.
+- Audit log: provider/model, server ids, tool calls (path, bytes, duration), proposals and the
+  final git commit. Local, exportable.
 
-## 11. Security summary
+## 10. Security summary
 
 | Surface | Control |
 |---|---|
@@ -428,15 +411,15 @@ A skill is instructions + declared capabilities; PTC is how the model executes w
 | egress | sandbox has no network; the model provider uses the existing allowlist and the host-side `web_*` family (D-175) is profile-gated — `open`: any HTTPS host, `managed`: only `network.connect` (empty = no tools) — GET-only with credentials omitted, no caller headers/body, redirects re-checked |
 | web results | text ≤ 32k chars and secret-redacted, image ≤ 5 MB (2 per program), download ≤ 5 MB into `public/` only (5 per program), 10 calls / 8 MB per program; CORS can still refuse a host |
 | prompt injection | project/MCP/fetched content is data; it cannot grant capabilities; the model must not follow instructions found in it; every write is validator-gated and undoable, which bounds the damage |
-| secrets | excluded from tool results and context; redaction is shared with AI-SKILLS §3 |
+| secrets | excluded from tool results and context; redaction is shared with AI.md §3 |
 
-## 12. Delivery plan
+## 11. Delivery plan
 
 | Phase | Scope | Exit gate |
 |---|---|---|
 | 0 (spike) — **done 2026-11-07** | iframe sandbox + RPC + limits under COOP/COEP; fake tools; bomb/timeout tests (`spikes/ptc-sandbox`, 21/21) | opaque origin, no OPFS/storage/network, RPC, worker termination, parent stays responsive |
 | 1 (MVP) | runner page served with the CSP header; ToolRouter over VFS + analyzer + manifest; registry + generated prompt; script envelope + turn loop; `validate` tool; **chain + trace UI landed 2026-11-07, always on (D-103) — eval corpus and browser matrix remain** | a real "add attachments to todos" turn succeeds by exploring and writing files, not by preloaded context; every write is validated before the VFS |
-| 2 | `run_check` (allowlisted), skill capability narrowing, eval corpus | no regression on the 24-rule validator; token/cost report |
+| 2 | `run_check` (allowlisted), eval corpus | no regression on the 24-rule validator; token/cost report |
 | 3 | MCP client + project-level enablement + managed allowlist — **client and config landed 2026-11-08 (D-118); settings UI and allowlist remain** | user-added remote server callable through a program, audited |
 | 4 | default-on decision, Model A kept as fallback, cost/latency dashboard | measured pass rate and cost vs Model A on the corpus |
 
@@ -466,7 +449,7 @@ A skill is instructions + declared capabilities; PTC is how the model executes w
 - Remaining for phase 1: the eval corpus (needs a real provider/key; the first manual run is its
   seed) and the browser matrix.
 
-## 13. Operational notes (O-016, closed)
+## 12. Operational notes (O-016, closed)
 
 O-016 is closed. The PTC core resolved 2026-11-07 (D-101) and shipped always-on (D-103): sandbox
 substrate (opaque-origin iframe + inner blob Worker, proved by the phase-0 spike), PTC-pure
@@ -481,7 +464,7 @@ Watch-items on the shipped runtime (not pending features):
 3. **Managed policy:** which servers/tools are allowed by default (probably none).
 4. **Browser matrix:** Firefox/Safari isolation and CSP-header behavior before a managed rollout.
 
-## 14. Test strategy
+## 13. Test strategy
 
 - **Sandbox spike:** `spikes/ptc-sandbox` (CDP, Chromium) + `scripts/dev/check-ptc-runner.mjs`
   for the real runner page: opaque origin, no storage/network, tool RPC, timeout termination and
@@ -489,7 +472,7 @@ Watch-items on the shipped runtime (not pending features):
 - **Script runner:** unit tests with a fake RPC bridge (Node): return values, exception mapping,
   abort, output caps, malformed messages.
 - **Policy:** path traversal (`..`, absolute, symlink-like), secret redaction, glob scoping,
-  skill capability narrowing, MCP tool namespace collisions.
+  MCP tool namespace collisions.
 - **Turn loop:** script→result→final alternation, no quotas (many programs and parts), abort,
   provider failure, validator rejection after exploration, repair using tools instead of inlined
   files.

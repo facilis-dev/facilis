@@ -58,7 +58,7 @@ Upstream builds them with `wasm-pack`; we reproduce that pipeline without root.
 | Rust toolchain | `stable` (rustc 1.99.1) + `wasm32-unknown-unknown` | <https://sh.rustup.rs> |
 | Packer | wasm-pack 0.13.1 (musl, prebuilt) | GitHub release `rustwasm/wasm-pack` |
 | Host linker (only if no `cc`) | Zig 0.17.0 | <https://ziglang.org/download/0.17.0/zig-x86_64-linux-0.17.0.tar.xz> |
-| Bindgen | wasm-bindgen = the version in `packages/vfs/Cargo.lock` (0.2.126) | GitHub release `rustwasm/wasm-bindgen` |
+| Bindgen | wasm-bindgen = the version in `vendor/vivari/packages/vfs/Cargo.lock` (0.2.126) | GitHub release `rustwasm/wasm-bindgen` |
 
 `wasm-pack` cannot fetch `wasm-bindgen-cli` itself in this image (it falls back to
 `cargo install`, which needs `ring`'s C build), so the script seeds the prebuilt binary into
@@ -321,7 +321,7 @@ resolve makes Monaco 0.55.1's TS worker post a TS 6.0 diagnostic that carries a 
 instead of failing the run — an editor defect, not a VFS one (D-026).
 
 **A12**'s strict condition (an uncommitted file surviving a reboot) used to fail because the
-kernel's OPFS write-behind queue stopped draining after the in-VM install (D-028), and was
+kernel's OPFS write-behind queue stopped draining after the in-VM install (fixed by the pin, D-030), and was
 reported as `KNOWN` in `report.json` (`write.knownIssues`) instead of failing. The 2026-10-31
 runs pass it: the flush + `Page.reload` restores the uncommitted file from OPFS.
 
@@ -518,7 +518,7 @@ a server href that cannot match the client basename is a React #418 hydration fa
 | Port 5173 busy (`--strictPort`) | a previous dev server is still alive | `kill -TERM -- -<pgid>` (servers are started with `setsid`) |
 | A reload still loads the previous build, or `Reset everything` is followed by the same failure | a Service Worker is not part of the browser's “cached files”: it stays registered and keeps controlling the origin, and CacheStorage/OPFS are not cleared by a cache wipe either | Home → `Reset everything` now unregisters every Service Worker, deletes every CacheStorage entry and wipes the OPFS VFS + dependency cache before reloading (`ide/src/vv/origin-reset.ts`). By hand: DevTools → Application → Service Workers → Unregister, then Application → Storage → Clear site data (all boxes) |
 | An in-project `npm install` warns about a package version the template never pins (e.g. `react-dom@19.2.8` while the todo template pins `19.3.1`), and a later identical Run succeeds | stale per-origin VM state, not the template: the OPFS VFS still carries the previous project's `node_modules` and npm cache, so npm reconciles against a tree the current `package.json` never asked for (the generated package.json comes from the example, D-062, which pins `react` and `react-dom` in lockstep) | clear the VM state before touching the code: Home → `Reset everything` (wipes the OPFS VFS + dependency cache, `ide/src/vv/origin-reset.ts`), or in the project `rm -rf node_modules package-lock.json` and press Run again. If it reproduces from a fresh profile, it is a real install bug: capture the full `npm warn` block with its `While resolving`/`Found` lines |
-| `File URL host must be "localhost" or empty on posix` at PGlite boot | **Chromium's file-URL parser is platform-dependent**: on Windows anything that is not a drive spec and does not have exactly three slashes is parsed as UNC, so `new URL("file:" + path)` = `file:/home/…` gets `home` as the URL **host** (`file://home/…`) and PGlite's self-located `pglite.data` lands outside the tree (Chrome 156 Windows vs Linux both reproduced) | fixed in the pinned kernel: `0a1eea1` recovers the path from a hostful `file:` URL in `fileURLToPath`/`Bun.fileURLToPath` (**kele23/vivari#2**, merged upstream as PR #35, D-041) — bump the pin if you are on an older one; `@facilis.dev/db` carries no shim |
+| `File URL host must be "localhost" or empty on posix` at PGlite boot | **Chromium's file-URL parser is platform-dependent**: on Windows anything that is not a drive spec and does not have exactly three slashes is parsed as UNC, so `new URL("file:" + path)` = `file:/home/…` gets `home` as the URL **host** (`file://home/…`) and PGlite's self-located `pglite.data` lands outside the tree (Chrome 156 Windows vs Linux both reproduced) | fixed in the pinned kernel: `0a1eea1` recovers the path from a hostful `file:` URL in `fileURLToPath`/`Bun.fileURLToPath` (**kele23/vivari#2**, merged upstream as PR #35) — bump the pin if you are on an older one; `@facilis.dev/db` carries no shim |
 | A test that globs `examples/todo-app` keeps seeing an old file list (e.g. `release-routes.test.ts` expects 14 routes, gets 8) after the example gained files | the vitest FS module cache (`--fsModuleCachePath=node_modules/.vitest-cache`, passed by the root `test` script) still holds the `import.meta.glob` transform of `example-template.ts` from before the files existed | delete the package cache (`rm -rf ide/node_modules/.vitest-cache`) and rerun; it regenerates |
 
 ## 8. Cleaning up

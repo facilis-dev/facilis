@@ -1,8 +1,8 @@
 # D-030 — Vivari is consumed through our fork, pinned to `facilis/main`
 **Status:** accepted (2026-10-28)
 
-The IDE depends on upstream fixes we authored and validated (D-024 ESM-only targets, D-028 OPFS
-mirror priority, `import.meta.resolve` returning a path). Keeping them as patch files applied by
+The IDE depends on upstream fixes we authored and validated (D-024 ESM-only targets, the OPFS
+mirror-priority fix, `import.meta.resolve` returning a path). Keeping them as patch files applied by
 hand meant the product, CI and the smoke harness all executed an **unpatched** kernel: every
 validation required apply/revert, and the repo's own assertions (A12) stayed a `knownIssue`
 against the pinned tag.
@@ -17,7 +17,7 @@ proposed upstream as a PR from the fork. `.gitmodules` records the fork URL and
 worktree is never edited, so `git -C vendor/vivari status` is clean by construction.
 
 Workflow (branch map in the fork's `FORK.md`, dev recipe in
-[`vendor/README.md`](../vendor/README.md)):
+[`vendor/README.md`](../../vendor/README.md)):
 
 - **bump the engine:** rebase the fix branches onto the new upstream tag in the fork, push
   `facilis/main`, then `git -C vendor/vivari fetch origin && git -C vendor/vivari checkout <sha>`

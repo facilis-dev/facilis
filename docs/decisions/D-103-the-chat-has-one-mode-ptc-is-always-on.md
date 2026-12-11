@@ -32,7 +32,7 @@ wants the single path now; the eval corpus still tunes budgets but no longer gat
 
 **Consequences.** Every chat turn uses the PTC runtime (and therefore needs the runner page
 served with its headers). The pre-PTC path remains in the spec as history (Model A, D-045/D-046).
-Cross-browser isolation is still a gate (PTC.md §13); Chromium only so far.
+Cross-browser isolation is still a gate (PTC.md §12); Chromium only so far.
 
 **Verification.** `ChatSessionOptions.runner` is required and every session test injects one;
 the turn loop has no runtime-off branch; `repair.ts` has no file-inlining path; the full gates

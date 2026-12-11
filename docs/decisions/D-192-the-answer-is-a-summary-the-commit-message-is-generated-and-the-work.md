@@ -1,9 +1,9 @@
 # D-192 — The answer is a summary, the commit message is generated, and the work lands in a git footer
 **Status:** accepted (2026-11-18)
 
-**Context.** D-191 made the write tools the practical source path but kept the returned patch set as
-a fallback with a proposal + Apply card, and generated the gate's commit message from the changed
-paths. The owner rejected both: the message must be a semantic summary of what was done (for
+**Context.** The write tools were the practical source path, but the returned patch set stayed as
+a fallback with a proposal + Apply card, and the gate's commit message was generated from the
+changed paths. The owner rejected both: the message must be a semantic summary of what was done (for
 example "Aggiunto il calendario alla pagina todo"), at most 30 words, and the chat must not end on
 a patch proposal at all. The work should be summarized by a git-changes widget outside the
 conversation.
@@ -35,7 +35,7 @@ conversation.
 
 **Rejected alternatives.** *Keep the returned-patch fallback hidden*: still two write paths, two
 Undo stories and the card the owner asked to remove. *Silently ignore a returned patch set*: the
-user would see "Done" with nothing applied. *A file-list commit message* (D-191): not a summary.
+user would see "Done" with nothing applied. *A file-list commit message*: not a summary.
 *Generate the message on every keystroke or at commit time*: one call when the gate appears is
 enough, and the user's edit is the final word. *Put the widget inside the transcript*: it scrolls
 away exactly when the user wants to review the work.

@@ -1,7 +1,7 @@
 # D-096 — `@facilis.dev/ui` is removed: there is no v1 kit to support
 **Status:** accepted (2026-11-06)
 
-D-055 made the v1 kit the generated app's UI when a generated project had no CSS framework and a
+The first template made the v1 kit the generated app's UI when a generated project had no CSS framework and a
 tarball was the only way to ship components. D-090 replaced that for new projects: template v2 is
 Tailwind CSS v4 + Base UI with shadcn-style source copied into the project, which the project owns
 and edits. Keeping the old kit alive bought nothing except a package, two example apps, a vendoring

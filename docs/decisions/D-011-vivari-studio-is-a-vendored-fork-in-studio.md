@@ -1,5 +1,5 @@
 # D-011 — Vivari Studio is a vendored fork in `studio/`
-**Status:** accepted (2026-10-25); the layout inside it was refined by D-017
+**Status:** accepted (2026-10-25); the layout inside it was refined by D-018, D-019 and D-030
 
 `studio/` contains an import of `github.com/maitrungduc1410/vivari` (MIT) pinned to a single
 upstream commit, imported as one commit with provenance in `studio/FACILIS.md`. Upstream CI,

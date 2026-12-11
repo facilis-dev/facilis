@@ -16,7 +16,7 @@ import { instrumentPostgresClient } from "./pg-query-instrumentation.ts";
  * build resolves the same artifacts from `__filename`, a real VFS path, through
  * `new URL("file:" + __filename)` = `file:/home/…`; the pinned runtime converts that back
  * to the intended path even where the browser parses it as hostful, i.e. on Chrome/Windows
- * (fork `e654919`, D-039 and D-041).
+ * (fork `e654919`, D-039).
  *
  * Two resolution bases: this module's own URL (works in Node and under Vitest), then the
  * project root, which is the cwd the in-VM Nitro dev server runs in.

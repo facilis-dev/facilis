@@ -35,10 +35,10 @@ Two profiles, selected at build time:
 | Project admission | none | `.facilis/facilis.app.json` required (§8) |
 | Preview | same-origin by default | separate preview origin, sandbox without `allow-same-origin` |
 | Installable as a PWA | yes (manifest + icons) | yes, on the deployment origin (D-076) |
-| AI provider | presets plus a custom base URL | allowlisted providers or an internal gateway; default `off` ([AI-SKILLS.md](./AI-SKILLS.md)) |
+| AI provider | presets plus a custom base URL | allowlisted providers or an internal gateway; default `off` ([AI.md](./AI.md)) |
 | AI external reads (`web_fetch`/`web_image`/`web_download`) | available: any HTTPS host the browser can read (CORS permitting) | only origins in `network.connect`; an empty list advertises no web tools (D-175) |
 | Dev-only egress bridge for server-side calls | available when `facilis.config.ts` declares targets (D-229); the IDE dev server must also allow them | opt-in: `network.egress` with an explicit target list; disabled by default, and absent from a managed build that does not set it |
-| Skills | any installed skill | only allowlisted skills; default none |
+| Skills | withdrawn — the `skills` config field is inert (D-205) | withdrawn |
 | AI patch write scope (rule 11) | any project-relative path except `node_modules`/`.git`/`.facilis`/`dist`/`.turbo`/`coverage`, `package.json` + lockfiles + `.npmrc`, `AGENTS.md` (D-167) | `server/`/`src/`/`db/`/`lib/`/`components/`/`locales/` + `facilis.config.ts` only (D-084) |
 | Shell on the VM | available | configurable (`shell` / `run-only`) |
 | `window.__vv` (diag + bridge) | dev only (fix regardless) | absent from the production bundle |
@@ -86,7 +86,7 @@ the project except the install surface, the VCS/IDE/build state and `AGENTS.md`,
   not a runtime check;
 - that a self-hosted operator's modified artifact still enforces anything;
 - that a model provider handles the code it receives as agreed - that is a contract with the
-  provider and a deployment choice, not a property of the build (AI-SKILLS.md §2).
+  provider and a deployment choice, not a property of the build (AI.md §2).
 
 These limits are why D-063 says "policy plus enforced network", never "impossible".
 
@@ -183,8 +183,8 @@ Rules:
 - it must not carry secrets: the mirror is anonymous read-only (§6). Registry credentials
   belong to the mirror's own upstream configuration, never to the browser.
 - one config is one origin. Two companies are two configs and two builds (§10).
-- AI and skills default to off/none in a managed build; enabling them is a policy decision
-  with its own contract ([AI-SKILLS.md](./AI-SKILLS.md)).
+- AI defaults to off in a managed build; enabling it is a policy decision
+  with its own contract ([AI.md](./AI.md)).
 
 ### Runtime and public values
 
@@ -568,8 +568,8 @@ A managed deployment defaults to `admission: "facilis-only"`:
 | AI egress | presets plus a custom base URL (`ide/src/ai/providers.ts`, `ide/src/ai/settings.ts`) | allowlisted providers/gateway only, custom base URL rejected; their hosts join `connect-src` | L2 |
 | AI web reads | host-side `web_*` tools (`ide/src/ai/ptc/web-tools.ts`) | `managed`: only origins in `network.connect`, empty list = no tools; GET-only, capped, downloads under `public/` only (D-175) | L2 |
 | AI key vs preview | the same-origin preview can read `vv-ai-settings` | preview isolation is a prerequisite for enabling AI | L0 |
-| AI patches | the 24-rule validator is **blocking** on every AI write (`packages/ai/`; [AI-VALIDATION.md](./AI-VALIDATION.md)) | the same blocking rules apply when `managed` enables AI (AI-SKILLS.md §4) | L1 |
-| Skills | none — skills are withdrawn (D-205) | no skills surface; the AI trust boundary stays the provider/gateway policy and the blocking validator (AI-SKILLS.md; §8 keeps the D-067 design as history) | — |
+| AI patches | the 24-rule validator is **blocking** on every AI write (`packages/ai/`; [AI-VALIDATION.md](./AI-VALIDATION.md)) | the same blocking rules apply when `managed` enables AI (AI.md §4) | L1 |
+| Skills | none — skills are withdrawn (D-205) | no skills surface; the AI trust boundary stays the provider/gateway policy and the blocking validator (AI.md) | — |
 | CSP / headers | shipped: the build generates the CSP and `headers.conf` (`ide/src/deploy/artifacts.ts`, §5) | hosting recipes (§5); the custom-mirror in-browser verification is still open (§12) | L2 |
 
 Vendor-side changes ride a submodule bump (D-030): never edit `vendor/vivari` in place.
@@ -598,8 +598,6 @@ storage is per-origin, so projects are exported and imported, not copied).
   dependencies at committed versions (D-166/D-198) and O-006 is resolved as public npm (D-164);
   a committed lockfile pins them portably, and only dev builds vendor the workspace locally
   (D-196).
-- Whether a managed deployment may use an internal LLM gateway while forbidding direct
-  providers (AI-SKILLS.md §2).
 - Whether purely cosmetic fields (company name, logo) may come from a served file without a
   rebuild - harmless, but it adds a second config surface; default: no.
 
@@ -653,4 +651,4 @@ The work is tracked in §11.
 - no fork: `managed` is `open` plus a config;
 - no secrets in the browser bundle;
 - no server-side AI proxy: the AI is the browser's call, the provider or gateway is the
-  declared exception (AI-SKILLS.md).
+  declared exception (AI.md).

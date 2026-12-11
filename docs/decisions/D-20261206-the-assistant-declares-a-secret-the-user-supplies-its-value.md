@@ -70,7 +70,8 @@ wording; `node scripts/check-decisions.mjs` and `scripts/check-file-length.mjs` 
 `.env` failure itself was observed in the IDE's dev log (`…parseEnv is not a function`), which
 is why the documented route was the process environment.
 
-**Update (2026-12-10).** The v1.14.0 vendor pin (D-20261210) carries upstream #91, which
+**Update (2026-12-10).** The v1.14.0 vendor pin (D-20261210-the-vendor-pin-follows-facilis-main)
+carries upstream #91, which
 implements `node:util.parseEnv` and `process.loadEnvFile`: the project's `.env` now loads in the
 IDE's dev server. The interim run-shell line is gone from the prompt and the docs, the assistant
 points at `.env` / `.env.example` again, and O-022 is resolved.

@@ -10,6 +10,6 @@ also sets `types: ["node"]` (source-exporting packages are typechecked by their 
 the lib/types surface must be uniform).
 
 `examples/*` is a pnpm-workspace glob so the acceptance app is linted, typechecked, tested and
-built by the same gates as the packages. `studio/` (the app fork) and `vendor/vivari/` (the
-pinned kernel) are explicitly excluded from the workspace, the file-length check, oxlint and
-Prettier: they are upstream-owned code with their own toolchain (D-017).
+built by the same gates as the packages. `vendor/vivari/` (the pinned kernel) is explicitly
+excluded from the workspace, the file-length check, oxlint and Prettier: it is upstream-owned
+code with its own toolchain (D-030).

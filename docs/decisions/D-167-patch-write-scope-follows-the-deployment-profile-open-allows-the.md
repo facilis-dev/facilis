@@ -22,7 +22,7 @@ the user still reviews and applies every patch.
   effective rule in a "## Writable paths" section. Node tooling keeps `managed`.
 
 **Why.** `package.json`/lockfiles/`.npmrc` are the install surface (dependency injection;
-AI-SKILLS §4 rule 5, O-009); `node_modules` is code that never went through an install;
+AI.md §4 rule 5, O-009); `node_modules` is code that never went through an install;
 `.git`/`.facilis`/`dist`/`.turbo`/`coverage` is VCS/IDE/build state the Explorer does not
 review and the PTC read policy already hides; `AGENTS.md` persists instructions into later
 sessions (D-084). A CI workflow can read repository secrets, which is why `managed` stays strict.

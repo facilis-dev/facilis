@@ -531,7 +531,7 @@ async function main() {
         if (!result.ok && !failures.includes(result.label)) failures.push(result.label);
       }
       // Checks the kernel cannot satisfy yet (read-only upstream tree): printed and put in
-      // report.json, deliberately not failures. See docs/DECISIONS.md D-028.
+      // report.json, deliberately not failures. See D-030 (the pin carries the mirror fix).
       for (const issue of writeReport.knownIssues) {
         console.log("KNOWN " + issue.label + "  " + issue.detail);
       }

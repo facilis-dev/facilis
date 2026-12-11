@@ -80,7 +80,7 @@ export const GATEWAY_PRESET_ID = "gateway";
  * The single preset a `gateway` deployment exposes. The shape is unchanged - the
  * gateway speaks the OpenAI-compatible wire protocol - so the client needs no
  * branch; only the endpoint differs, and no key is stored in the browser
- * (AI-SKILLS.md 2-3). The label borrows the generic "Provider" string until the
+ * (AI.md 2-3). The label borrows the generic "Provider" string until the
  * UI slice that renders gateway-specific copy owns its own key; the id is the
  * contract every other module keys on.
  */
@@ -132,7 +132,7 @@ export function presetFor(
 
 /**
  * The endpoint a request goes to. In a managed build the deployment owns it, so
- * the user's override is ignored (AI-SKILLS.md 2: the custom base URL is an
+ * the user's override is ignored (AI.md 2: the custom base URL is an
  * open-profile developer feature). Trailing slashes would double the path's.
  */
 export function resolveBaseUrl(

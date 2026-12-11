@@ -63,9 +63,8 @@ MANAGED-DEPLOYMENT). The honest costs: every origin declared in `network.connect
 mirror, the git proxy, the providers — also becomes readable by the AI, because it is one list and
 an origin an operator declares is an origin the page already trusts; CORS still refuses many
 hosts, so the list is a maximum, not a guarantee; and web content enters the provider context,
-bounded and redacted but still untrusted. No new capability flag and no skill capability:
-`network: false` stays the skills default (AI-SKILLS §8.3/D-067), and a skill cannot fetch by
-itself. Calls are traced like every other tool call (name, arguments, ok, bytes, duration).
+bounded and redacted but still untrusted. No new capability flag: the web family is gated by the deployment profile, and nothing else
+can fetch. Calls are traced like every other tool call (name, arguments, ok, bytes, duration).
 
 **Verification.** The targeted IDE suites pass — `pnpm --filter @facilis.dev/ide exec vitest run`
 on `web-policy.test.ts` (10), `web-access.test.ts` (11), `web-tools.test.ts` (19),

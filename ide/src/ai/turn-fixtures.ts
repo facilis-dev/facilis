@@ -183,7 +183,7 @@ export function previewAccess(overrides: Partial<PreviewAccess> = {}): PreviewAc
 export interface RunOptions extends Hooks {
   /** Replaces the plain validation host, e.g. to add a preview (D-112). */
   preview?: PreviewAccess;
-  /** Puts the loop in write mode: the write tools are the only source-change path (D-191). */
+  /** Puts the loop in write mode: the write tools are the only source-change path (D-192). */
   writes?: ChatWrites;
 }
 

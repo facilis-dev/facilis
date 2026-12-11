@@ -122,7 +122,7 @@ export function redactReadText(path: string, text: string): string {
 }
 
 /** Replace secret values in tool output so a read cannot exfiltrate credentials to the
- * provider (AI-SKILLS §3/§6, docs/PTC.md §11). */
+ * provider (AI.md §3/§6, docs/PTC.md §10). */
 export function redactSecrets(text: string): string {
   const withoutKeys = text
     .replace(PRIVATE_KEY_BLOCK, REDACTED)

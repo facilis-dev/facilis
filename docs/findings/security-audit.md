@@ -36,7 +36,7 @@ when some RLS policies scope only the *tenant*.
 | SEC-14 | Self-certified `dbTables` and elevations: nothing verified the relations actually queried (arbitrary route RLS; elevations with a misleading audit) — resolved with static analysis + a runtime guard and AI rule 18 (D-157) | Medium | High | DB/route |
 
 **Status as of 2026-11-11 (hardening complete):** resolved SEC-01 (D-150), SEC-02 (email
-verification and the pending-account claim, D-156; D-151 is superseded), SEC-03 (D-146), SEC-04
+verification and the pending-account claim, D-156), SEC-03 (D-146), SEC-04
 (D-148 timing/PBKDF2 + D-152 per-route throttle, generic registration response; an indirect
 enumeration channel remains, mitigated by the rate limit), SEC-07 (D-147), SEC-08 (D-149),
 SEC-09 (D-153), SEC-11 (D-148), SEC-12 (D-154), SEC-13 (D-145); SEC-06 mitigated (session
@@ -96,7 +96,7 @@ unique index on `lower(email)`. Negative test: registering a case variant of
 
 ### SEC-02 — SSO: linking onto an account whose email was never verified → account pre-hijacking — High, high confidence
 
-**Status (2026-11-10): resolved at the root — D-156 (supersedes D-151).** The framework now
+**Status (2026-11-10): resolved at the root — D-156.** The framework now
 verifies password accounts: `users.email_verified_at` + a one-time link in
 `auth_email_verifications`, login `403 email_unverified` until verified, and public
 registration cannot be used to "reserve" an address (a pending account is claimed by

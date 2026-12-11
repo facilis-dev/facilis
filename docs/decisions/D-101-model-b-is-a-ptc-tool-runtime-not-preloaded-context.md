@@ -27,7 +27,7 @@ lossless JSON; the final answer is still the existing `AIResponse`, its patches 
   §9.3 gate stays mandatory (invariant 9); the goal is that it almost never fires, not that it
   is removed.
 - **Extension seam:** MCP servers (remote Streamable HTTP, namespaced tools, explicit user
-  enablement) and D-067 skill capabilities narrow the same registry.
+  enablement) narrow the same registry.
 
 **Evidence (phase 0 spike).** `spikes/ptc-sandbox/run.mjs`, Chromium 156.0.8078.47 headless with
 COOP/COEP, 21/21 checks: the frame origin is `null` and the parent DOM, localStorage, IndexedDB
@@ -46,7 +46,7 @@ invariant 9 — the `validate` tool makes it a pre-flight check, not a replaceme
 **Consequences.** The phase-1 landing removes D-100's bounded inlined-file repair context (the
 repair prompt points the model at `read_file` instead). Model A stays as the fallback until the
 eval corpus shows the PTC path is at least as reliable. Cross-browser isolation and the managed
-tool/server allowlist remain open (O-016, PTC.md §13).
+tool/server allowlist remain open (O-016, PTC.md §12).
 
 **Verification.** `node spikes/ptc-sandbox/run.mjs` → 21/21. Phase-1 tests will cover the tool
 policy, script runner, turn loop and the registry↔prompt parity.

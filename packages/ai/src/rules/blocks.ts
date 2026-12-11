@@ -37,7 +37,7 @@ function blockNameFromPath(specifier: string, packages: ReadonlySet<string>): st
 }
 
 export function blockImportErrors(state: EffectiveState, context: PatchContext): ValidationError[] {
-  // Blocks are no longer configurable: the framework ships one reviewed package (D-067).
+  // Blocks are no longer configurable: the framework ships one reviewed package (D-131).
   const packages = new Set([DEFAULT_BLOCKS_PACKAGE]);
   const known = new Set(context.blocks.map((block) => block.name));
   const errors: ValidationError[] = [];

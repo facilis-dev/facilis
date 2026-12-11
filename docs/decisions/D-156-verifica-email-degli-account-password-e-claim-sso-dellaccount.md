@@ -2,7 +2,7 @@
 **Status:** accepted (2026-11-10)
 
 SEC-02 alla radice: il framework non aveva alcun modo di provare che un indirizzo appartenesse a chi
-registrava. D-150 aveva chiuso il bootstrap e D-151 aveva bloccato il linking SSO a un account
+registrava. D-150 aveva chiuso il bootstrap e v1.23 aveva bloccato il linking SSO a un account
 password, ma restavano due problemi: un account password non era mai verificato (quindi il linking
 restava disabilitato per sempre) e la registrazione pubblica poteva creare un account "segnaposto"
 sull'indirizzo della vittima.
@@ -32,7 +32,7 @@ sull'indirizzo della vittima.
   come Bearer). In `development`/`test`, se il webhook non è configurato, il link viene loggato e
   l'account verificato subito: demo e `ide:smoke` non richiedono una casella; la produzione senza
   webhook fallisce in modo visibile (log server-side) ma la risposta resta generica.
-- **SSO (sostituisce D-151).** Il claim di un'identità verificata su un account PENDENTE rimuove la
+- **SSO (sostituisce l'opt-in di v1.23).** Il claim di un'identità verificata su un account PENDENTE rimuove la
   password segnaposto e marca l'account verificato prima di collegare l'identità (audit
   `auth:sso:link` con `claimed: "unverified_password"`); un account VERIFICATO si collega senza
   toccare la password. Il claim vale solo con la verifica email attiva: se è disabilitata

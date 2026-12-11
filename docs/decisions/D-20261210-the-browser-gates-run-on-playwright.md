@@ -2,7 +2,7 @@
 
 **Status:** accepted (2026-12-10)
 
-**Context.** D-234 moved the IDE gates from a hand-written raw-CDP client to Puppeteer, whose
+**Context.** The IDE gates moved from a hand-written raw-CDP client to Puppeteer, whose
 postinstall downloaded a pinned Chrome for Testing. That download is now the only reason the
 repository carries a browser stack: this machine already provides Playwright with its Chromium
 in the shared browser cache, and the gates need a small page surface (`evaluate`, `screenshot`,
@@ -26,7 +26,7 @@ the `page.send`/`evaluate`/`screenshot`/collector contract keep their names and 
   additionally launched with `--remote-debugging-port`; its `/json/version` endpoint feeds
   `scripts/dev/cdp.mjs`, because Playwright's page API cannot expose flattened sessions.
 - **Collectors use page events.** Playwright attributes dedicated-worker requests, console
-  output and errors to the page that started them, so the worker targets D-234 attached to by
+  output and errors to the page that started them, so the worker targets attached to by
   hand are no longer needed. Chromium network-log entries that Playwright reports as console
   errors are filtered, matching what the old CDP collector saw. Service-worker traffic is not
   attributed to a page and is not collected; no gate asserts on it. `downloads()` keeps the `{ url, bytes }` shape from request
@@ -37,7 +37,7 @@ the `page.send`/`evaluate`/`screenshot`/collector contract keep their names and 
 `PUPPETEER_SKIP_DOWNLOAD`; CI installs normally. Bumping the tested browser is a `playwright`
 version bump, and the browser comes from the host cache. The driver is three small modules
 instead of one 300-line file. The only behaviour not preserved is service-worker attribution in
-the collectors (no gate asserts on it). D-234 is superseded and kept as history.
+the collectors (no gate asserts on it).
 
 **Alternatives considered.** Keeping Puppeteer (rejected: two browser stacks and a redundant
 download). Driving the installed Chromium with `connectOverCDP` from a self-spawned process

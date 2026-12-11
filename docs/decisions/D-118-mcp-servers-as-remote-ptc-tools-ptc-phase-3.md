@@ -39,8 +39,7 @@ the remaining pieces.
   profile accepts user URLs.
 
 **Rejected alternatives.** *stdio servers*: a browser has no stdio; that is a desktop-host
-feature. *Auto-connecting every configured server*: enablement is explicit, as PTC.md §8 says
-(and the D-067 spirit). *Native function calling*: PTC programs are the chat's only tool mode
+feature. *Auto-connecting every configured server*: enablement is explicit, as PTC.md §8 says. *Native function calling*: PTC programs are the chat's only tool mode
 (D-103); MCP tools ride the same registry. *Putting MCP results into the prompt*: they are
 program data, and the program decides what to return.
 

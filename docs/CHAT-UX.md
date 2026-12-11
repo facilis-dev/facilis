@@ -29,7 +29,7 @@ and tool rows), and the assistant's prose is a plain full-width block (`ChatMess
 the user's message is a quiet bubble on the right. The composer only gained the paste path
 (D-113).
 
-## Following the transcript (landed 2026-11-14, D-186)
+## Following the transcript (landed 2026-11-14, D-187)
 
 The transcript used to jump to the newest line on every reasoning token, so the reasoning could
 not be read while it streamed. It now follows only while the reader is within 24 px of the end:

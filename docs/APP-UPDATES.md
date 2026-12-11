@@ -2,8 +2,9 @@
 
 **Status:** accepted and partially implemented (2026-11-01): the project marker, the local
 version comparison, the status-bar indicator and the upgrade engine (plan + apply with
-rollback) landed. Still pending: the upgrade action in the UI (controller facade and
-postflight) and the first shipped recipe; hand-written data batches are out of scope in v1
+rollback) landed. The panel is read-only; the one apply path is the framework boot gate for a
+below-minimum pin set (`acceptFrameworkUpdate` → `applyUpgrade`). Still pending: the panel's own
+update action and the first shipped recipe. Hand-written data batches are out of scope in v1
 (D-159).
 Decision: D-065, D-158/D-159 for the DB artifact (deploy applier withdrawn by D-204). Related:
 [MANAGED-DEPLOYMENT.md](./MANAGED-DEPLOYMENT.md), SPEC §8 and §10.5, D-032, D-036, D-037, D-042, D-052.
@@ -77,7 +78,6 @@ update.
   2. scaffold/template files (new example features, fixed defaults);
   3. dependencies (upgradeable versions inside the policy);
   4. the release schema artifact, when the update changes the DB;
-  5. skills (approved versions, for the skills the project uses);
 - per item: "Aggiorna", "Dettagli"; for the whole set: "Aggiorna tutto";
 - `managed` additionally: "Ignora" (pin the project; the item stays visible and the
   deployment can report on it), and blocked items that cannot be ignored;
@@ -132,10 +132,10 @@ The table still ships empty. Adding a recipe is appending `{ from, to, titleKey,
 to `update-recipes.ts`, adding its `titleKey` to `ide/src/i18n/en.ts` (and `it.ts`) and
 covering it in `upgrade/plan.test.ts`.
 
-**Not wired yet:** the panel is a dry run - it lists the steps the build ships and the files
-they would change, but there is no "Aggiorna" button. The action needs the controller facade
-(install through the run phase, `tsc --noEmit`, the dev-only schema reconcile in §5) and the project lock
-(D-033); until it exists an outdated project keeps saying what this build can do.
+**Read-only panel:** it lists the steps the build ships and the files they would change; there is
+no "Aggiorna" button. The one apply path is the framework boot gate
+(`acceptFrameworkUpdate` → `applyUpgrade`), which upgrades a below-minimum pin set under the
+project lock (D-033).
 
 ## 5. Data migrations
 
@@ -159,9 +159,7 @@ Two data stores can be affected, and both need care:
   on versions the company's mirror serves and the config allows;
 - if the config removes a package the project uses, the panel shows it as *blocked*, with the
   offending file(s), and the only action is to bring the project back in policy;
-- the environment itself is never self-updated by the IDE: the operator redeploys;
-- skills follow the same baseline: only approved versions are offered, and a skill outside the
-  allowlist is reported as blocked.
+- the environment itself is never self-updated by the IDE: the operator redeploys.
 
 ## 7. Non-goals
 
@@ -203,8 +201,6 @@ postflight failure, deletion of a file created earlier in the same run).
 
 ## 10. Open questions
 
-- Where recipes live in the IDE tree, and how they are tested against `examples/todo-app`.
 - Whether the marker should record the *template* hash (scaffold drift) in addition to the
   version.
-- Snapshot granularity for the DB: full PGlite snapshot versus per-release artifact backup.
 - Whether "Ignora" is meaningful in `open` (probably not), and for how long it survives.

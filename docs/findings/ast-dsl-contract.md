@@ -355,7 +355,7 @@ detail: the node/edge contract does not change and no alternative view mode is a
   node exists and is not a framework table; **all tables** (the default) hides nothing.
   Routes, pages, views and workflows are never filtered: every route the analysis sees is
   project code, because the IDE inlines only `@facilis.dev/auth` and `@facilis.dev/db` source
-  (D-130), so D-163's route heuristic and its "system route" concept are retired. Hidden nodes
+  (D-130), so the route heuristic and its "system route" concept are retired (D-179). Hidden nodes
   and every edge touching them are removed from the drawn view, the automatic layout is
   computed from the visible nodes while saved positions of the remaining nodes are kept, and
   `ProjectGraphStats.hiddenNodes` counts them. The mode defaults to **all**.

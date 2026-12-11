@@ -19,8 +19,8 @@ not DDL.
   a legacy folder in an existing project still refuses AI-authored DDL (D-158).
 - **No SQL in projects.** Both examples drop `db/migrations/`, `meta/`, `db/migrations.test.ts`,
   `drizzle.config.ts`, `db:generate` and the `drizzle-kit` devDependency, so no workspace package
-  installs it; the IDE templates inline `db/schema.ts` only. The deferred P4 oracle comparison
-  (MIGRATION-PLAN §8) adds drizzle-kit to the framework repo's CI tooling, never to a project.
+  installs it; the IDE templates inline `db/schema.ts` only. The framework repo keeps drizzle-kit
+  as a test oracle; no project installs it.
 - **The 0009 backfill is data.** v1 has no data batches and no data ledger, so the backfill is not
   representable in a release plan and is not resurrected as committed SQL in a project. A fresh
   project has no rows to backfill. An existing deployment upgrading from a pre-D-156 release and
