@@ -64,7 +64,7 @@ export type {
   StorageDriverKind,
 } from "./config.ts";
 export * from "./passkeys-config.ts";
-
+export * from "./totp-config.ts";
 export {
   StorageUnavailableError,
   unavailableStorage,

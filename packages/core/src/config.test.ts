@@ -55,6 +55,7 @@ const FULL_CONFIG: FacilisConfig = {
       enforcement: "off",
       emailRecovery: false,
     },
+    totp: { enabled: false, enforcement: "off" },
   },
   jobs: {
     maxConcurrent: 3,

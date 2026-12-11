@@ -19,6 +19,8 @@ export type {
 } from "./sso-config.ts";
 export { DEFAULT_PASSKEYS_CONFIG, passkeysConfigSchema } from "./passkeys-config.ts";
 export type { FacilisPasskeysConfig, FacilisPasskeysConfigInput } from "./passkeys-config.ts";
+export { DEFAULT_TOTP_CONFIG, totpConfigSchema } from "./totp-config.ts";
+export type { FacilisTotpConfig, FacilisTotpConfigInput, TotpEnforcement } from "./totp-config.ts";
 export {
   DEFAULT_EMAIL_VERIFICATION_CONFIG,
   facilisEmailVerificationConfigSchema,
