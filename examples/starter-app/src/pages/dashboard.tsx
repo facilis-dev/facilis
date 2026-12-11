@@ -9,6 +9,7 @@ import {
 } from "../components/ui/card.tsx";
 import { Page } from "../components/ui/page.tsx";
 import { PasskeySettings } from "../components/passkey-settings.tsx";
+import { TotpSettings } from "../components/totp-settings.tsx";
 import { rememberedEmail, useSession } from "../lib/session.tsx";
 
 /**
@@ -35,6 +36,7 @@ export function DashboardPage() {
         </CardContent>
       </Card>
       <PasskeySettings />
+      <TotpSettings />
     </Page>
   );
 }

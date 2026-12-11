@@ -15,13 +15,22 @@ export type RecoveryCodesDialogProps = {
   open: boolean;
   codes: readonly string[];
   onClose(): void;
+  /** Catalogue key for the heading; the two factors word it differently. */
+  titleKey?: string;
+  descriptionKey?: string;
 };
 
 /**
  * Shows the recovery codes exactly once. There is no close button and Escape/backdrop are
  * ignored until the user confirms they stored them: the server only ever returns them here.
  */
-export function RecoveryCodesDialog({ open, codes, onClose }: RecoveryCodesDialogProps) {
+export function RecoveryCodesDialog({
+  open,
+  codes,
+  onClose,
+  titleKey = "auth.passkeys.recovery_codes_title",
+  descriptionKey = "auth.passkeys.recovery_codes_description",
+}: RecoveryCodesDialogProps) {
   const [copied, setCopied] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
 
@@ -50,8 +59,8 @@ export function RecoveryCodesDialog({ open, codes, onClose }: RecoveryCodesDialo
     >
       <DialogContent showCloseButton={false} closeLabel={t("auth.passkeys.close")}>
         <DialogHeader>
-          <DialogTitle>{t("auth.passkeys.recovery_codes_title")}</DialogTitle>
-          <DialogDescription>{t("auth.passkeys.recovery_codes_description")}</DialogDescription>
+          <DialogTitle>{t(titleKey)}</DialogTitle>
+          <DialogDescription>{t(descriptionKey)}</DialogDescription>
         </DialogHeader>
         <ul className="grid grid-cols-2 gap-2 rounded-lg border border-border bg-muted/50 p-3 font-mono text-sm">
           {codes.map((code) => (
