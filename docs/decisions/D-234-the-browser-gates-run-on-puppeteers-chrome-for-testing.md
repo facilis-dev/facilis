@@ -1,5 +1,6 @@
 # D-234 — The browser gates run on Puppeteer's Chrome for Testing
-**Status:** accepted (2026-11-30)
+**Status:** superseded by D-20261210 (2026-12-10); kept as history
+**Originally:** accepted (2026-11-30)
 
 **Context.** D-021 installs the gate's browser as Debian's `chromium` package, downloaded with
 apt and unpacked into a private sysroot because the sandbox has no browser and no root. The

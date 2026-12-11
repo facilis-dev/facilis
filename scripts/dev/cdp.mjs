@@ -1,13 +1,13 @@
 // Raw Chrome DevTools Protocol client, kept for the CPU profiler (scripts/dev/profile-ide.mjs).
 //
-// The smoke gates use Puppeteer (scripts/dev/puppeteer.mjs). The profiler still needs what
-// Puppeteer's page API does not expose: one connection on which every target is attached with
+// The smoke gates use Playwright (scripts/dev/browser.mjs). The profiler still needs what
+// Playwright's page API does not expose: one connection on which every target is attached with
 // `Target.setAutoAttach {flatten: true}`, and commands addressed by the `sessionId` of the
 // worker or page they profile. profile-kit.mjs owns that routing, so the transport stays raw
 // and dependency-free — Node ships a global WebSocket.
 //
-// The browser itself is launched by puppeteer.mjs with `pipe: false` and handed over through
-// `browser.wsEndpoint()`; this module never spawns a process.
+// The browser is launched by browser-launch.mjs with `cdpPort: true` and handed over through
+// `cdpEndpoint` (Chromium's own /json/version endpoint); this module never spawns a process.
 
 import fs from "node:fs";
 

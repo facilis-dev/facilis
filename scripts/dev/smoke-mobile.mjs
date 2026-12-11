@@ -10,7 +10,7 @@
 // is the narrow shell's default too, and the Run control is exercised only far enough to
 // prove it ASKS before starting anything.
 import path from "node:path";
-import { openPage } from "./puppeteer.mjs";
+import { openPage } from "./browser.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

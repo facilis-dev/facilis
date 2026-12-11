@@ -25,7 +25,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { connect, openPage } from "./cdp.mjs";
-import { launchChrome } from "./puppeteer.mjs";
+import { launchChrome } from "./browser.mjs";
 import {
   compactDiag,
   createCpuTracker,
@@ -153,13 +153,13 @@ async function main() {
   let stallBusy = false;
 
   try {
-    // The profiler needs flattened CDP sessions that Puppeteer's page API does not expose,
-    // so the browser is launched with a WebSocket endpoint and profiled over the raw client.
+    // The profiler needs flattened CDP sessions that Playwright's page API does not expose,
+    // so the browser is launched with a CDP WebSocket endpoint and profiled over the raw client.
     chrome = await launchChrome({
-      pipe: false,
+      cdpPort: true,
       profileDir,
     });
-    client = await connect(chrome.browser.wsEndpoint());
+    client = await connect(chrome.cdpEndpoint);
     tracker = createCpuTracker(client, { outDir: OUT, samplingUs: SAMPLING_US });
     client.on((message) => {
       if (message.method === "Debugger.paused") paused.set(message.sessionId, message.params);

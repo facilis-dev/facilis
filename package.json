@@ -46,7 +46,7 @@
     "@types/node": "catalog:",
     "oxlint": "catalog:",
     "prettier": "catalog:",
-    "puppeteer": "25.19.0",
+    "playwright": "1.66.0",
     "turbo": "catalog:",
     "pg": "8.23.1",
     "@types/pg": "8.23.1"

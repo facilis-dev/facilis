@@ -1,11 +1,11 @@
 // IDE smoke test: boot the Studio (Vivari kernel in the browser), create a Facilis
 // project from Home, and wait for the preview to paint.
 //
-// It drives the real UI through Puppeteer (scripts/dev/puppeteer.mjs) — no mocking.
+// It drives the real UI through Playwright (scripts/dev/browser.mjs) — no mocking.
 // Prerequisites (all reproducible, see docs/DEV.md):
 //   scripts/dev/build-kernel-wasm.sh   -> vendor/vivari/packages/{vfs,codec,crypto}/pkg
 //   scripts/dev/vendor-assets.sh       -> ide/public/vendor/{npm-pack.bin,sqlite/}
-// The browser is Chrome for Testing, downloaded by `pnpm install` (docs/DEV.md §3).
+// The browser is the Chromium build the `playwright` package resolves (docs/DEV.md §3).
 //
 // Usage: node scripts/dev/smoke-ide.mjs [--url http://127.0.0.1:5199/] [--keep-artifacts]
 // Retention: the newest SMOKE_KEEP_RUNS (default 5) dirs under the artifacts root are kept
@@ -31,7 +31,7 @@ import {
   startRunRecord,
   superviseSelf,
 } from "./browser-gate.mjs";
-import { launchChrome, openPage } from "./puppeteer.mjs";
+import { launchChrome, openPage } from "./browser.mjs";
 import { pruneSmokeArtifacts } from "./run-artifacts.mjs";
 import { runFacilisChecks } from "./smoke-facilis.mjs";
 import { runIntellisenseChecks } from "./smoke-intellisense.mjs";

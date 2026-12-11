@@ -7,7 +7,7 @@
 // Proves: the result comes back, the tool RPC round-trips, the worker's fetch is blocked
 // by CSP, a program that would loop for >30s is killed by the timeout guard, the iframe
 // main thread keeps relaying while the worker is stuck, and a fresh sandbox works after a
-// termination. Needs Chrome for Testing, which `pnpm install` downloads (docs/DEV.md).
+// termination. Needs Chromium, which the `playwright` package resolves (docs/DEV.md).
 //
 // Usage: node scripts/dev/check-ptc-runner.mjs
 // Exit code 0 = every check passed.
@@ -16,7 +16,7 @@ import { createServer } from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { launchChrome, openPage } from "./puppeteer.mjs";
+import { launchChrome, openPage } from "./browser.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const RUNNER_PAGE = path.join(REPO_ROOT, "ide/public/ptc-runner.html");
