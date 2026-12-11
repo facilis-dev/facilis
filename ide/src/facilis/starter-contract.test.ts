@@ -31,7 +31,9 @@ describe("generated starter contract", () => {
     // D-038: the cookie goes through the framework helper, which calls h3's setCookie and so
     // stages it on the event's response headers. A Set-Cookie on a returned Response is lost
     // in the in-VM Nitro dev path and logs the user out on the next request.
-    expect(login).toContain('import { setSessionCookie } from "@facilis.dev/nitro/session"');
+    expect(login).toContain(
+      'import { setSessionCookie, setTotpChallengeCookie } from "@facilis.dev/nitro/session"',
+    );
     expect(login).toContain("setSessionCookie(event, session.id");
     expect(login).not.toContain('headers.set("set-cookie"');
     const register = files["server/routes/api/auth/register.post.ts"];
