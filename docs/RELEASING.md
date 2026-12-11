@@ -47,6 +47,25 @@ pull request that changes shipped `packages/` source without moving the manifest
 
 `pnpm release:status` tells you what is committed versus what npm serves.
 
+## Completing an interrupted publish
+
+A registry outage can stop `npm publish` after part of the set is already on npm (with
+provenance, npm's transparency log answering 5xx is the usual cause). The version is then
+*partly* served, and D-198 refuses to publish it again — the release must be **completed**, not
+bumped:
+
+```bash
+gh workflow run deploy-ide.yml --ref main -f publish=true -f resume=true
+```
+
+`--resume` publishes only the packages npm does not serve yet and then verifies the whole set, so
+the tag keeps naming one version for all ten packages. Re-running the failed job does the same
+(`github.run_attempt > 1` turns it on); a fresh tag push stays strict, because a duplicate there
+is a mistake, not an interruption.
+
+Bumping instead leaves a version half on npm and a gap every consumer has to reason about: do it
+only when the interruption cannot be completed (the published bytes are wrong).
+
 ## Re-deploying without a new version
 
 Actions → **Deploy IDE** → *Run workflow* on `main`, with `publish` off: it rebuilds and
