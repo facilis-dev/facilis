@@ -282,9 +282,9 @@ Pre-constructed elements are **code**: NPM packages that export components, rout
 
 ### 1.4 MVP Demo
 
-> User opens Studio → pastes GitHub PAT → clones starter repo → Vivari boots (`vite dev`) → chat *"make a todo app"* → AI generates files → Vite HMR refreshes → API graph updates → user commits and pushes.
+> User opens Studio → picks the empty `starter` template → Vivari boots (`vite dev`) → chat *"make a todo app"* → AI generates files → Vite HMR refreshes → API graph updates → user commits and pushes.
 
-**Target:** working, secure, authenticated todo app in under 3 minutes from fresh clone.
+**Target:** working, secure, authenticated todo app in under 3 minutes from the template picker.
 
 ---
 
@@ -3620,8 +3620,8 @@ in the `data` activity view on the left.
   rejected by the prefix check; a writing function reached from a SELECT is rejected by the
   transaction.
 - **Developer mode**: the console runs as the connecting superuser, so RLS is bypassed in the
-  preview (SPEC's "superuser (with warning)" mode) and the UI says so. A per-user/role RLS mode
-  remains open (O-012).
+  preview (SPEC's "superuser (with warning)" mode) and the UI says so. It is developer-only by
+  decision (D-20261211-the-query-console-stays-a-developer-tool): no per-user/role mode ships.
 - **Create view**: the button validates the SQL, creates (or replaces) the view live, and
   stores one file per view in `db/views/<name>.ts`:
   `defineView({ name, columns, query, permission? })` from `@facilis.dev/db` (§5.2), written through
