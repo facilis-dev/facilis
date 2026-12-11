@@ -81,8 +81,25 @@ export async function attachPage(page) {
   return {
     page,
     target: page,
-    evaluate: (expression) =>
-      withTimeout(page.evaluate(expression), REQUEST_TIMEOUT_MS, "page.evaluate"),
+    evaluate: async (expression) => {
+      const attempt = () =>
+        withTimeout(page.evaluate(expression), REQUEST_TIMEOUT_MS, "page.evaluate");
+      try {
+        return await attempt();
+      } catch (error) {
+        // A boot redirect or a Service Worker's `clients.claim()` can replace the document
+        // between Playwright's wait and the evaluation; polling helpers re-run the same DOM
+        // read, so retrying once on that specific error is safe and stops the gate from
+        // failing on the race instead of on its assertion.
+        if (
+          !/Execution context was destroyed|navigated to another page/i.test(String(error?.message))
+        ) {
+          throw error;
+        }
+        await page.waitForLoadState("domcontentloaded").catch(() => {});
+        return attempt();
+      }
+    },
     // Playwright's screenshot re-applies the context viewport, dropping an emulated mobile or
     // device-scale override; the raw CDP capture keeps the viewport the gate set (and its
     // device pixel ratio), which is what the old driver's screenshots showed.
