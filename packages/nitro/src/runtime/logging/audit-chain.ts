@@ -9,8 +9,8 @@ import type { AuditLogEntry } from "@facilis.dev/core";
  * SHA-256 hash over a canonical JSON rendering. The chain is tamper-EVIDENT, not tamper-proof:
  * it has no secret key, so a writer who can rewrite the file can rebuild the chain. WORM or
  * external retention is the deploy's responsibility (stdout/file shipped to a store it cannot
- * rewrite). The chain restarts at seq 1 in a fresh file so a rotated file is still verifiable
- * on its own, from its first entry's `prevHash` onward.
+ * rewrite). `seq` and `prevHash` continue across rotations and process restarts, so rotated
+ * files verify as one chain instead of each standing alone.
  */
 
 export const AUDIT_CHAIN_HASH_ALGORITHM = "sha256";
