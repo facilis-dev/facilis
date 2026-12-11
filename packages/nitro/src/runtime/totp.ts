@@ -89,7 +89,7 @@ export async function disable(
   userId: string,
   password: string,
 ): Promise<void> {
-  await disableTotp(totpDeps(context), context.db, { userId, password });
+  await disableTotp(context.db, { userId, password });
   context.log.audit({ operation: "totp.disabled", details: { userId } });
 }
 

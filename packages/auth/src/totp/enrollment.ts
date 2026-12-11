@@ -122,7 +122,6 @@ export interface DisableTotpInput {
  * it is the D-20261207 posture, and the client explains the passkey path instead.
  */
 export async function disableTotp(
-  deps: TotpDeps,
   db: PolicyScopedDatabase,
   input: DisableTotpInput,
 ): Promise<void> {

@@ -357,7 +357,7 @@ describe("challenge verification", () => {
     const enrolled = await enroll(userId);
     const login = await passwordLogin(userId);
     await scoped((scopedDb) =>
-      disableTotp(deps(), scopedDb, { userId, password: "correct horse" }),
+      disableTotp(scopedDb, { userId, password: "correct horse" }),
     );
     const code = await totpCode(enrolled.secret, clock.getTime());
     await expect(
@@ -418,12 +418,12 @@ describe("disabling", () => {
     const userId = await insertUser(EMAIL, { password: "correct horse" });
     await enroll(userId);
     await expect(
-      scoped((scopedDb) => disableTotp(deps(), scopedDb, { userId, password: "wrong" })),
+      scoped((scopedDb) => disableTotp(scopedDb, { userId, password: "wrong" })),
     ).rejects.toMatchObject({ code: "invalid_password" });
     expect(await totpStatus(db.db, userId)).toMatchObject({ enabled: true });
 
     await scoped((scopedDb) =>
-      disableTotp(deps(), scopedDb, { userId, password: "correct horse" }),
+      disableTotp(scopedDb, { userId, password: "correct horse" }),
     );
     expect(await loadTotpCredential(db.db, userId)).toBeNull();
     const codes = await db.db
@@ -442,14 +442,14 @@ describe("disabling", () => {
     await enroll(passkeyOnly);
     await expect(
       scoped((scopedDb) =>
-        disableTotp(deps(), scopedDb, { userId: passkeyOnly, password: "correct horse" }),
+        disableTotp(scopedDb, { userId: passkeyOnly, password: "correct horse" }),
       ),
     ).rejects.toMatchObject({ code: "totp_passkey_only" });
 
     const noPassword = await insertUser("nopassword@example.com");
     await enroll(noPassword);
     await expect(
-      scoped((scopedDb) => disableTotp(deps(), scopedDb, { userId: noPassword, password: "x" })),
+      scoped((scopedDb) => disableTotp(scopedDb, { userId: noPassword, password: "x" })),
     ).rejects.toMatchObject({ code: "totp_password_not_set" });
   });
 });
