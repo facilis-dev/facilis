@@ -1,11 +1,11 @@
 // Keyboard acceptance for the accessibility work (#209, #212, #214, #218, #211, #217, #223).
 //
 // The IDE ships no jsdom, so focus movement cannot be unit-tested: this module is where the
-// claims become evidence. It drives the real UI through Puppeteer on the page the other checks
+// claims become evidence. It drives the real UI through Playwright on the page the other checks
 // already booted (a project is open, an editor tab and a terminal exist) and asserts on
 // document.activeElement, which is the only honest witness of where the keyboard went.
 
-import { openPage } from "./puppeteer.mjs";
+import { openPage } from "./browser.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

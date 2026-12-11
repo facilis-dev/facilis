@@ -2,7 +2,7 @@
 // scaling size — 50 public static pages in a full-stack (todo template) project.
 //
 // Standalone gate, same shape as scripts/dev/smoke-multitab.mjs: own check() accumulator,
-// own dev server, Puppeteer via scripts/dev/puppeteer.mjs, artifact retention via
+// own dev server, Playwright via scripts/dev/browser.mjs, artifact retention via
 // scripts/dev/run-artifacts.mjs, exit 1 on any FAIL.
 //
 // Flow:
@@ -34,7 +34,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { stopGroup } from "../e2e-process.mjs";
 import { acquireBrowserLock, spawnSupervised } from "./browser-gate.mjs";
-import { launchChrome, openPage } from "./puppeteer.mjs";
+import { launchChrome, openPage } from "./browser.mjs";
 import { pruneSmokeArtifacts } from "./run-artifacts.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");

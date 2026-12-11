@@ -168,7 +168,7 @@ pnpm install                                # repo install links the IDE (worksp
 
 pnpm ide:wasm        # Rust -> Wasm kernel: vendor/vivari/packages/{vfs,codec,crypto}/pkg
 pnpm ide:assets      # ide/public/vendor/{npm,pnpm}-pack.bin + sqlite/sqlite3.wasm
-# the browser is Chrome for Testing, downloaded by `pnpm install` (Puppeteer's postinstall)
+# the browser is the Chromium the `playwright` package resolves (host cache, no download)
 
 pnpm ide:dev         # vite dev on 0.0.0.0:5173, COOP/COEP headers
 pnpm ide:smoke             # headless acceptance: boot -> create React/TS project -> preview paints

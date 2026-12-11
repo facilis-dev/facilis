@@ -201,7 +201,7 @@ commit, and upstream-inherited files are migrated as they are touched.
 
 **Building and verifying it** is scripted, because the kernel's Wasm packages and its runtime
 assets are gitignored upstream artifacts and a browser is needed to boot it: `pnpm ide:wasm`,
-`pnpm ide:assets` (the browser is Chrome for Testing, which `pnpm install` downloads), then
+`pnpm ide:assets` (the browser is the Chromium the `playwright` package resolves from the host cache), then
 `pnpm ide:dev` / `pnpm ide:smoke`. The full
 recipe, pinned tool versions, in-VM constraints and troubleshooting live in
 [`docs/DEV.md`](./docs/DEV.md). Do not add ad-hoc setup steps — extend those scripts.

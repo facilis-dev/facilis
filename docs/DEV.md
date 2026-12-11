@@ -18,7 +18,7 @@ pnpm install
 
 pnpm ide:wasm          # Rust -> Wasm kernel (vendor/vivari/packages/{vfs,codec,crypto}/pkg)
 pnpm ide:assets        # ide/public/vendor/{npm-pack.bin,pnpm-pack.bin,sqlite/sqlite3.wasm}
-# the browser is Chrome for Testing: pnpm install downloads it (Puppeteer's postinstall)
+# the browser is Chromium from Playwright's cache: pnpm install downloads no browser
 
 pnpm ide:dev          # vite dev on 0.0.0.0:5173 (reachable from another machine)
 pnpm ide:smoke        # headless acceptance: boot -> create React/TS project -> preview paints
@@ -44,7 +44,7 @@ facts the scripts are written against, verified 2026-10-25 on Debian 13 trixie:
 | `$HOME` not writable | rustup, cargo, zig, wasm-pack and fontconfig caches live in `FACILIS_TOOLING_DIR` |
 | no `cc`/`ld`/`crt1.o` | Rust build scripts need a host linker -> self-contained Zig `cc` |
 | no `xz`, no `python3` | Zig's `.tar.xz` is unpacked with a static busybox `xzcat` |
-| no browser, no system fonts | Chrome for Testing is downloaded by Puppeteer's postinstall; fonts come from the host — with none, the UI renders zero-height text |
+| no browser, no system fonts | Chromium comes from the `playwright` package's browser cache (`PLAYWRIGHT_BROWSERS_PATH`); fonts come from the host — with none, the UI renders zero-height text |
 | network reachable: npm registry, crates.io, github.com releases, ziglang.org, deb.debian.org | every download below is pinned and cached, and skipped when present |
 | `/tmp` writable, `/dev/shm` only 64 MB | the browser runs with `--disable-dev-shm-usage` |
 
@@ -159,24 +159,26 @@ A release build has no version env var: the pins come from the committed
 `vendor/locks/index.json` and `vendor/depcache/index.json` are **not** generated: the kernel
 logs a warning and installs every project from scratch (slower, still correct).
 
-## 3. Browser — Chrome for Testing via Puppeteer
+## 3. Browser — Chromium via Playwright
 
-There is no browser install step: the gates drive the **Chrome for Testing** that Puppeteer
-downloads, at the version pinned by the `puppeteer` dependency in `package.json`. `pnpm
-install` runs that download (the standard Puppeteer postinstall), caches it under
-`~/.cache/puppeteer`, and skips it when the build is already cached. To test a newer Chrome,
-bump `puppeteer`, reinstall, and run the gates — nothing else changes.
+There is no browser install step: the gates drive the **Chromium** build that the `playwright`
+package resolves for the version pinned in `package.json`
+(`playwright.chromium.executablePath()`), from the browser cache under
+`PLAYWRIGHT_BROWSERS_PATH` (default `~/.cache/ms-playwright`). The package ships no browser, so
+`pnpm install` downloads nothing. A host without that cache installs it once with
+`pnpm exec playwright install chromium`; to test a newer build, put it in the cache and run the
+gates. To move the package, bump `playwright`, reinstall, and run the gates.
 
-A gate runs **on the host it was started on**. It needs what any Chrome needs: the platform's
+A gate runs **on the host it was started on**. It needs what any Chromium needs: the platform's
 shared libraries and a font. A normal developer machine (and `ubuntu-latest`) already has
 both; a minimal image must provide them. **Fonts are load-bearing**: with none installed every
 line box has zero height, the UI renders blank, and even `element.innerText` returns `""`.
 
-Point the gates at a browser that is already installed instead (the system Chrome, a pinned
-copy) with Puppeteer's own variable — there is no Facilis-specific knob:
+The gates pass no `executablePath` — Playwright's own cache resolution is the knob, so a system
+Chrome is not a supported override. Select another installed cache with:
 
 ```bash
-PUPPETEER_EXECUTABLE_PATH=/usr/bin/google-chrome pnpm ide:smoke
+PLAYWRIGHT_BROWSERS_PATH=/path/to/ms-playwright pnpm ide:smoke
 ```
 
 Chrome is launched with `--no-sandbox`, `--disable-gpu` and `--disable-dev-shm-usage` (the
@@ -253,7 +255,7 @@ request times out (`CDP_TIMEOUT_MS`, default 30 s), and a global deadline
 (`SMOKE_DEADLINE_MS`, default 15 min) writes `report.json` and exits 124. The same lock and
 teardown apply to `ide:smoke:multitab` and `ide:smoke:prerender`.
 
-It drives the real UI with Puppeteer (`scripts/dev/puppeteer.mjs`) and asserts, in order: COOP/COEP headers, kernel online, home text rendered,
+It drives the real UI with Playwright (`scripts/dev/browser.mjs`) and asserts, in order: COOP/COEP headers, kernel online, home text rendered,
 new-project dialog opens, project name filled, `Create` enabled, project created,
 `preview-paint` boot mark, preview iframe mounted, preview answers `200` with HTML,
 no page errors, no console errors, no failed requests. Exit code is non-zero on any failure.
@@ -338,7 +340,7 @@ layout to the operator (`scripts/dev/run-artifacts.mjs`).
 | `FACILIS_WRITE_TIMEOUT_MS` | `45000` | budget for each A8/A9 write-and-observe check |
 | `FACILIS_REBOOT_TIMEOUT_MS` | `120000` | budget for the A12 reboot/restore check |
 | `FACILIS_PROFILE_DIR` | unset (throwaway profile) | reuse one browser profile across local runs — OPFS keeps the package manager store and depcache, so iterations after the first skip the cold install. Never for CI/verdicts |
-| `PUPPETEER_EXECUTABLE_PATH` | Puppeteer's Chrome for Testing | Puppeteer's standard override: drive another browser binary (system Chrome, a pinned copy) |
+| `PLAYWRIGHT_BROWSERS_PATH` | `~/.cache/ms-playwright` | Playwright's browser cache; point it at another installed Chromium cache |
 | `SMOKE_DEADLINE_MS` | `900000` | hard ceiling for the whole gate; on expiry it writes the report and exits 124 |
 | `SMOKE_SUITE_<NAME>_TIMEOUT_MS` | per suite (see `smoke-suites.mjs`) | budget for one suite; a timeout aborts the run |
 | `CDP_TIMEOUT_MS` | `30000` | budget for one Chrome DevTools Protocol request |
@@ -521,7 +523,7 @@ a server href that cannot match the client basename is a React #418 hydration fa
 
 ```bash
 rm -rf /tmp/facilis-dev                    # toolchain + smoke artifacts (~3 GB)
-npx puppeteer browsers clear               # Chrome for Testing cache (~170 MB)
+pnpm exec playwright uninstall --all       # Playwright's browser cache
 rm -rf ide/public/vendor                   # runtime assets (~7 MB, ~18 MB with the compiler)
 rm -rf vendor/vivari/packages/*/pkg        # kernel wasm, rebuilt by ide:wasm
 ```

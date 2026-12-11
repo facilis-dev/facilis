@@ -1,7 +1,7 @@
 // IDE multi-tab smoke test: two projects, two browser tabs, one kernel per tab.
 //
 // This is the acceptance run for the "several projects at once" feature. It drives the
-// real Studio through Puppeteer and asserts the four things that only break with two tabs:
+// real Studio through Playwright and asserts the four things that only break with two tabs:
 //   1. each tab's preview is served by ITS kernel (both dev servers bind 3000 in their
 //      own VM, so the port in the URL identifies nothing — the SW routes by preview frame);
 //   2. the per-origin OPFS index survives two kernels mirroring into it (a write in one
@@ -32,7 +32,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { stopGroup } from "../e2e-process.mjs";
 import { acquireBrowserLock, spawnSupervised } from "./browser-gate.mjs";
-import { attachPage, launchChrome, openPage } from "./puppeteer.mjs";
+import { attachPage, launchChrome, openPage } from "./browser.mjs";
 import { pruneSmokeArtifacts } from "./run-artifacts.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -766,15 +766,13 @@ async function main() {
     for (let i = 0; i < 20 && !opened; i++) {
       await sleep(250);
       opened = chrome.browser
-        .targets()
-        .find(
-          (t) => t.type() === "page" && t.url().includes("project=") && t.url().includes("gamma"),
-        );
+        .pages()
+        .find((page) => page.url().includes("project=") && page.url().includes("gamma"));
     }
     check(
       Boolean(opened),
       "the button opens a tab whose URL names gamma",
-      opened ? opened.url : "no target",
+      opened ? opened.url() : "no page",
     );
     // Property 4 is "boots straight onto that project", not just "names it in the URL":
     // attach to the opened tab and wait for the folder. Then close it — its run would
