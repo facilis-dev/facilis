@@ -15,8 +15,8 @@ whose committed version npm does not serve yet, then verifies the whole set as b
 workflow turns it on when the run is a re-run (`github.run_attempt > 1`) or when a manual dispatch
 sets `resume=true`; a fresh tag push stays strict, because a duplicate version there is a mistake
 rather than an interruption. `docs/RELEASING.md` documents completing a set this way, and a
-registry 5xx that never created the version is retried twice with backoff before the run fails
-(D-20261211, same incident).
+registry 5xx that never created the version is retried five times with backoff before the run
+fails (D-20261211, same incident).
 
 **Rejected.** Bumping on every failure (the previous guidance): it burns a version per attempt and
 never yields a complete set while the registry is degraded. Making `--resume` the default: a tag

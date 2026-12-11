@@ -45,7 +45,9 @@ export function isTransientPublishFailure(output) {
   );
 }
 
-const PUBLISH_RETRY_DELAYS_MS = [15_000, 45_000];
+// A degraded transparency log fails most attempts for tens of minutes (2026-12-11), so the
+// budget is sized to outlast a burst rather than to fail fast: five attempts, ~3.5 min of waits.
+const PUBLISH_RETRY_DELAYS_MS = [10_000, 30_000, 60_000, 120_000];
 
 function sleepSync(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
