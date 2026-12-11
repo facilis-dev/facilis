@@ -11,6 +11,7 @@ import {
   DEV_SCHEMA_ROUTE,
   DEV_VIEW_ROUTE,
   NATIVE_OPENAPI_ROUTE,
+  PASSKEY_ROUTE,
   SECURITY_SURFACE_ROUTE,
   OPENAPI_FACADE_ROUTE,
   SSO_ROUTE,
@@ -111,6 +112,13 @@ describe("createFacilisNitroModule", () => {
     const sso = routes.filter((handler) => handler["route"] === SSO_ROUTE);
     expect(sso).toHaveLength(1);
     expect(sso[0]?.["env"]).toBeUndefined();
+
+    // The passkey namespace is framework auth too (D-20261206-passkey-authentication): it
+    // answers not_found itself when auth.passkeys is disabled, so it is always mounted.
+    const passkey = routes.filter((handler) => handler["route"] === PASSKEY_ROUTE);
+    expect(passkey).toHaveLength(1);
+    expect(passkey[0]?.["env"]).toBeUndefined();
+    expect(passkey[0]?.["handler"]).toMatch(/routes[\\/]passkey\.ts$/);
 
     const middleware = mock.options.handlers.filter((handler) => handler["middleware"] === true);
     expect(middleware.map((handler) => handler["route"])).toEqual(["/**", "/**", "/**"]);
@@ -313,6 +321,7 @@ describe("createFacilisNitroModule", () => {
     // (D-203) and answers 404 itself when disabled. Nothing dev-only ships.
     expect(routes.map((handler) => handler["route"])).toEqual([
       SSO_ROUTE,
+      PASSKEY_ROUTE,
       TOKEN_ROUTE,
       TELEMETRY_TRACES_ROUTE,
     ]);

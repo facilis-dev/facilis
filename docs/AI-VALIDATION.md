@@ -251,9 +251,10 @@ runtime audit remains the authority (D-214).
 
 The framework registers its own handlers for the control plane (`/__facilis/**`: manifest,
 health, the dev consoles and telemetry), the OpenAPI documents (`/_openapi.json`,
-`/_facilis/openapi.json`), the SSO namespace (`/api/auth/sso/**`) and the token endpoint
-(`/api/auth/token`) in dev and production. An app route on one of those paths would shadow,
-or be shadowed by, framework code (invariant 6, D-107/D-116/D-120). A route file under
+`/_facilis/openapi.json`), the SSO namespace (`/api/auth/sso/**`), the passkey namespace
+(`/api/auth/passkey/**`, D-20261206) and the token endpoint (`/api/auth/token`) in dev and
+production. An app route on one of those paths would shadow, or be shadowed by, framework
+code (invariant 6, D-107/D-116/D-120). A route file under
 `server/{routes,api}/__facilis/**` is rejected on its location too. `/api/files/**` and
 `/api/jobs/**` are **not** reserved: the framework registers no handler there and the shipped
 examples own them (D-215).

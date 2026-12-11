@@ -1,7 +1,7 @@
 import type { z } from "zod";
 
 import { fail, invalidInput } from "./errors.ts";
-import type { FacilisRequestEvent } from "./event.ts";
+import { readCappedBody, type RequestInputEvent } from "./request-body.ts";
 
 /**
  * Request input parsing shared by `defineAuthorizedHandler` (SPEC §7.4).
@@ -64,12 +64,12 @@ function mediaTypeOf(headers: Headers): string | undefined {
   return normalized === undefined || normalized.length === 0 ? undefined : normalized;
 }
 
-function wrongMediaType(event: FacilisRequestEvent, expected: string): PartFailure | undefined {
+function wrongMediaType(event: RequestInputEvent, expected: string): PartFailure | undefined {
   if (mediaTypeOf(event.req.headers) === expected) return undefined;
   return { ok: false, response: fail("unsupported_media_type") };
 }
 
-function readQuery(event: FacilisRequestEvent): Record<string, string> {
+function readQuery(event: RequestInputEvent): Record<string, string> {
   const url = event.req.url;
   if (typeof url !== "string") return {};
   try {
@@ -81,90 +81,10 @@ function readQuery(event: FacilisRequestEvent): Record<string, string> {
 }
 
 /** Multipart cap: the configured upload limit plus envelope overhead, else the JSON default. */
-function formByteCap(event: FacilisRequestEvent): number {
+function formByteCap(event: RequestInputEvent): number {
   const maxUploadBytes = event.context.facilis?.storage?.maxUploadBytes;
   if (maxUploadBytes === undefined || maxUploadBytes <= 0) return DEFAULT_MAX_JSON_BODY_BYTES;
   return maxUploadBytes + MULTIPART_OVERHEAD_BYTES;
-}
-
-/**
- * The web `Request` body stream. The structural `FacilisRequest` contract declares only the
- * readers, so the stream is probed without importing h3/nitro; `undefined` means the event is
- * a test double that only exposes `json()`/`formData()`.
- */
-function bodyStream(event: FacilisRequestEvent): ReadableStream<Uint8Array> | null | undefined {
-  const req = event.req as FacilisRequestEvent["req"] & {
-    readonly body?: ReadableStream<Uint8Array> | null;
-  };
-  return req.body;
-}
-
-/** `content-length` when it is a plain decimal; a malformed header defers to the counter. */
-function declaredBodyBytes(headers: Headers): number | undefined {
-  const raw = headers.get("content-length");
-  if (raw === null) return undefined;
-  const trimmed = raw.trim();
-  if (!/^\d+$/.test(trimmed)) return undefined;
-  const parsed = Number(trimmed);
-  return Number.isSafeInteger(parsed) ? parsed : undefined;
-}
-
-function payloadTooLarge(cap: number): PartFailure {
-  return { ok: false, response: fail("payload_too_large", { maxBytes: cap }) };
-}
-
-function concatChunks(chunks: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
-  let total = 0;
-  for (const chunk of chunks) total += chunk.byteLength;
-  const merged = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    merged.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return merged;
-}
-
-type BodyRead =
-  { readonly ok: true; readonly bytes: Uint8Array<ArrayBuffer> | undefined } | PartFailure;
-
-/**
- * Reads the body under `cap`. An over-cap `content-length` is refused before touching the
- * stream; without the header the stream is counted chunk by chunk and cancelled as soon as it
- * exceeds the cap, so a chunked upload cannot buffer unbounded memory before the rejection.
- *
- * `bytes: undefined` means there is no stream to count (test doubles or a transport wrapper
- * exposing only the readers): the caller keeps the reader-method path and its limits.
- */
-async function readCappedBody(
-  event: FacilisRequestEvent,
-  cap: number,
-  invalidDetails: unknown,
-): Promise<BodyRead> {
-  const declared = declaredBodyBytes(event.req.headers);
-  if (declared !== undefined && declared > cap) return payloadTooLarge(cap);
-  const stream = bodyStream(event);
-  if (stream === null || stream === undefined) return { ok: true, bytes: undefined };
-  const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    for (;;) {
-      // oxlint-disable-next-line no-await-in-loop -- a body stream is consumed in order: each read is the next chunk, not an independent promise.
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > cap) {
-        // Cancel instead of draining: the point of the cap is not to hold the payload.
-        void reader.cancel().catch(() => undefined);
-        return payloadTooLarge(cap);
-      }
-      chunks.push(value);
-    }
-  } catch {
-    return { ok: false, response: fail("invalid_input", invalidDetails) };
-  }
-  return { ok: true, bytes: concatChunks(chunks) };
 }
 
 function parsePart<T>(
@@ -182,7 +102,7 @@ function parsePart<T>(
 
 async function parseBody<T>(
   schema: z.ZodType<T> | undefined,
-  event: FacilisRequestEvent,
+  event: RequestInputEvent,
 ): Promise<PartFailure | { ok: true; value: T }> {
   if (schema === undefined) return { ok: true, value: undefined as unknown as T };
   const unsupported = wrongMediaType(event, JSON_MEDIA_TYPE);
@@ -236,7 +156,7 @@ function cappedFormData(headers: Headers, bytes: Uint8Array<ArrayBuffer>): Promi
 
 async function parseForm<T>(
   schema: z.ZodType<T> | undefined,
-  event: FacilisRequestEvent,
+  event: RequestInputEvent,
 ): Promise<PartFailure | { ok: true; value: T }> {
   if (schema === undefined) return { ok: true, value: undefined as unknown as T };
   const unsupported = wrongMediaType(event, FORM_MEDIA_TYPE);
@@ -266,7 +186,7 @@ async function parseForm<T>(
 
 export async function parseRequestInput<B, Q, P, F>(
   schemas: RequestSchemas<B, Q, P, F>,
-  event: FacilisRequestEvent,
+  event: RequestInputEvent,
 ): Promise<ParseOutcome<B, Q, P, F>> {
   const params = parsePart(schemas.params, event.context.params ?? {});
   if (!params.ok) return params;

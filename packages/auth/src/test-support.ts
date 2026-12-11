@@ -8,6 +8,11 @@ import {
   type FacilisDb,
 } from "@facilis.dev/db";
 
+import {
+  authPasskeyChallenges,
+  authPasskeyRecoveryCodes,
+  authPasskeys,
+} from "./passkeys/tables.ts";
 import { authIdentities, authSsoStates } from "./sso/tables.ts";
 import {
   apiClients,
@@ -31,6 +36,7 @@ export const AUTH_TABLE_STATEMENTS: readonly string[] = [
     tenant_id uuid NOT NULL DEFAULT nullif(current_setting('app.tenant_id', true), '')::uuid,
     password_hash text,
     is_service boolean NOT NULL DEFAULT false,
+    passkey_only boolean NOT NULL DEFAULT false,
     email_verified_at timestamp,
     created_at timestamp DEFAULT now()
   )`,
@@ -102,6 +108,35 @@ export const AUTH_TABLE_STATEMENTS: readonly string[] = [
     expires_at timestamp NOT NULL,
     tenant_id uuid NOT NULL DEFAULT nullif(current_setting('app.tenant_id', true), '')::uuid
   )`,
+  `CREATE TABLE IF NOT EXISTS auth_passkeys (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    credential_id text NOT NULL UNIQUE,
+    public_key text NOT NULL,
+    counter integer NOT NULL DEFAULT 0,
+    transports text,
+    aaguid text,
+    label text,
+    created_at timestamp DEFAULT now() NOT NULL,
+    last_used_at timestamp,
+    tenant_id uuid NOT NULL DEFAULT nullif(current_setting('app.tenant_id', true), '')::uuid
+  )`,
+  `CREATE TABLE IF NOT EXISTS auth_passkey_challenges (
+    id text PRIMARY KEY,
+    user_id uuid REFERENCES users(id) ON DELETE CASCADE,
+    purpose text NOT NULL,
+    challenge text NOT NULL,
+    created_at timestamp DEFAULT now() NOT NULL,
+    expires_at timestamp NOT NULL,
+    tenant_id uuid NOT NULL DEFAULT nullif(current_setting('app.tenant_id', true), '')::uuid
+  )`,
+  `CREATE TABLE IF NOT EXISTS auth_passkey_recovery_codes (
+    id text PRIMARY KEY,
+    user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at timestamp DEFAULT now() NOT NULL,
+    used_at timestamp,
+    tenant_id uuid NOT NULL DEFAULT nullif(current_setting('app.tenant_id', true), '')::uuid
+  )`,
 ];
 
 const RLS_TABLES: readonly (readonly [string, PgTable])[] = [
@@ -115,6 +150,9 @@ const RLS_TABLES: readonly (readonly [string, PgTable])[] = [
   ["auth_identities", authIdentities],
   ["auth_sso_states", authSsoStates],
   ["auth_email_verifications", authEmailVerifications],
+  ["auth_passkeys", authPasskeys],
+  ["auth_passkey_challenges", authPasskeyChallenges],
+  ["auth_passkey_recovery_codes", authPasskeyRecoveryCodes],
 ];
 
 /**

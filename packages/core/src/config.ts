@@ -31,6 +31,11 @@ import {
   type FacilisSsoConfigInput,
 } from "./sso-config.ts";
 import {
+  passkeysConfigSchema,
+  type FacilisPasskeysConfig,
+  type FacilisPasskeysConfigInput,
+} from "./passkeys-config.ts";
+import {
   facilisEmailVerificationConfigSchema,
   type FacilisEmailVerificationConfig,
   type FacilisEmailVerificationConfigInput,
@@ -90,6 +95,8 @@ export interface FacilisAuthConfig {
   readonly verification: FacilisEmailVerificationConfig;
   /** Bearer-token API clients (V3a): opt-in, with a token lifetime. */
   readonly apiClients: FacilisApiClientsConfig;
+  /** WebAuthn first-factor credentials (D-20261206-passkey-authentication); off by default. */
+  readonly passkeys: FacilisPasskeysConfig;
 }
 
 /**
@@ -152,6 +159,8 @@ export interface FacilisConfigInput {
     readonly verification?: FacilisEmailVerificationConfigInput;
     /** Bearer-token API clients (V3a); optional, disabled by default. */
     readonly apiClients?: FacilisApiClientsConfigInput;
+    /** WebAuthn passkeys (D-20261206-passkey-authentication); every key has a default. */
+    readonly passkeys?: FacilisPasskeysConfigInput;
   };
   /** Background-job queue settings; every key has a default (D-107). */
   readonly jobs?: FacilisJobsConfigInput;
@@ -223,6 +232,7 @@ const authSchema = z.strictObject({
   sso: ssoConfigSchema,
   verification: facilisEmailVerificationConfigSchema,
   apiClients: apiClientsSchema,
+  passkeys: passkeysConfigSchema,
 });
 
 const baseConfigSchema = z.strictObject({

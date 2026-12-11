@@ -182,6 +182,7 @@ The browser only sees a code in `?sso_error=`; the app translates it with
 | `sso_email_unverified` | linking/provisioning needs a verified email the provider did not assert |
 | `sso_email_conflict` | the verified email matches a PASSWORD account that is still pending, in a deployment with email verification disabled |
 | `sso_account_not_found` | `autoProvision: false` and no user matches the verified email |
+| `sso_passkey_required` | the account is passkey-only: passkeys are the only accepted credential (D-20261206) |
 | `sso_internal_error` | unexpected server failure (details are server-side only) |
 
 ---
@@ -241,8 +242,10 @@ and the assigned role only - never tokens, codes, SAML payloads or email address
   recipient/audience and time windows with 5 s clock skew, and requires `InResponseTo` on every
   response (`validateInResponseTo: "always"`, D-147), bound to the stored request id through a
   single-use cache provider.
-- **No second factor**: SSO is the credential; TOTP/WebAuthn are out of scope until a second
-  credential table exists (O-020).
+- **No second factor**: SSO is the credential; TOTP/WebAuthn as a *second factor* stay out of
+  scope until a second-credential table exists (O-020). A passkey as a **first-factor**
+  credential is supported separately (D-20261206); a passkey-only account is refused here with
+  `sso_passkey_required` instead of being let through.
 - **Framing**: SSO is top-level navigation. Inside the IDE preview iframe an IdP that sends
   `X-Frame-Options`/CSP `frame-ancestors` may refuse to render; open the app in its own tab
   (the preview pop-out) rather than weakening the IdP's framing policy.

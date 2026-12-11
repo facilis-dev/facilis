@@ -20,6 +20,12 @@ export const SECURITY_SURFACE_ROUTE = "/__facilis/security-surface.json";
  */
 export const SSO_ROUTE = "/api/auth/sso/**";
 /**
+ * Framework-owned passkey (WebAuthn) namespace (D-20261206-passkey-authentication): credentials,
+ * registration, discoverable login, passkey-only and recovery are one handler, registered in dev
+ * and production like SSO. Reserved to the framework; an app only adds UI.
+ */
+export const PASSKEY_ROUTE = "/api/auth/passkey/**";
+/**
  * Framework-owned OAuth2 client-credentials token endpoint (v3a), registered in every
  * environment; it answers not_found when auth.apiClients is disabled.
  */

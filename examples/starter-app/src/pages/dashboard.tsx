@@ -8,6 +8,7 @@ import {
   CardTitle,
 } from "../components/ui/card.tsx";
 import { Page } from "../components/ui/page.tsx";
+import { PasskeySettings } from "../components/passkey-settings.tsx";
 import { rememberedEmail, useSession } from "../lib/session.tsx";
 
 /**
@@ -33,6 +34,7 @@ export function DashboardPage() {
           </Button>
         </CardContent>
       </Card>
+      <PasskeySettings />
     </Page>
   );
 }

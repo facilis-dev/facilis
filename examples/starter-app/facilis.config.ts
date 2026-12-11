@@ -17,6 +17,9 @@ export default defineConfig({
     },
     defaultRole: "user",
     sessionDurationMs: 1000 * 60 * 60 * 24 * 7,
+    // Passkeys are the template's second sign-in method (D-20261206). The relying party is
+    // derived from the request origin at runtime, so rpId and origins stay unset here.
+    passkeys: { enabled: true, rpName: "Facilis starter" },
   },
   // Operator logging (D-119): entries are JSON Lines files under <project>/.facilis/logs in
   // development and stdout in production; the sink itself is environment-owned.

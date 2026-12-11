@@ -63,6 +63,7 @@ export type {
   SsoProviderKind,
   StorageDriverKind,
 } from "./config.ts";
+export * from "./passkeys-config.ts";
 
 export {
   StorageUnavailableError,
@@ -174,8 +175,8 @@ export type {
   WorkflowStepIdentity,
   WorkflowStepKind,
 } from "./workflows.ts";
-
 export { createFixedWindowRateLimiter, MAX_WINDOWS } from "./rate-limit.ts";
+export { parseRequestInput } from "./request-input.ts";
 export type { FixedWindowRateLimiter, RateLimitDecision, RateLimitWindow } from "./rate-limit.ts";
 export { createAuthorizedRoute, defineAuthorizedHandler } from "./route.ts";
 export type {

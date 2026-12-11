@@ -47,6 +47,11 @@ export const RESERVED_ROUTE_PATHS: readonly ReservedRoutePath[] = [
     why: "the framework-owned SSO namespace (D-120): providers, start and callback/ACS are one handler, registered in dev and production",
   },
   {
+    path: "/api/auth/passkey",
+    match: "prefix",
+    why: "the framework-owned passkey (WebAuthn) namespace (D-20261206): registration, login, credentials, passkey-only and recovery are one handler, registered in dev and production",
+  },
+  {
     path: "/api/auth/token",
     match: "exact",
     why: "the framework-owned OAuth2 client-credentials token endpoint (D-142/D-143)",
