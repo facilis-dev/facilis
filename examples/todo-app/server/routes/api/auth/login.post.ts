@@ -1,8 +1,16 @@
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { defineAuthorizedHandler, fail } from "@facilis.dev/core";
-import { createSession, normalizeEmail, users, verifyPassword } from "@facilis.dev/auth";
-import { setSessionCookie } from "@facilis.dev/nitro/session";
+import {
+  beginTotpChallenge,
+  createSession,
+  hasConfirmedTotp,
+  normalizeEmail,
+  totpLoginGate,
+  users,
+  verifyPassword,
+} from "@facilis.dev/auth";
+import { setSessionCookie, setTotpChallengeCookie } from "@facilis.dev/nitro/session";
 import config from "~/facilis.config";
 
 // A valid PBKDF2 hash of a throwaway password (600k iterations, D-148). The route verifies it
@@ -16,13 +24,20 @@ export default defineAuthorizedHandler(
     permission: [],
     // Canonical form before the lookup: one account per email, regardless of case (D-150).
     body: z.object({ email: z.email().transform(normalizeEmail), password: z.string().min(1) }),
-    dbTables: ["users", "sessions"],
-    dbColumns: ["users.email", "users.isService", "sessions.userId"],
+    dbTables: ["users", "sessions", "auth_totp_credentials", "auth_totp_challenges"],
+    dbColumns: [
+      "users.email",
+      "users.isService",
+      "sessions.userId",
+      "auth_totp_credentials.userId",
+      "auth_totp_credentials.confirmedAt",
+      "auth_totp_challenges.userId",
+    ],
     // Brute force is throttled per client before the PBKDF2 comparison (SEC-04, D-152).
     rateLimit: { maxRequests: 10, windowMs: 60_000 },
     description: "Log in and start a session.",
   },
-  async (event, { body, db, log }) => {
+  async (event, { body, db, log, system }) => {
     const [user] = await db
       .select({
         id: users.id,
@@ -52,6 +67,34 @@ export default defineAuthorizedHandler(
     if (config.auth.verification.enabled && user.emailVerifiedAt === null) {
       log.audit({ operation: "auth:login", outcome: "failed", errorCode: "email_unverified" });
       return fail("email_unverified");
+    }
+
+    // TOTP second factor (D-20261211): a confirmed credential, or the "required" policy,
+    // turns this password login into a challenge step. The feature is off in this template's
+    // config by default, so the gate answers "session" and the flow is exactly as before.
+    const totp = config.auth.totp;
+    const gate = totpLoginGate(totp, await hasConfirmedTotp(db, user.id));
+    if (gate.action === "enrollment_required") {
+      log.audit({
+        operation: "auth:login",
+        outcome: "failed",
+        errorCode: "totp_enrollment_required",
+      });
+      return new Response(JSON.stringify({ code: "totp_enrollment_required" }), {
+        status: 403,
+        headers: { "content-type": "application/json; charset=utf-8" },
+      });
+    }
+    if (gate.action === "challenge") {
+      const challengeId = await beginTotpChallenge({ config: totp, db, system }, user.id);
+      setTotpChallengeCookie(event, challengeId);
+      // The password factor succeeded; the login stays unfinished until the code verifies.
+      log.audit({
+        operation: "auth:login",
+        outcome: "succeeded",
+        details: { method: "password", step: "totp_required" },
+      });
+      return { mfa: "totp" };
     }
 
     const session = await createSession(db, user.id, { ttlMs: config.auth.sessionDurationMs });

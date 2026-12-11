@@ -61,4 +61,5 @@ export {
 } from "./session.ts";
 export { registerInitialAdmin, seedFromConfig, seedStatements, type SeedEntry } from "./seed.ts";
 export * from "./passkeys/index.ts";
+export * from "./totp/index.ts";
 export * from "./sso/index.ts";

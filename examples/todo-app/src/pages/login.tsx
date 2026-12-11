@@ -9,6 +9,12 @@ import { Field } from "../components/ui/field.tsx";
 import { Input } from "../components/ui/input.tsx";
 import { api, appBasePath, errorMessageKey } from "../lib/api.ts";
 import { rememberEmail, useSession } from "../lib/session.tsx";
+import {
+  isTotpChallenge,
+  normalizeTotpCodeInput,
+  recoverTotpLogin,
+  verifyTotpLogin,
+} from "../lib/totp.ts";
 
 /** One configured SSO provider as returned by GET /api/auth/sso/providers (D-120). */
 interface SsoProvider {
@@ -59,6 +65,12 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [providers, setProviders] = useState<readonly SsoProvider[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  // True once the server asked for the TOTP second factor; the challenge cookie is HttpOnly.
+  const [mfa, setMfa] = useState(false);
+  const [code, setCode] = useState("");
+  const [recovery, setRecovery] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [mfaErrorKey, setMfaErrorKey] = useState<string | null>(null);
 
   // The provider list is optional decoration: a project without SSO returns an empty list and a
   // failed fetch must never break password sign-in.
@@ -100,17 +112,31 @@ export function LoginPage() {
 
   const errorKey = ssoErrorKey(new URLSearchParams(location.search).get("sso_error"));
 
+  /** Every successful path ends here: the session cookie is what the app reads next. */
+  async function completeLogin(): Promise<void> {
+    rememberEmail(email);
+    await refresh();
+    navigate(targetPath(location.state), { replace: true });
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitting(true);
     try {
-      await api("/api/auth/login", {
+      const response = await api<unknown>("/api/auth/login", {
         method: "POST",
         body: JSON.stringify({ email, password }),
       });
-      rememberEmail(email);
-      await refresh();
-      navigate(targetPath(location.state), { replace: true });
+      // D-20261211: the password verified but a second factor is required. No session cookie
+      // was set, so the page moves to the code step instead of navigating.
+      if (isTotpChallenge(response)) {
+        setMfa(true);
+        setPassword("");
+        setCode("");
+        setRecovery(false);
+        return;
+      }
+      await completeLogin();
     } catch (error) {
       toast.error(t(errorMessageKey(error)));
     } finally {
@@ -118,10 +144,28 @@ export function LoginPage() {
     }
   }
 
+  async function handleVerify(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setMfaErrorKey(null);
+    setVerifying(true);
+    try {
+      const result = recovery ? await recoverTotpLogin(code) : await verifyTotpLogin(code);
+      if (result.status !== "ok") {
+        setMfaErrorKey(
+          result.status === "error" ? result.messageKey : "auth.totp.errors.verification_failed",
+        );
+        return;
+      }
+      await completeLogin();
+    } finally {
+      setVerifying(false);
+    }
+  }
+
   return (
     <AuthShell
-      title={t("auth.login.title")}
-      subtitle={t("auth.login.subtitle")}
+      title={mfa ? t("auth.totp.login_title") : t("auth.login.title")}
+      subtitle={mfa ? t("auth.totp.login_description") : t("auth.login.subtitle")}
       footer={
         <>
           {t("auth.login.footer")}{" "}
@@ -133,47 +177,86 @@ export function LoginPage() {
     >
       <div className="flex flex-col gap-4">
         {errorKey === null ? null : <Alert variant="destructive">{t(errorKey)}</Alert>}
-        <form className="flex flex-col gap-4" onSubmit={(event) => void handleSubmit(event)}>
-          <Field label={t("auth.email")}>
-            <Input
-              type="email"
-              autoComplete="email"
-              autoFocus
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </Field>
-          <Field label={t("auth.password")}>
-            <Input
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </Field>
-          <Button type="submit" disabled={submitting} className="w-full">
-            {t("auth.login.submit")}
-          </Button>
-        </form>
-        {providers.length === 0 ? null : (
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center gap-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              <span className="h-px flex-1 bg-border" />
-              {t("auth.sso.or")}
-              <span className="h-px flex-1 bg-border" />
-            </div>
-            {providers.map((provider) => (
-              <a
-                key={provider.id}
-                href={startHref(provider, location.state)}
-                className={buttonVariants({ variant: "outline" })}
-              >
-                {provider.label}
-              </a>
-            ))}
-          </div>
+        {mfa ? (
+          <form className="flex flex-col gap-4" onSubmit={(event) => void handleVerify(event)}>
+            {mfaErrorKey === null ? null : <Alert variant="destructive">{t(mfaErrorKey)}</Alert>}
+            <Field label={t(recovery ? "auth.totp.recovery_label" : "auth.totp.login_code_label")}>
+              <Input
+                autoFocus
+                autoComplete="one-time-code"
+                inputMode={recovery ? "text" : "numeric"}
+                maxLength={recovery ? 64 : 6}
+                required
+                value={code}
+                onChange={(event) =>
+                  setCode(
+                    recovery
+                      ? event.target.value.toUpperCase()
+                      : normalizeTotpCodeInput(event.target.value),
+                  )
+                }
+              />
+            </Field>
+            <Button type="submit" disabled={verifying || code.length === 0} className="w-full">
+              {recovery ? t("auth.totp.recovery_submit") : t("auth.totp.login_verify")}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setRecovery(!recovery);
+                setCode("");
+                setMfaErrorKey(null);
+              }}
+            >
+              {recovery ? t("auth.totp.login_back") : t("auth.totp.login_recovery")}
+            </Button>
+          </form>
+        ) : (
+          <>
+            <form className="flex flex-col gap-4" onSubmit={(event) => void handleSubmit(event)}>
+              <Field label={t("auth.email")}>
+                <Input
+                  type="email"
+                  autoComplete="email"
+                  autoFocus
+                  required
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                />
+              </Field>
+              <Field label={t("auth.password")}>
+                <Input
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+              </Field>
+              <Button type="submit" disabled={submitting} className="w-full">
+                {t("auth.login.submit")}
+              </Button>
+            </form>
+            {providers.length === 0 ? null : (
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  <span className="h-px flex-1 bg-border" />
+                  {t("auth.sso.or")}
+                  <span className="h-px flex-1 bg-border" />
+                </div>
+                {providers.map((provider) => (
+                  <a
+                    key={provider.id}
+                    href={startHref(provider, location.state)}
+                    className={buttonVariants({ variant: "outline" })}
+                  >
+                    {provider.label}
+                  </a>
+                ))}
+              </div>
+            )}
+          </>
         )}
       </div>
     </AuthShell>

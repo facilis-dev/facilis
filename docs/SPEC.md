@@ -1,11 +1,24 @@
 # 📘 Facilis — Full Specification
 
-**Version:** 1.54 (passkey enforcement and emailed recovery, D-20261207-passkey-enforcement-and-email-recovery)
+**Version:** 1.55 (TOTP second factor for password logins, D-20261211-totp-is-the-second-factor-for-password-logins-a-passkey-is-enough)
 **Status:** Phases 0–4 are complete and verified (headless suites + the browser harness, `pnpm ide:smoke`); Phase 5 is retired (D-131) and Phase 6 (polish + demo) is in progress; Phase 7+ is the post-MVP backlog. The current state is in [`STATUS.md`](./STATUS.md); the phase table is §12.
 **Purpose:** Single source of truth for development
 
 **Changelog:**
 
+- v1.55 — TOTP is the second factor for password logins
+  (D-20261211-totp-is-the-second-factor-for-password-logins-a-passkey-is-enough). `auth.totp`
+  (default disabled; the starter template enables it) adds the framework-owned
+  `/api/auth/totp/**` namespace (`/enroll/start`, `/enroll/confirm`, `/disable`, `/verify`,
+  `/recover`, `/status`), the RLS-scoped `auth_totp_credentials`, `auth_totp_recovery_codes`
+  and `auth_totp_challenges` tables, and RFC 6238 verification (HMAC-SHA1, 6 digits, 30 s step,
+  ±1 step). A password login for an account with a confirmed credential answers `{ mfa: "totp" }`
+  and a 5-minute single-use challenge instead of a session; a passkey login is never challenged
+  and SSO delegates MFA to the IdP. `enforcement: "required"` refuses a password login for an
+  account without a confirmed credential with `totp_enrollment_required` (403). Recovery codes
+  are ten single-use SHA-256 hashes, returned once at confirmation. Each accepted code claims
+  its step in `auth_totp_credentials.last_used_step` (confirmation included), so an observed code
+  cannot be replayed on a fresh challenge. §4.2/§5.3/§7.1 follow.
 - v1.54 — Passkey enforcement and emailed recovery (D-20261207). `auth.passkeys.enforcement`
   ("off" | "enrolled" | "all") widens the password gate: "enrolled" refuses the password for an
   account that has a credential, "all" refuses it for everyone (such a deployment must provide an
@@ -538,8 +551,9 @@ User chat ──→ AI (BYO key) ──→ AIResponse (JSON)
 <project>/
 ├── server/                       Nitro server root (serverDir)
 │   └── routes/api/
-│       ├── auth/                 register, login, logout, session; /api/auth/sso/** (D-120) and
-│       │                         /api/auth/passkey/** (D-20261206/D-20261207) are framework-owned
+│       ├── auth/                 register, login, logout, session; /api/auth/sso/** (D-120),
+│       │                         /api/auth/passkey/** (D-20261206/D-20261207) and
+│       │                         /api/auth/totp/** (D-20261211) are framework-owned
 │       ├── files/                [id].get — token-only download proxy (D-116)
 │       ├── jobs/                 index.post, [id].get/delete (D-107)
 │       └── todos/                index.get/post, [id].patch/delete,
@@ -846,6 +860,7 @@ Exports:
 - Login/logout/register route blueprints (optional to install)
 - Role-assignment API blueprint (`POST /api/users/:id/roles`)
 - Single sign-on (D-120): `ssoProviderList()` (the public provider list), the start/callback orchestration for OIDC/OAuth2/SAML, the `auth_identities` and `auth_sso_states` tables, and the framework-owned routes `GET /api/auth/sso/providers`, `GET /api/auth/sso/:provider/start` and `GET|POST /api/auth/sso/:provider/callback` (implemented by `@facilis.dev/nitro`)
+- TOTP second factor (D-20261211-totp-is-the-second-factor-for-password-logins): the RFC 6238 primitives (base32 secret, HOTP/TOTP code, ±1-step verification, `otpauth://` URI, recovery-code generation and SHA-256 hashing), `startTotpEnrollment()`, `confirmTotpEnrollment()`, `disableTotp()`, `totpStatus()`, `totpLoginGate(config, hasConfirmed)`, `beginTotpChallenge()`, `verifyTotpLogin()`, `recoverWithRecoveryCode()`, the `auth_totp_credentials`, `auth_totp_recovery_codes` and `auth_totp_challenges` tables, and the framework-owned `/api/auth/totp/**` namespace (implemented by `@facilis.dev/nitro`). Only a password login is challenged: a passkey session never is, and an SSO login delegates MFA to the IdP. Disabling requires the current password and is refused for a passkey-only account (`totp_passkey_only`).
 - Passkeys (D-20261206, D-20261207): `resolvePasskeyRelyingParty()`, `createPasskeyRegistrationOptions()`, `verifyPasskeyRegistration()`, `createPasskeyAuthenticationOptions()`, `verifyPasskeyAuthentication()`, `listPasskeys()`, `renamePasskey()`, `removePasskey()`, `enablePasskeyOnly()`, `disablePasskeyOnly()`, `startPasskeyRecovery()`, `completePasskeyRecovery()`, `countPasskeyCredentials()`, `issueRecoveryEmailToken()`, `startEmailPasskeyRecovery()`, `passwordLoginAllowed(user, policy)`, the `auth_passkeys`, `auth_passkey_challenges`, `auth_passkey_recovery_codes` and `auth_passkey_recovery_tokens` tables, and the framework-owned `/api/auth/passkey/**` namespace (implemented by `@facilis.dev/nitro`). WebAuthn verification uses `@simplewebauthn/server`; attestation is `none`. The SSO callback refuses a passkey-only account with `sso_passkey_required`, and under `enforcement` it refuses every account with a credential ("enrolled") or every account ("all"). Email recovery is opt-in, single-use and delivered through the D-156 webhook.
 
 **Auth tables (from `@facilis.dev/auth/db`):**
@@ -954,6 +969,15 @@ export const authPasskeys = pgTable("auth_passkeys", { /* id, user_id, credentia
 export const authPasskeyChallenges = pgTable("auth_passkey_challenges", { /* id, user_id, purpose, challenge, created_at, expires_at, tenant_id */ })
 export const authPasskeyRecoveryCodes = pgTable("auth_passkey_recovery_codes", { /* id, user_id, created_at, used_at, tenant_id */ })
 export const authPasskeyRecoveryTokens = pgTable("auth_passkey_recovery_tokens", { /* id (sha256 of the link token), user_id, created_at, expires_at, used_at, tenant_id */ })
+
+// TOTP second factor (D-20261211). One credential row per account (the secret is base32 and
+// unusable until confirmed_at; last_used_step claims the step of the last accepted code, so a
+// code cannot be replayed on a fresh challenge), ten single-use recovery-code hashes, and a
+// single-use challenge row keyed by sha256(random) with the random only in an HttpOnly cookie.
+// All three are RLS-scoped like auth_passkeys.
+export const authTotpCredentials = pgTable("auth_totp_credentials", { /* user_id (PK, FK users), secret, confirmed_at, last_used_step, created_at, tenant_id */ })
+export const authTotpRecoveryCodes = pgTable("auth_totp_recovery_codes", { /* id, user_id, code_hash, used_at, created_at, tenant_id */ })
+export const authTotpChallenges = pgTable("auth_totp_challenges", { /* id (sha256 of the cookie random), user_id, expires_at (5-min TTL), consumed_at, created_at, tenant_id */ })
 ```
 
 **Critical:** the `role_permissions` table is a **projection** of `facilis.config.ts`. It is seeded by the release artifact's seed statements and never written at runtime (D-158); applying the artifact is the operator's job (D-204).
@@ -1087,7 +1111,7 @@ module applies the declared-surface allowlist to project `handlers`, `scannedHan
 `modules` and `tasks`: an undeclared project file is removed, so it cannot be mounted or executed
 at boot (D-226); the same filter is reapplied when Nitro rescans in dev.
 
-When `auth.sso.providers` is non-empty, the module also registers one handler for `/api/auth/sso/**` (D-120) in dev and production alike. When `auth.passkeys.enabled` is true, it registers one handler for `/api/auth/passkey/**` (D-20261206/D-20261207): registration and login options/verification, credential management, passkey-only activation, recovery codes and (when `emailRecovery` is on) the emailed recovery link, plus the public `GET /config` policy slice. The handlers are normal `defineAuthorizedHandler` routes with `permission: []`; the passkey handler answers `404` when the feature is disabled. The handler is a normal `defineAuthorizedHandler` with `permission: []`: it lists the public providers, starts a login (302 to the IdP) and completes the callback (302 back to `redirectTo`). SAML's ACS POST body is parsed and Zod-validated inside the handler, and `@node-saml/node-saml` is imported lazily so projects without SAML never load it.
+When `auth.sso.providers` is non-empty, the module also registers one handler for `/api/auth/sso/**` (D-120) in dev and production alike. When `auth.passkeys.enabled` is true, it registers one handler for `/api/auth/passkey/**` (D-20261206/D-20261207): registration and login options/verification, credential management, passkey-only activation, recovery codes and (when `emailRecovery` is on) the emailed recovery link, plus the public `GET /config` policy slice. The handlers are normal `defineAuthorizedHandler` routes with `permission: []`; the passkey handler answers `404` when the feature is disabled. When `auth.totp.enabled` is true it registers one handler for `/api/auth/totp/**` (D-20261211): enrollment (`/enroll/start`, `/enroll/confirm`), `/status`, `/disable`, and the two anonymous challenge steps `/verify` and `/recover` (5 requests/minute per path, 5-minute challenge cookie scoped to the namespace). That handler also answers `404` when the feature is disabled. The handler is a normal `defineAuthorizedHandler` with `permission: []`: it lists the public providers, starts a login (302 to the IdP) and completes the callback (302 back to `redirectTo`). SAML's ACS POST body is parsed and Zod-validated inside the handler, and `@node-saml/node-saml` is imported lazily so projects without SAML never load it.
 
 **Registration in the starter's `vite.config.ts`:**
 
@@ -1549,6 +1573,12 @@ interface FacilisConfig {
       origins: string[]                  // extra accepted origins (preview, staging); default []
       enforcement: "off" | "enrolled" | "all" // who must sign in with a passkey; default "off"
       emailRecovery: boolean             // single-use emailed link; default false; needs the D-156 webhook
+    }
+    totp: {                              // D-20261211; every key has a default
+      enabled: boolean                   // expose /api/auth/totp/**; default false (starter: true)
+      enforcement: "off" | "required"    // "required" refuses a password login for an account
+                                         // without a confirmed credential (403
+                                         // totp_enrollment_required); default "off"
     }
     verification: {                      // D-156; every key has a default
       enabled: boolean                   // blueprint login requires a verified email; default false

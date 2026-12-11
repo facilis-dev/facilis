@@ -36,6 +36,11 @@ import {
   type FacilisPasskeysConfigInput,
 } from "./passkeys-config.ts";
 import {
+  totpConfigSchema,
+  type FacilisTotpConfig,
+  type FacilisTotpConfigInput,
+} from "./totp-config.ts";
+import {
   facilisEmailVerificationConfigSchema,
   type FacilisEmailVerificationConfig,
   type FacilisEmailVerificationConfigInput,
@@ -97,6 +102,8 @@ export interface FacilisAuthConfig {
   readonly apiClients: FacilisApiClientsConfig;
   /** WebAuthn first-factor credentials (D-20261206-passkey-authentication); off by default. */
   readonly passkeys: FacilisPasskeysConfig;
+  /** TOTP second factor for password logins (D-20261211-totp-is-the-second-factor); off by default. */
+  readonly totp: FacilisTotpConfig;
 }
 
 /**
@@ -161,6 +168,8 @@ export interface FacilisConfigInput {
     readonly apiClients?: FacilisApiClientsConfigInput;
     /** WebAuthn passkeys (D-20261206-passkey-authentication); every key has a default. */
     readonly passkeys?: FacilisPasskeysConfigInput;
+    /** TOTP second factor for password logins (D-20261211); every key has a default. */
+    readonly totp?: FacilisTotpConfigInput;
   };
   /** Background-job queue settings; every key has a default (D-107). */
   readonly jobs?: FacilisJobsConfigInput;
@@ -233,6 +242,7 @@ const authSchema = z.strictObject({
   verification: facilisEmailVerificationConfigSchema,
   apiClients: apiClientsSchema,
   passkeys: passkeysConfigSchema,
+  totp: totpConfigSchema,
 });
 
 const baseConfigSchema = z.strictObject({

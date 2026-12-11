@@ -18,6 +18,7 @@ import {
   SSO_ROUTE,
   TELEMETRY_TRACES_ROUTE,
   TOKEN_ROUTE,
+  TOTP_ROUTE,
 } from "./constants.ts";
 import {
   VIRTUAL_CONFIG_ID,
@@ -62,10 +63,7 @@ export function createFacilisNitroModule(): NitroModule {
 
 export const facilisNitroModule: NitroModule = createFacilisNitroModule();
 
-/**
- * SPEC Appendix C uses the `~` alias for project imports in server routes; Nitro must
- * resolve it too or route files would only work on the client.
- */
+/** SPEC Appendix C's `~` alias: Nitro must resolve it too, or routes work only on the client. */
 function registerProjectAlias(nitro: Nitro, rootDir: string): void {
   nitro.options.alias ??= {};
   if (nitro.options.alias["~"] === undefined) {
@@ -263,8 +261,9 @@ function registerRuntimeHandlers(nitro: Nitro): void {
   // configured every path answers not_found, so the handler exists unconditionally and the
   // app never ships its own copy. It is reserved to the framework (SPEC §5.3).
   add(SSO_ROUTE, routeFile("sso.ts"));
-  // Passkey namespace: framework auth in every environment, not_found when disabled.
+  // Passkey and TOTP namespaces: framework auth in every environment, not_found when disabled.
   add(PASSKEY_ROUTE, routeFile("passkey.ts"));
+  add(TOTP_ROUTE, routeFile("totp.ts")); // D-20261211.
   // The token endpoint is framework auth in every environment (v3a): with apiClients disabled
   // it answers not_found, so the app never ships its own copy (reserved to the framework).
   add(TOKEN_ROUTE, routeFile("token.post.ts"));

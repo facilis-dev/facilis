@@ -2,14 +2,17 @@ import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { defineAuthorizedHandler, fail } from "@facilis.dev/core";
 import {
+  beginTotpChallenge,
   countPasskeyCredentials,
   createSession,
+  hasConfirmedTotp,
   normalizeEmail,
   passwordLoginAllowed,
+  totpLoginGate,
   users,
   verifyPassword,
 } from "@facilis.dev/auth";
-import { setSessionCookie } from "@facilis.dev/nitro/session";
+import { setSessionCookie, setTotpChallengeCookie } from "@facilis.dev/nitro/session";
 import config from "~/facilis.config";
 
 // A valid PBKDF2 hash of a throwaway password (600k iterations, D-148). The route verifies it
@@ -29,24 +32,44 @@ function passkeyRequired(): Response {
   });
 }
 
+/**
+ * 403 when auth.totp.enforcement is "required" and the account never enrolled: a stable code,
+ * like the passkey gate above, so the client can offer enrollment instead of a session.
+ */
+function totpEnrollmentRequired(): Response {
+  return new Response(JSON.stringify({ code: "totp_enrollment_required" }), {
+    status: 403,
+    headers: { "content-type": "application/json; charset=utf-8" },
+  });
+}
+
 export default defineAuthorizedHandler(
   {
     permission: [],
     // Canonical form before the lookup: one account per email, regardless of case (D-150).
     body: z.object({ email: z.email().transform(normalizeEmail), password: z.string().min(1) }),
-    dbTables: ["users", "sessions", "auth_passkeys"],
+    dbTables: [
+      "users",
+      "sessions",
+      "auth_passkeys",
+      "auth_totp_credentials",
+      "auth_totp_challenges",
+    ],
     dbColumns: [
       "users.email",
       "users.isService",
       "users.passkeyOnly",
       "sessions.userId",
       "auth_passkeys.userId",
+      "auth_totp_credentials.userId",
+      "auth_totp_credentials.confirmedAt",
+      "auth_totp_challenges.userId",
     ],
     // Brute force is throttled per client before the PBKDF2 comparison (SEC-04, D-152).
     rateLimit: { maxRequests: 10, windowMs: 60_000 },
     description: "Log in and start a session.",
   },
-  async (event, { body, db, log }) => {
+  async (event, { body, db, log, system }) => {
     const [user] = await db
       .select({
         id: users.id,
@@ -82,6 +105,33 @@ export default defineAuthorizedHandler(
     if (!passwordLoginAllowed(user, { enforcement: passkeyPolicy, credentialCount })) {
       log.audit({ operation: "auth:login", outcome: "failed", errorCode: "passkey_required" });
       return passkeyRequired();
+    }
+
+    // TOTP second factor (D-20261211): only this password path is challenged. A confirmed
+    // credential always asks for the code; the "required" policy additionally refuses an
+    // account that never enrolled. A passkey login never reaches this route, and SSO delegates
+    // MFA to the IdP, so neither consults the gate. The challenge write runs in the audited
+    // system elevation because there is no session yet.
+    const totp = config.auth.totp;
+    const gate = totpLoginGate(totp, await hasConfirmedTotp(db, user.id));
+    if (gate.action === "enrollment_required") {
+      log.audit({
+        operation: "auth:login",
+        outcome: "failed",
+        errorCode: "totp_enrollment_required",
+      });
+      return totpEnrollmentRequired();
+    }
+    if (gate.action === "challenge") {
+      const challengeId = await beginTotpChallenge({ config: totp, db, system }, user.id);
+      setTotpChallengeCookie(event, challengeId);
+      // The password factor succeeded; the login stays unfinished until the code verifies.
+      log.audit({
+        operation: "auth:login",
+        outcome: "succeeded",
+        details: { method: "password", step: "totp_required" },
+      });
+      return { mfa: "totp" };
     }
 
     const session = await createSession(db, user.id, { ttlMs: config.auth.sessionDurationMs });

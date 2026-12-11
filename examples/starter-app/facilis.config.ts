@@ -29,6 +29,13 @@ export default defineConfig({
       enforcement: "enrolled",
       emailRecovery: true,
     },
+    // TOTP is the second factor for password logins (D-20261211): a passkey login is already
+    // two factors, so it is never challenged. "off" keeps enrollment opt-in per user; a
+    // deployment that wants every password account enrolled sets enforcement: "required".
+    totp: {
+      enabled: true,
+      enforcement: "off",
+    },
   },
   // Operator logging (D-119): entries are JSON Lines files under <project>/.facilis/logs in
   // development and stdout in production; the sink itself is environment-owned.

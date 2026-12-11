@@ -30,9 +30,10 @@ logins* — it puts a phishing-able step in front of a phishing-resistant login.
 SAML* — rare in deployments, and it turns the ACS into an endpoint for assertions nobody
 requested.
 
-**Consequences.** O-020 is rescoped to the TOTP implementation and stays open until it lands. A
-dedicated credential table (secret, enrollment state, recovery-code hashes) is required — a
-provider flag cannot model it. SSO behaviour is unchanged.
+**Consequences.** O-020 is resolved by this implementation: `auth_totp_credentials`,
+`auth_totp_recovery_codes` and `auth_totp_challenges` model the secret, the enrollment state and
+the one-time codes, and the framework-owned `/api/auth/totp/**` namespace serves enrollment, the
+password-login step and recovery. SSO behaviour is unchanged.
 
-**Verification.** Pending implementation (follow-up): enrollment/challenge/recovery tests, a
-passkey-session test proving no TOTP step, and `SSO.md` updated to say MFA stays with the IdP.
+**Verification.** RFC 4226/6238 vectors, enrollment/challenge/recovery tests, a passkey-session
+test proving no TOTP step, and `SSO.md` (already states that MFA stays with the IdP).
