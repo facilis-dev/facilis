@@ -705,13 +705,13 @@ export class IdeController {
     // stay on OPFS and are replayed on first read, so a tab carries no cache it never uses.
     // Persistence goes through the mirror lane (D-188): one journal fsync per drain.
     await dropDepCacheIfAsked();
-    this.bridge.boot(
-      bootFlag("deferRestoreRoots"),
-      readNetRelayParam(),
-      this.snap.recentProjects.map((p) => p.rootPath),
-      bootFlag("deferCacheFiles"),
-      bootFlag("mirrorLane"),
-    );
+    // Upstream moved the levers into BootOptions; `-deferRestoreRoots` now really turns it off.
+    const roots = this.snap.recentProjects.map((p) => p.rootPath);
+    this.bridge.boot(true, readNetRelayParam(), bootFlag("depCache"), {
+      deferRestoreRoots: bootFlag("deferRestoreRoots") ? roots : undefined,
+      deferCacheFiles: bootFlag("deferCacheFiles"),
+      mirrorLane: bootFlag("mirrorLane"),
+    });
   }
 
   /**

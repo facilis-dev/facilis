@@ -501,8 +501,8 @@ User chat ──→ AI (BYO key) ──→ AIResponse (JSON)
 │
 ├── vendor/
 │   └── vivari/               our Vivari fork (kele23/vivari) — git SUBMODULE pinned to facilis/main
-│                             (upstream v1.3.11 + 23 fork commits, gitlink 23c9fcf; MIT,
-│                             never edited here; D-030)
+│                             (upstream v1.14.0 + the fork's notes, gitlink
+│                             c1a3d74; MIT, never edited here; D-030)
 │       ├── packages/         core, kernel-host, runtime, protocol, vfs, codec, crypto, …
 │       ├── scripts/          in-browser npm/pnpm vendoring harnesses
 │       └── README.md         (in vendor/) provenance, patch set and submodule update recipe

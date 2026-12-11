@@ -5,16 +5,17 @@
 [maitrungduc1410/vivari](https://github.com/maitrungduc1410/vivari)), pinned in `.gitmodules`
 (`branch = facilis/main`; the pin itself is the gitlink commit, so a checkout is reproducible).
 
-Why a fork and not the upstream tag (D-030): upstream defects the IDE depends on are fixed in
-`facilis/main` — see the fork's `FORK.md`. Pinning the fork means
-the product, CI and the smoke harness all execute the code this repo asserts, instead of an
-unpatched upstream release. The **worktree is never edited**: every change is a commit on a
-branch in the fork, so `git -C vendor/vivari status` stays clean by construction, and each fix
-is also its own branch to propose upstream as a PR.
+Why a fork and not the upstream tag (D-030): the IDE's kernel ships from `facilis/main`, the branch
+this repository pins, and that branch is a **pure mirror** — `master` is `upstream/master` commit
+for commit and `facilis/main` adds only the fork's `FORK.md` (its policy: a fork change is an
+upstream PR, or it does not exist). Pinning the fork means the product, CI and the smoke harness all
+execute the code this repo asserts, and the `backup/facilis-main-*` refs keep a previous pin's tip
+reachable for a rollback. The **worktree is never edited**: a bump moves the gitlink to a fork
+commit, so `git -C vendor/vivari status` stays clean by construction.
 
 | Piece | Where |
 |---|---|
-| Our fork | `https://github.com/kele23/vivari` — `master` mirrors upstream, `facilis/main` is what we pin |
+| Our fork | `https://github.com/kele23/vivari` — `master` mirrors upstream, `facilis/main` is `master` + the fork's notes and is what we pin |
 | Upstream releases | second remote `upstream` in the same clone: `git -C vendor/vivari fetch upstream --tags` |
 | Branch map + workflow | `vendor/vivari/FORK.md` (in the fork) + this file |
 | Facilis code that uses it | `packages/` (`@facilis.dev/*`) and `ide/` (fork of upstream `packages/studio`) |
@@ -30,8 +31,10 @@ Without it, `vendor/vivari/` is empty and the IDE cannot typecheck or build (its
 
 ## Update the engine
 
-1. In the fork: rebase the `fix/*` branches onto the new upstream tag, force-push
-   `facilis/main`.
+1. In the fork: `git fetch upstream --tags && git checkout master && git merge --ff-only
+   upstream/master`, then `git checkout facilis/main && git reset --hard master` and re-commit its
+   `FORK.md`, then push both. Nothing is merged downstream: the fork carries no code of its own, so
+   `facilis/main` is always `master` plus that file (the fork's `FORK.md` policy).
 2. Here:
 
 ```bash
@@ -78,6 +81,49 @@ gates ignore `vendor/` entirely.
 4. From the repo root: `pnpm lint && pnpm typecheck && pnpm test && pnpm build` (rebuild the
    Wasm first with `pnpm ide:wasm` if the fork touched a Rust crate).
 5. Update the pinned commit here and in `ide/README.md`.
+
+## Verification (2026-12-10, pin `c1a3d74` / `facilis/main` = upstream v1.14.0 + the fork's notes)
+
+The pin moves from `23c9fcf` (`v1.3.11-23`) to `c1a3d74` (`v1.14.0-1-gc1a3d74`): 106 commits and
+twelve upstream releases (v1.4.0 … v1.14.0). The fork was realigned around upstream for the last
+time: `master` is now `upstream/master` commit for commit and `facilis/main` adds only its
+`FORK.md`, so there is no downstream delta left to carry. The scoped boot restore (#100), the OPFS
+mirror lane (#101), the debugger's SSR eval seam (#102) and the host-Node note (#103) are upstream
+releases now. So is the `.env` fix the IDE reported as issue #7: #91 (v1.13.0) gives
+`node:util.parseEnv` its binding, adds `process.loadEnvFile()` and makes `node --env-file` use the
+same parser, so a project `.env` no longer kills the dev server (D-20261206 / O-022).
+
+Two things changed downstream in the window:
+
+- **`ide/public/sw.js`**: two upstream commits touch it. `dec672e` keeps a 3xx `Location` that points
+  at the guest's own root inside `/preview/<port>`; #99 (`79a6014`) gives the guest server the
+  `Origin` a browser would send it, so a POST from the preview's own page is no longer refused as
+  cross-site. The file was merged three-way so D-132's persisted routing, D-227's capped timeout and
+  D-230's session replay stay.
+- **`ide/src/vv/controller.ts`**: `deferRestoreRoots`/`deferCacheFiles`/`mirrorLane` moved into
+  `BootOptions` (the fourth `boot()` argument) and the third is now `depCache`; a positional upgrade
+  would have passed the project roots as the dependency-cache flag. The one-line fix also makes
+  `?boot=-deferRestoreRoots` actually disable the deferral.
+
+`v1.14.0` also fixes creating a name inside a deferred project that has not been opened yet
+(`2593192`: a write, `O_CREAT`/`O_TRUNC`, a non-recursive `mkdir`, `symlink`, `link`, and a rename
+onto a deferred directory). The IDE's scoped restore boots with Home's roots deferred, so that path
+is its normal state, not an edge case.
+
+No Rust crate changed between the pins (`packages/{vfs,codec,crypto}` are identical), so the Wasm
+artifacts are the ones the pin builds.
+
+| Check | Result |
+|---|---|
+| `git submodule status` | clean at `c1a3d74…` (`v1.14.0-1-gc1a3d74`), no worktree edits |
+| `pnpm lint` | 0 errors / 492 pre-existing warnings; `check-file-length` OK (1408 files, 7 baseline entries); theme gate OK; 250 decisions |
+| `pnpm typecheck` | 24/24 tasks |
+| `pnpm test` | 24/24 tasks; the IDE suite run uncached: 309 files passed / 1 skipped, 2465 tests passed / 1 skipped |
+| `pnpm build` | 15/15 tasks |
+| `pnpm ide:smoke --only facilis` | **PASSED**: 33 checks, 0 failures; kernel online, project created, the preview painted in 85.4 s, health/manifest/OpenAPI/401/session/db checks green, no page or console errors, no failed requests |
+| `node --check ide/public/sw.js` | OK; the diff to the new upstream `sw.js` is the documented patch set only |
+| upstream SW spikes | routing 63, multitab 50, isolation-policy 38 and nested-tunnel 17 checks pass against the IDE copy |
+| `.env` | `packages/runtime/node/**` is unchanged between the two pins, so the previous end-to-end proof (a project `.env` boots the dev server) still holds |
 
 ## Verification (2026-12-04, pin `23c9fcf` / `facilis/main` = upstream v1.3.11 + 23 fork commits)
 
