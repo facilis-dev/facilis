@@ -60,9 +60,13 @@ const FULL_CONFIG: FacilisConfig = {
     maxConcurrent: 3,
     maxAttempts: 2,
     retryDelayMs: 500,
+    retryMaxDelayMs: 10_000,
     timeoutMs: 5000,
     pollIntervalMs: 500,
     persist: false,
+    retentionDays: 7,
+    retentionMaxRows: 50,
+    retentionSweepMs: 60_000,
   },
   workflows: { tickIntervalMs: 750, persist: false, defaultTaskTtlMs: 60_000 },
   storage: {
@@ -132,14 +136,19 @@ describe("defineConfig", () => {
       tokenTtlMs: 3_600_000,
       rateLimit: { windowMs: 60_000, maxRequests: 30 },
     });
-    // The queue is safe by default: two slots, no retry, persisted (D-107).
+    // The queue is safe by default: two slots, no retry, persisted (D-107), and the queue
+    // prunes itself after 30 days / 1000 rows per table (D-20261211).
     expect(config.jobs).toEqual({
       maxConcurrent: 2,
       maxAttempts: 1,
       retryDelayMs: 5000,
+      retryMaxDelayMs: 300_000,
       timeoutMs: 30_000,
       pollIntervalMs: 1000,
       persist: true,
+      retentionDays: 30,
+      retentionMaxRows: 1000,
+      retentionSweepMs: 3_600_000,
     });
     // Uploads are safe by default in dev: local driver, 10 MiB, five-minute tokens.
     expect(config.storage).toEqual(DEFAULT_STORAGE_CONFIG);
@@ -240,6 +249,30 @@ describe("defineConfig", () => {
         jobs: { concurrency: 2 } as unknown as FacilisConfig["jobs"],
       }),
     ).toThrow(/Unrecognized key/);
+  });
+
+  it("accepts 0 as the off switch of each retention dimension", () => {
+    // 0 is meaningful, not a missing value: it disables that dimension (both 0 = no sweep).
+    const off = defineConfig({
+      auth: SPEC_AUTH,
+      jobs: { retentionDays: 0, retentionMaxRows: 0 },
+    });
+    expect(off.jobs.retentionDays).toBe(0);
+    expect(off.jobs.retentionMaxRows).toBe(0);
+    expect(off.jobs.retentionSweepMs).toBe(3_600_000);
+  });
+
+  it("rejects a negative retention window and a sub-second sweep", () => {
+    expect(() => defineConfig({ auth: SPEC_AUTH, jobs: { retentionDays: -1 } })).toThrow(
+      /retentionDays/,
+    );
+    expect(() => defineConfig({ auth: SPEC_AUTH, jobs: { retentionMaxRows: -5 } })).toThrow(
+      /retentionMaxRows/,
+    );
+    // A sweep under a second would query three tables in a loop for no benefit.
+    expect(() => defineConfig({ auth: SPEC_AUTH, jobs: { retentionSweepMs: 999 } })).toThrow(
+      /retentionSweepMs/,
+    );
   });
 
   it("parses the storage encryption switch and rejects unknown storage keys", () => {

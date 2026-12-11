@@ -17,9 +17,11 @@ import type {
   JobOutcome,
   JobStore,
   NewStoredJob,
+  PruneOptions,
   StoredJob,
   StoredJobListOptions,
 } from "./contracts.ts";
+import { pruneFinishedRows } from "./db-store-prune.ts";
 import { completionValues, toJobStatus, toStoredJob } from "./row-mapping.ts";
 
 /** Recovery marker; the memory store writes the same phrase so a fallback is indistinguishable. */
@@ -247,6 +249,11 @@ export function createDbJobStore(options: {
         for (const row of rows) counts[toJobStatus(row.status)] = Number(row.total);
         return counts;
       });
+    },
+
+    /** Retention (docs/JOBS.md §10) runs in the same policy scope as the rest of the store. */
+    prune(window: PruneOptions): Promise<number> {
+      return run((tx) => pruneFinishedRows(tx, window));
     },
 
     close(): Promise<void> {

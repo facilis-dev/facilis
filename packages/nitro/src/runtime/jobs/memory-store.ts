@@ -3,6 +3,7 @@ import type {
   JobOutcome,
   JobStore,
   NewStoredJob,
+  PruneOptions,
   StoredJob,
   StoredJobListOptions,
 } from "./contracts.ts";
@@ -36,6 +37,16 @@ function matchesStatus(status: JobStatus, filter: StoredJobListOptions["status"]
 
 /** Nothing to release: the map is garbage-collected with the store. */
 async function closeStore(): Promise<void> {}
+
+/** Retention only ever deletes history, exactly like the SQL prune (docs/JOBS.md §10). */
+function isFinished(status: JobStatus): boolean {
+  return status === "succeeded" || status === "failed" || status === "cancelled";
+}
+
+/** Age of a finished row: the same column the SQL prune orders by. */
+function finishedAtMs(job: StoredJob): number {
+  return (job.finishedAt ?? job.createdAt).getTime();
+}
 
 /**
  * The in-memory queue: used when `jobs.persist` is false, or when the project has not
@@ -193,6 +204,31 @@ export function createMemoryJobStore(): JobStore {
     return recovered;
   }
 
+  async function prune(options: PruneOptions): Promise<number> {
+    let removed = 0;
+    if (options.finishedBefore !== undefined) {
+      const cutoff = options.finishedBefore.getTime();
+      // Ids first: the map is not mutated while it is being iterated.
+      const expired = [...rows.values()]
+        .filter(({ job }) => isFinished(job.status) && finishedAtMs(job) < cutoff)
+        .map(({ job }) => job.id);
+      for (const id of expired) rows.delete(id);
+      removed += expired.length;
+    }
+    if (options.keepRows !== undefined && options.keepRows > 0) {
+      // Newest first, with the insertion order as the tie-break: the in-memory twin of the
+      // id list the SQL prune deletes.
+      const surplus = [...rows.values()]
+        .filter(({ job }) => isFinished(job.status))
+        .toSorted((a, b) => finishedAtMs(b.job) - finishedAtMs(a.job) || b.seq - a.seq)
+        .slice(options.keepRows)
+        .map(({ job }) => job.id);
+      for (const id of surplus) rows.delete(id);
+      removed += surplus.length;
+    }
+    return removed;
+  }
+
   async function counts(): Promise<JobCounts> {
     const tally: Record<JobStatus, number> = {
       queued: 0,
@@ -217,6 +253,7 @@ export function createMemoryJobStore(): JobStore {
     cancelQueued,
     recoverInterrupted,
     counts,
+    prune,
     close: closeStore,
   };
 }

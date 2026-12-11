@@ -7,6 +7,7 @@ import { buildJobRegistry } from "./definitions.ts";
 import { createJobEngine } from "./engine.ts";
 import { createSystemJobExecutor } from "./executor.ts";
 import { createMemoryJobStore } from "./memory-store.ts";
+import { createRetentionSweeper } from "./retention.ts";
 import { createJobsApi, type JobsRuntime } from "./runtime.ts";
 
 export interface BootJobsOptions {
@@ -35,6 +36,14 @@ export async function bootJobs(options: BootJobsOptions): Promise<JobsRuntime | 
     // One warning per failing context is enough: a broken store would otherwise flood the
     // manifest on every tick.
     const reportedErrors = new Set<string>();
+    const report = (error: unknown, context: string): void => {
+      if (reportedErrors.has(context)) return;
+      reportedErrors.add(context);
+      warnings.push({
+        code: "jobs_runtime_error",
+        message: `Background-job scheduler error (${context}): ${describe(error)}`,
+      });
+    };
     const engine = createJobEngine({
       definitions: registry.definitions,
       store,
@@ -42,26 +51,30 @@ export async function bootJobs(options: BootJobsOptions): Promise<JobsRuntime | 
         maxConcurrent: jobsConfig.maxConcurrent,
         maxAttempts: jobsConfig.maxAttempts,
         retryDelayMs: jobsConfig.retryDelayMs,
+        retryMaxDelayMs: jobsConfig.retryMaxDelayMs,
         timeoutMs: jobsConfig.timeoutMs,
         pollIntervalMs: jobsConfig.pollIntervalMs,
       },
       executor: createSystemJobExecutor(db),
-      onError: (error, context) => {
-        if (reportedErrors.has(context)) return;
-        reportedErrors.add(context);
-        warnings.push({
-          code: "jobs_runtime_error",
-          message: `Background-job scheduler error (${context}): ${describe(error)}`,
-        });
-      },
+      onError: report,
     });
+    // Retention is started and stopped with the engine, but never gates a queue operation.
+    const retention = createRetentionSweeper({ store, config: jobsConfig, onError: report });
 
     const runtime: JobsRuntime = {
       api: createJobsApi(engine, jobsConfig.maxConcurrent),
       engine,
       definitions: registry.definitions,
-      start: () => engine.start(),
-      stop: () => engine.stop(),
+      start: async () => {
+        // Recovery runs first: a row left "running" by a crash is settled before retention
+        // looks at terminal rows, so the sweep never races a recovery.
+        await engine.start();
+        await retention.start();
+      },
+      stop: async () => {
+        retention.stop();
+        await engine.stop();
+      },
     };
     await runtime.start();
     return runtime;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defineWorkflow, DEFAULT_WORKFLOWS_CONFIG } from "@facilis.dev/core";
+import { DEFAULT_JOBS_CONFIG, defineWorkflow, DEFAULT_WORKFLOWS_CONFIG } from "@facilis.dev/core";
 import type { ManifestWarning, WorkflowDefinition } from "@facilis.dev/core";
 import { createDb } from "@facilis.dev/db";
 
@@ -31,6 +31,16 @@ function jobsRuntime(engine: FakeJobs = new FakeJobs()): JobsRuntime {
 
 const WORKFLOWS_CONFIG = { ...DEFAULT_WORKFLOWS_CONFIG };
 
+/** One jobs section for every case: only the queue shape boot reads is overridden. */
+const JOBS_CONFIG = {
+  ...DEFAULT_JOBS_CONFIG,
+  maxConcurrent: 1,
+  maxAttempts: 1,
+  retryDelayMs: 0,
+  timeoutMs: 1000,
+  pollIntervalMs: 500,
+};
+
 describe("bootWorkflows", () => {
   it("disables workflows when persist is false", async () => {
     const { db } = await createWorkflowsTestContext();
@@ -40,14 +50,7 @@ describe("bootWorkflows", () => {
       tenantId: TENANT_ID,
       modules: [],
       jobs: jobsRuntime(),
-      jobsConfig: {
-        maxConcurrent: 1,
-        maxAttempts: 1,
-        retryDelayMs: 0,
-        timeoutMs: 1000,
-        pollIntervalMs: 500,
-        persist: true,
-      },
+      jobsConfig: JOBS_CONFIG,
       workflowsConfig: { ...WORKFLOWS_CONFIG, persist: false },
       warnings,
     });
@@ -63,14 +66,7 @@ describe("bootWorkflows", () => {
       tenantId: TENANT_ID,
       modules: [],
       jobs: null,
-      jobsConfig: {
-        maxConcurrent: 1,
-        maxAttempts: 1,
-        retryDelayMs: 0,
-        timeoutMs: 1000,
-        pollIntervalMs: 500,
-        persist: true,
-      },
+      jobsConfig: JOBS_CONFIG,
       workflowsConfig: WORKFLOWS_CONFIG,
       warnings,
     });
@@ -86,14 +82,7 @@ describe("bootWorkflows", () => {
       tenantId: TENANT_ID,
       modules: [],
       jobs: jobsRuntime(),
-      jobsConfig: {
-        maxConcurrent: 1,
-        maxAttempts: 1,
-        retryDelayMs: 0,
-        timeoutMs: 1000,
-        pollIntervalMs: 500,
-        persist: true,
-      },
+      jobsConfig: JOBS_CONFIG,
       workflowsConfig: WORKFLOWS_CONFIG,
       warnings,
     });
@@ -112,14 +101,7 @@ describe("bootWorkflows", () => {
         { file: "server/workflows/dangling.ts", definition: { name: "broken" } },
       ],
       jobs: jobsRuntime(),
-      jobsConfig: {
-        maxConcurrent: 1,
-        maxAttempts: 1,
-        retryDelayMs: 0,
-        timeoutMs: 1000,
-        pollIntervalMs: 500,
-        persist: true,
-      },
+      jobsConfig: JOBS_CONFIG,
       workflowsConfig: WORKFLOWS_CONFIG,
       warnings,
     });
