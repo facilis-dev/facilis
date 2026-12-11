@@ -30,4 +30,4 @@ more screen between the user and the project.
 
 **Consequences.** The editor area is the graph on landing; tests and the smoke flow that
 assumed an active file tab after opening a project are adjusted or made explicit. The tab
-keeps its own id/title (D-087) and never becomes a file tab.
+keeps its own id/title and never becomes a file tab.

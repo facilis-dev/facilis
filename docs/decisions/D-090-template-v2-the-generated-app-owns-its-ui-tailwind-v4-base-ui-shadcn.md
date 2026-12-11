@@ -1,7 +1,7 @@
 # D-090 — Template v2: the generated app owns its UI (Tailwind v4 + Base UI + shadcn source)
 **Status:** accepted (2026-11-03)
 
-D-055 made the generated app's UI a plain-CSS kit (`@facilis.dev/ui`) because the project had no CSS
+The first template made the generated app's UI a plain-CSS kit (`@facilis.dev/ui`, since removed by D-096) because the project had no CSS
 framework and the kit had to survive as a tarball. That solved shipping, but left generated apps
 outside the standard React UI ecosystem: the kit could only grow by adding components and props,
 the visual line went stale, and the catalog of reusable sections the product needs would have had

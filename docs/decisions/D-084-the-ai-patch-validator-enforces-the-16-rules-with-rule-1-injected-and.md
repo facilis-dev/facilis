@@ -43,7 +43,7 @@ editor's language service. A JS parser inside the main entry: breaks browser saf
 only on Apply: the card would show proposals that cannot be applied. Allowing any root file:
 lets a patch rewrite `package.json` or the README.
 
-**Consequences.** The managed AI gate (AI-SKILLS §4) can rely on the blocking rules 1–4, 6–12,
+**Consequences.** The managed AI gate (AI.md §4) can rely on the blocking rules 1–4, 6–12,
 15–16; secret scanning and a `package.json` policy remain future rules. The validator scans text
 rather than a full AST, so pathological route files can evade metadata checks; i18n covers
 static `t()` keys and the `en` catalogue only; migration detection is the presence of a created

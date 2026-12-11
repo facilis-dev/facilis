@@ -23,10 +23,12 @@ export const DECISIONS_DIR = "docs/decisions";
 /** Local-only generated index of that directory (gitignored, never committed). */
 export const INDEX_NAME = "README.md";
 /**
- * Numbers that were never written, so the check may see them missing: D-104 was skipped, and
- * D-109 is the entry `docs/MIGRATION-PLAN.md` already records as missing. Both predate the split.
+ * Numbers the check may see missing: D-104 was skipped and D-109 was never written, both before
+ * the split; the rest were superseded and deleted in the 2026-12 documentation cleanup.
  */
-export const ALLOWED_GAPS = new Set([104, 109]);
+export const ALLOWED_GAPS = new Set([
+  17, 22, 28, 41, 55, 67, 85, 87, 104, 109, 151, 163, 191, 234,
+]);
 
 const FILE_PATTERN = /^(D-(\d{3}|\d{8})-([a-z0-9]+(?:-[a-z0-9]+)*))\.md$/;
 const HEADING_PATTERN = /^# (D-\S+) — (.+)$/;

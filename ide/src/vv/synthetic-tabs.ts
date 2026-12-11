@@ -1,5 +1,5 @@
 // Synthetic editor tabs: ids that are not real file paths and must never be read or saved
-// (D-087, D-088). They live outside the controller because the file-length ratchet pins it.
+// (D-088). They live outside the controller because the file-length ratchet pins it.
 import type { TabKind } from "./controller";
 
 // Diff tab: `vv-diff:<abs>`; the filename still renders because the target is the suffix.

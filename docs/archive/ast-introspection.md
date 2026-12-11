@@ -644,7 +644,7 @@ parity test matrix, not oxc.
 ## Appendix B — Reading list
 
 - Contract: `docs/SPEC.md` §6, §6.9, §7.3–7.4, §8, §9.3, §11.1–11.4, §13 risk 3.
-- Decisions: D-007 (AST pass required), D-083 (live schema), D-084 (validator), D-085 (API
+- Decisions: D-007 (AST pass required), D-083 (live schema), D-084 (validator), D-086 (API
   Flow), D-086 (release preview, no boots), D-090 (template v2).
 - Code at analysis time (pre-cutover): `packages/nitro/src/ast/*` (deleted by D-093),
   `packages/ai/src/{scan,config-facts,schema-facts}.ts` (deleted by D-093), plus the still-current

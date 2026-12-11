@@ -116,7 +116,7 @@ pnpm labels:sync -- --dry-run
 | Label | Meaning |
 | --- | --- |
 | `task` | Internal work: refactor, docs, tooling or CI. |
-| `epic` | A larger effort tracked as a parent of child issues (for example #56); with `agent:ready` it hands the whole plan to an agent — see [Epics](#epics). |
+| `epic` | A larger effort tracked as a parent of child issues; with `agent:ready` it hands the whole plan to an agent — see [Epics](#epics). |
 | `agent:ready` | Fully specified and ready for an AI agent to implement. |
 
 ## Pull requests

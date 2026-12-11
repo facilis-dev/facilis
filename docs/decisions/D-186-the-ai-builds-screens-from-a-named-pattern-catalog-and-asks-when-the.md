@@ -10,7 +10,7 @@ same four on every generated app, so they belong in a catalog, not in a per-turn
 validator cannot help: it proves a patch is safe, not that a screen is placed where the app puts
 screens. The structural prompt rules (SPEC §9.2) were also silent on layout and on asking.
 
-**Decision.** The interaction defaults become a contract in [UI-PATTERNS.md](./UI-PATTERNS.md),
+**Decision.** The interaction defaults become a contract in [UI-PATTERNS.md](../UI-PATTERNS.md),
 applied by default and named in `notes`: create = page-header button → dialog → save; alternate
 views (calendar, board, timeline) = their own route with a List | Calendar switcher, the list page
 never becomes another view on mobile; list refinements = side drawer (full-screen on mobile) with
@@ -28,7 +28,7 @@ that needs a missing primitive (a side sheet, a month grid) may add that one fil
 that is deliberate: screen placement is a design decision a human reviews. Adding a pattern is now
 a decision entry, not a prompt tweak — the list is closed so it stays copyable. SPEC §9.2 gains
 rule 17 so the defaults are part of the AI contract, and the existing section standard in
-[PATTERNS.md](./PATTERNS.md) (list → detail → chart) remains its data/API half; this file is the
+[PATTERNS.md](../PATTERNS.md) (list → detail → chart) remains its data/API half; this file is the
 interaction half. The Ask-before-you-guess rule costs one turn on ambiguous requests and saves the
 rebuild that the trial produced.
 

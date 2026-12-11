@@ -4,9 +4,9 @@
 **Context.** Il DDL oggi si scrive a mano. Nell'esempio e' hand-written (0001_seed_roles,
 0005_app_access, 0006_api_clients), nei progetti generati lo scrive l'AI (regola 14 del validator e
 regola config-sync), e i documenti dichiarano drizzle-kit come generatore (SPEC §2, §8.3) anche se
-il progetto generato non ha ne' drizzle-kit ne' db:generate. D-109 aveva stabilito che il framework
-rende le migrazioni dai fatti dello schema, ma l'unico renderer (ide/src/ai/schema-migration.ts) e'
-rimasto orfano: nessun import, nessun test. Chi cambia db/schema.ts deve quindi anche scrivere il
+il progetto generato non ha ne' drizzle-kit ne' db:generate. Il framework doveva rendere le
+migrazioni dai fatti dello schema, ma l'unico renderer (ide/src/ai/schema-migration.ts) e' rimasto
+orfano: nessun import, nessun test. Chi cambia db/schema.ts deve quindi anche scrivere il
 SQL, e quel SQL puo' essere incompleto, non riproducibile e diverso da un ambiente all'altro.
 
 **Decision.** Per test e produzione il DDL e' un artefatto generato in pipeline, dal diff fra il tag
@@ -27,7 +27,7 @@ del rilascio precedente e il tag nuovo, senza accesso al database.
 - **Nessuna dipendenza runtime da drizzle-kit.** I percorsi programmatici sono verificati rotti o
   lossy (pushSchema perde i parametri, il pull non e' idempotente) e il progetto generato non lo
   installa: drizzle-kit resta un oracolo di test in CI, non una dipendenza.
-- **D-109 si completa.** Il renderer orfano si sposta in @facilis.dev/core con i suoi test.
+- **Il renderer orfano si sposta** in @facilis.dev/core con i suoi test.
 
 **Rejected.** drizzle-kit come generatore di produzione (rotto/lossy e assente dal progetto
 generato), diff live come generatore (la pipeline non ha accesso al DB: e' la ragione del modello),

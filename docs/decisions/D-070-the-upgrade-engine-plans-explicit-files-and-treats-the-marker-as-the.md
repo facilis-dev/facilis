@@ -1,7 +1,7 @@
 # D-070 — The upgrade engine plans explicit files and treats the marker as the commit point
 **Status:** accepted (2026-11-01)
 
-[APP-UPDATES.md](./APP-UPDATES.md) §4 promised a reversible upgrade; this fixes the engine's
+[APP-UPDATES.md](../APP-UPDATES.md) §4 promised a reversible upgrade; this fixes the engine's
 shape before the first recipe ships, because the shape is what makes a rollback possible.
 
 **Decision.**

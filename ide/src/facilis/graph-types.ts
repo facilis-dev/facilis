@@ -147,7 +147,7 @@ export type ProjectGraphNodeData =
 /**
  * Which tables the drawn graph shows (D-179): the project's own tables only, those plus the
  * framework tables the project uses, or every table. Routes are never filtered by any of the
- * three: every route the analysis sees is project code (D-179 builds on D-163).
+ * three: every route the analysis sees is project code (D-179).
  */
 export type GraphTableVisibility = "project" | "used" | "all";
 

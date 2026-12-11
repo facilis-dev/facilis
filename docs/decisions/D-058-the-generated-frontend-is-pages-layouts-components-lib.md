@@ -20,7 +20,7 @@ under the IDE preview's `/preview/<port>/`. No file-based magic, no second route
 `ApiError { code, details, status }`, `network_error`); API prose never reaches the UI —
 errors map to `t("errors.<code>")`. Session = the framework cookie, loaded once by
 `SessionProvider` with `RequireAuth`/`PublicOnly` guards. Theme = `data-theme` on `<html>`
-with a stored preference (the kit stays variable-driven, D-055). i18n = project JSON
+with a stored preference (roles only, no literal colours — D-044/D-090). i18n = project JSON
 catalogues registered at boot, persisted locale with a switcher, optional
 `hydrateCatalogs` overlay (D-057). Dates = `@facilis.dev/time` with the user's zone, never
 `Date#toLocaleString`.

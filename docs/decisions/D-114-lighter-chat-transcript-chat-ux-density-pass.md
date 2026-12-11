@@ -3,7 +3,7 @@
 **Status:** accepted (2026-11-08)
 
 With the composer changing anyway, the owner asked for the chat's graphic direction from
-[CHAT-UX.md](./CHAT-UX.md): "sistema anche la grafica della chat come da istruzioni".
+[CHAT-UX.md](../CHAT-UX.md): "sistema anche la grafica della chat come da istruzioni".
 
 **Decision.**
 

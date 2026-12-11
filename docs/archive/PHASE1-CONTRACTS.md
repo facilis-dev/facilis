@@ -227,7 +227,7 @@ export function schemaSnapshot(db: FacilisDb): Promise<SchemaSnapshot>; // drizz
   loader can synthesise from a relative module id — `file://home/…` parses `home` as a URL
   *host*, so the fs read lands in `/user/projects/…` and the database cannot boot. The CJS build
   resolves the same artifacts from `__filename`, an absolute VFS path.
-- The runtime converts PGlite's own lookup back to the path it means (D-041): the CJS entry
+- The runtime converts PGlite's own lookup back to the path it means: the CJS entry
   builds `new URL("file:" + __filename)` = `file:/home/…`, which **Chromium on Windows** parses
   with `home` as the **host** (`file://home/…`; the parser's WIN32 branch treats that as UNC).
   The pinned kernel's `fileURLToPath` recovers `"/" + host + pathname` instead of throwing

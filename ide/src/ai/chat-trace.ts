@@ -1,4 +1,4 @@
-// Transcript rows for the chat activity timeline (D-101, D-110, docs/PTC.md §10).
+// Transcript rows for the chat activity timeline (D-101, D-110, docs/PTC.md §9).
 //
 // Pure state helpers: ChatSession stays under the line limit and the trace is unit-tested
 // without React. The UI renders ChatActivity rows; nothing here touches the sandbox.
@@ -26,7 +26,7 @@ export function completeTraceRun(
 ): ChatActivity[] {
   // The cause is redacted here, at the one boundary where a run becomes transcript data:
   // the row renders it verbatim and a headless capture reads the rendered text, so a secret
-  // reflected by a thrown error must never reach either (docs/PTC.md §11).
+  // reflected by a thrown error must never reach either (docs/PTC.md §10).
   const error =
     result.error === undefined
       ? undefined

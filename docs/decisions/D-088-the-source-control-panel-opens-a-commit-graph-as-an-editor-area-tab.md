@@ -4,8 +4,9 @@
 The SCM panel (inherited from Vivari) shows a flat, 20-commit History list. A repository
 now really has branches, merges and — since D-079/D-080 — remotes, so the one question the
 list cannot answer at a glance is "how do these branches relate?". The IDE already carries
-React Flow (`@xyflow/react`, D-085) and the synthetic-tab mechanism D-087 built for the API
-Flow, so a graph needs no new dependency and no new surface type.
+React Flow (`@xyflow/react`, since retired, D-221) and the synthetic-tab mechanism
+(`ide/src/vv/synthetic-tabs.ts`) that lets a panel own an editor tab with no backing file, so a
+graph needs no new dependency and no new surface type.
 
 **Decision.** Add a `commit-graph` editor tab, one per repository, opened from a git-fork
 button in the SCM panel's repo header, and draw the local object graph with React Flow.
@@ -35,7 +36,7 @@ button in the SCM panel's repo header, and draw the local object graph with Reac
 - **Focus.** The same one-click focus control as the API Flow (hide sidebar, preview and bottom
   panel) because a lane graph needs width.
 
-**Rejected alternatives.** A sidebar graph: D-087 already established that a graph at 16% width
+**Rejected alternatives.** A sidebar graph: the API Flow already established that a graph at 16% width
 is unreadable. A bespoke SVG implementation: React Flow is a dependency, its theme bridge
 already exists, and a second canvas would duplicate pan/zoom/fit. Reading the log during every
 status refresh: it contends with the terminal on the kernel worker thread for a panel opened

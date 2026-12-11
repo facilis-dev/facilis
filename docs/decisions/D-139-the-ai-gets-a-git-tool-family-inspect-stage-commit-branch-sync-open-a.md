@@ -12,7 +12,7 @@ the commit, or open the pull request — the developer had to leave the chat for
   families through the host seam (`PatchContextHost.git`, `createGitAccess`): `git_status`,
   `git_diff`, `git_log`, `git_branches`, `git_remote`, `git_stage`, `git_unstage`,
   `git_commit`, `git_branch`, `git_sync`, `git_pull_request`. Signatures and returns are in
-  [PTC.md](./PTC.md) §6.
+  [PTC.md](../PTC.md) §6.
 - **Repository operations, not source writes.** The facade drives the IDE's own sessions —
   `ScmSession` (index/history/refs) and `GitRemoteSession` (the D-079 proxy) — and never shells
   out. Staging mutates the index; `git_commit` writes a local commit; the AI still authors source

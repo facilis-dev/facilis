@@ -17,7 +17,7 @@ structural (compiler/framework), not optional lint rules.
 Repository layout (see spec §4):
 
 ```
-packages/    @facilis.dev/core, db, auth, ai, nitro, analyze (AST facts, D-092), time, i18n-db, storage
+packages/    @facilis.dev/core, db, auth, ai, nitro, analyze (AST facts, D-092), time, i18n-db, storage, rum
 ide/         Facilis IDE app (MIT fork of Vivari Studio)    [Phase 0+]
 vendor/vivari/  Vivari via our fork (git SUBMODULE, MIT), pinned to `facilis/main`
              [never edited here, never shipped, not in the pnpm workspace; see D-030]
@@ -97,7 +97,7 @@ Pin Nitro to an exact version — v3 is beta (spec §13 risk 2).
 7. Studio writes go through `kernel.writeFiles` (Vivari VFS); never touch OPFS directly.
 8. Roles/permissions are declared in `facilis.config.ts`; `role_permissions` is a projection
    written only by the release artifact's seed statements (D-158), applied by the operator (D-204).
-9. Every AI source write passes the 23-rule validator before touching disk; the write tools
+9. Every AI source write passes the 24-rule validator before touching disk; the write tools
    additionally require a clean git tree (HEAD) as the turn's checkpoint (D-181).
 
 If a change cannot satisfy an invariant, stop and raise it — do not weaken the invariant.

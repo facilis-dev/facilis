@@ -1,7 +1,7 @@
 # D-032 — npm is the package manager of a generated Facilis project
-**Status:** accepted (2026-10-29); supersedes D-022
+**Status:** accepted (2026-10-29)
 
-D-022 made generated projects pnpm-only because npm 10 could not reach the IDE's tarball URLs
+The template was pnpm-only because npm 10 could not reach the IDE's tarball URLs
 inside the VM. Two measurements changed the calculus.
 
 - **pnpm can no longer be kept current.** 12.x ships no JS bundle at all: the npm package is a

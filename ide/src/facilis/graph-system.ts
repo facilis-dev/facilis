@@ -2,7 +2,7 @@
 // visibility choice may hide. Routes, pages, views and workflows are never filtered — every
 // route the analysis sees is project code, because the IDE inlines only the @facilis.dev/auth
 // and @facilis.dev/db sources and no framework route reaches the analyzer. This replaces the
-// D-163 route heuristic, whose "names no project relation in dbTables" rule misclassified the
+// the retired route heuristic (D-179), whose "names no project relation in dbTables" rule misclassified the
 // starter's own auth routes and silently cut their edges to framework tables.
 //
 // Framework provenance is a fact for tables: the analyzer marks those whose declaration lives

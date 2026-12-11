@@ -13,7 +13,7 @@ error in the editor or the dev server, after the turn is over.
 1. **One new read-only tool, `typecheck()`, no arguments.** It runs TypeScript in no-emit mode
    over the open project and returns `{ ok, errors: [{ file, line, column?, code, message }],
    truncated, durationMs }`: at most the first 50 diagnostics, project-relative paths, messages
-   redacted with the same secret rules as `read_file` (docs/PTC.md §11). `available: false` plus a
+   redacted with the same secret rules as `read_file` (docs/PTC.md §10). `available: false` plus a
    `reason` is the failure shape (no project, no `tsconfig.json`, launch failure, time budget), so
    a check that did not run can never be read as a clean one.
 2. **The trust boundary is the IDE's own compiler, not project state.** The tool spawns one fixed

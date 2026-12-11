@@ -6,9 +6,8 @@ formerly planned as P3 was never built and is **withdrawn by D-204**. P5 landed 
 additively (with confirmed drops only). P6 landed on 2026-11-19 (D-201): the dev migration
 replay, the duplicated SQL splitter, the examples' SQL and `drizzle.config.ts`/`db:generate`
 are gone, so a project ships only its declaration. The P4 preview slice landed on 2026-11-20
-(#48): the Release Preview schema lens is the generated tag -> tag plan; the CI
-`facilis release plan` step of P4 is still pending. §2–§3 are the design reference behind
-SPEC §2/§7.7/§11.3; §8–§9 are historical checklists.
+(#48): the Release Preview schema lens is the generated tag -> tag plan. §2–§3 are the design
+reference behind SPEC §2/§7.7/§11.3.
 
 **Goal:** schema DDL is never authored by the AI or the user. It is **generated from the release
 tags** (in the release pipeline, no database access) and shipped as an **immutable artifact**.
@@ -25,18 +24,6 @@ v2 changed the model after review: generation must not depend on the live databa
 release pipeline cannot see prod/test), so the **tag -> tag diff is the primary path**, like a
 classic migration but machine-generated. The live catalog is read only by dev reconcile and the
 IDE's dev lens, never as the generator.
-
-When accepted this plan supersedes:
-- the D-086 schema-lens premise "the preview must show the SQL that ships, not invented SQL"
-  (docs/DECISIONS.md) - the SQL is generated at release time and reviewed;
-- the SPEC line "Migration execution: Studio previews only. Pipeline runs drizzle-kit migrate";
-- PATTERNS §5 "generated, never hand-written" -> "generated, never authored";
-- the migration-file expectations of AI-validator rule 14 and the config-sync rule
-  (packages/ai/src/rules/database.ts, config-sync.ts);
-- APP-UPDATES §5 and POSTGRES §4 (deploy step);
-- the current dev-only apply path (runtime migrations replay) for release environments.
-
-It completes D-109 (ADR entry missing, renderer orphaned).
 
 ---
 
@@ -68,36 +55,12 @@ It completes D-109 (ADR entry missing, renderer orphaned).
 
 ---
 
-## 1. Why the previous model was wrong (and your point)
+## 1. Background
 
-The first version made the deploy compute a live -> target plan. That is wrong as the primary path:
-
-- the IDE/release pipeline has no DB access (correct: the Studio must never reach a database), so the
-  release cannot be reviewed against a live state;
-- per-environment generation would produce *different SQL* for test and prod, defeating review and
-  the "test what you deploy" property;
-- the exact SQL applied to prod must exist and be approved *before* prod, not be invented on the
-  prod host minutes before;
-- audit: "what ran in prod" must be an artifact with a hash, not a recomputation.
-
-What stays true from v1: the database may be in an unknown state, and no release should assume a
-clean "from". The artifact records fromDigest/toDigest so whoever applies it can check the starting
-state; applying it is the release environment's job (D-204).
-
-Evidence that the tag path is the right one is already in the repo: Release Preview reads git refs
-without booting them (ide/src/facilis/release-git.ts, D-086/D-094), so the IDE can show the
-tag -> HEAD plan with no DB. The tag -> tag generator shipped with P2; the deploy applier was
-never built and is withdrawn by D-204.
-
-Existing gaps this plan addressed (retired by P5/P6):
-- the runtime applied files but nothing created them;
-- rule 14 told the AI to author SQL (older than D-109), while the D-109 renderer was dead code
-  with no ADR;
-- the example's migration history was already inconsistent (journal 0004 without snapshot, 0005/0006
-  hand-added), so drizzle-kit could not even regenerate it;
-- the generated project has no drizzle-kit and the model has no shell.
-
----
+The first version computed a live -> target plan inside the deploy. That model was replaced: the
+IDE and the release pipeline have no database access, and the SQL applied to production must
+exist and be approved before it runs. The tag -> tag artifact is that model; applying it is the
+release environment's job (D-204).
 
 ## 2. Target architecture
 
@@ -132,7 +95,7 @@ the generator consumes the pair; P1 proves the loader.
 |---|---|---|
 | Declared snapshot | @facilis.dev/db adapter (+ browser-safe types in @facilis.dev/core) | Extend snapshot.ts to the full DSL: table/composite PK, unique, FKs, indexes, enums, checks, identity, defaults normalized, policies with full SQL, RLS. |
 | Live snapshot + digest | @facilis.dev/db | Extend live-schema.ts with FKs/indexes/checks/enums/identity, and a canonical digest(snapshot) shared with the declared side. The digest is used by Release Preview and dev reconcile. |
-| Generator / renderer | @facilis.dev/core (pure, browser-safe) | planSchema(from, to) -> batches; deterministic ordering and quoting; the only place SQL text is produced. Moved from the orphaned D-109 renderer. |
+| Generator / renderer | @facilis.dev/core (pure, browser-safe) | planSchema(from, to) -> batches; deterministic ordering and quoting; the only place SQL text is produced. Moved from the removed renderer. |
 | Release pipeline | CI step (Node) | For each new tag: resolve previous release tag, build both snapshots, generate the artifact, classify risk, fail on problems, require approval for destructive/breaking, publish the artifact. |
 | IDE Release Preview | ide/src/facilis/release-* | Tag -> HEAD generated plan, SQL + risk, no DB; fail closed where the analyzer cannot resolve a declaration. |
 | Dev boot | packages/nitro/src/runtime | Live PGlite -> declared reconcile at boot (dev only), same pure planner; disposable data. |
@@ -219,71 +182,11 @@ and non-public schemas. A digest mismatch is always fail-closed.
 
 ## 4. Work breakdown
 
-The vertical slice (P0 + P1 + P2 on one fixture) de-risked the generator before the rest.
-
-### P0 - Contracts (docs only)
-- ADRs: D-158 *generated migrations* (completes D-109) and D-159 *a release is a tag plus an
-  immutable artifact* (supersedes D-086's schema-lens premise; its deploy-applier part was later
-  withdrawn by D-204); note rule-14/config-sync retirement.
-- Amend SPEC §2/§7.7/§8.3/§8.4.2/§9.3/§11.3/Appendix D; PATTERNS §5; APP-UPDATES §5; POSTGRES §4;
-  the example README.
-- Done in this branch. SPEC states the target contract: P4 makes the preview lens and its types
-  match it (done 2026-11-20, #48), P5 the validator rules and the runtime.
-- Exit: docs reviewed; no code.
-
-### P1 - Snapshots, digest, artifact format
-- Extend declared/live snapshots; canonical serializer + digest; schema.json per tag (build or
-  checkout import); artifact schema + validation.
-- Tests: declared <-> live = same digest on the example (PGlite + Postgres harness); digest stability.
-- Exit: one tag pair produces a valid artifact; the example's digest round-trips on both drivers.
-
-### P2 - Generator (release side, pure)
-- Done: @facilis.dev/core planSchema(from, to) -> ordered batches (the §2.5 phases), per-batch risk,
-  destructive ids, requires preconditions and machine problems; the D-109 renderer is ported
-  here and the orphan deleted. The declared snapshot gained ordered PK, indexes, checks, unique
-  constraints and enums (SPEC §7.3).
-- Fail closed: enum value changes, identity/generated columns, partial/method-specific index
-  shapes, PK changes, dangling FKs and policy broadening are problems with no batches, never
-  silent SQL. A single expression index (`lower(email)`) is rendered verbatim; mixed or
-  multi-expression shapes stay unsupported.
-- Golden tests: empty -> target and add/drop/change for tables, columns, indexes, checks, FKs,
-  policies, RLS and enums, plus a PGlite round-trip (plan SQL applied -> live digest == declared).
-- Deferred to P4: the drizzle-kit oracle comparison (it needs the pipeline's Drizzle schema
-  loader); digest v2 (FKs/indexes/checks/enums) was tied to the P3 fingerprint, which D-204
-  withdraws. Renames are drop+create (destructive) in v1.
-- Exit: deterministic artifacts; CI fails on unsupported declarations.
-
-### P3 - Withdrawn (D-204)
-Never built; withdrawn by D-204. Applying a release artifact to a production database is the
-release environment's/operator's job.
-
-### P4 - Release pipeline integration
-- facilis release plan --from <tag> --to <tag> in CI: publish the artifact, attach SQL + risk to
-  the release; tag discipline documented (a deployable release is a tag with an artifact).
-- Release Preview: replace the migration-file lens with the generated tag -> HEAD plan (no DB);
-  fail closed where the analyzer cannot resolve a declaration; keep the code <-> live lens (dev).
-  *Landed 2026-11-20 (#48): the lens is `planSchema` over the two declared snapshots; the panel
-  renders batches, per-batch and plan risk, destructive ids and fail-closed problems; the
-  migration-file lens, the SQL splitter and the statement classifier are gone.*
-- Exit: a tag produces a reviewed artifact; the IDE shows the same plan with no DB access.
-
-### P5 - Dev/upgrade convergence and retirement of authored DDL
-- Dev boot: live PGlite -> declared reconcile (dev only), replace migration replay; upgrade
-  postflight uses the same call. *Additive slice landed (D-193): `schema-reconcile.ts` creates
-  missing tables/columns/policies and applies a drop only when the user confirmed it. The replay
-  that preceded it was removed in P6 (D-201).*
-- examples/todo-app: remove the hand-written DDL (0000-0006), drop meta/ from the template, replace
-  migrations.test.ts with "empty DB + artifacts == declared" and "preview plan == artifact"; add the
-  CI gate.
-- AI validator: rules 14/16 -> block authored DDL, require renderable schema.
-- Exit: schema feature diffs contain no .sql; all gates green.
-
-### P6 - Cleanup
-- Landed 2026-11-19 (D-201): the runtime migration replay, the duplicated splitter and the
-  template's drizzle.config.ts/db:generate are gone (drizzle-kit stays in the framework repo as
-  the CI oracle).
-
----
+- **P0-P2, P5, P6 landed** (D-158/D-159, D-193, D-201): contracts, snapshots/digest/artifact, the
+  pure generator, dev reconcile, and the removal of the authored-DDL replay.
+- **P3** (deploy applier) was withdrawn by D-204.
+- **P4** landed as the Release Preview schema lens: the generated tag -> tag plan with no
+  database access.
 
 ## 5. Verification
 
@@ -322,39 +225,11 @@ Taken (2026-11-10):
 3. **Backup**: the release environment owns backups; the framework never runs one (D-204).
 4. **Tag creation**: publishing a release creates the tag automatically.
 5. **Data batches**: out of scope in v1; no db/data/ example ships. A plan that needs existing
-   rows changed fails the release with data_needed (v1.1 reopens the question).
+   rows changed fails the release with data_needed.
 6. **Preview fidelity**: analyzer fail-closed in the IDE for v1; the CI artifact is authoritative.
 
 Still open (owner defaults, not blocking P0-P2):
 7. **Role removal**: keep stale roles rows (recommended; permissions still synced) vs delete.
-
-## 8. What happens to today's artifacts
-
-| Artifact | Today | After |
-|---|---|---|
-| db/migrations/*.sql (DDL) | authored (AI/user), replayed | retired; replaced by generated release artifacts |
-| db/migrations/meta/* | stale drift source | removed from the template |
-| drizzle.config.ts / db:generate | dev command | framework repo only, as CI oracle |
-| drizzle-kit | example dependency | not a runtime dependency; test oracle |
-| AI validator rules 14/16 | require a migration file | block authored DDL; require renderable schema |
-| Release Preview schema lens | lists authored migration files | shows the generated tag -> HEAD plan |
-
-## 9. ADRs and docs to change
-
-- **D-158** (ADR A): *Schema DDL is generated at release time from the tag diff, never authored*
-  (completes D-109; supersedes rule 14/config-sync; PATTERNS §5).
-- **D-159** (ADR B): *A release is a tag plus an immutable artifact* (supersedes D-086's "show the
-  SQL that ships" premise and the SPEC drizzle-kit migrate line). Its deploy-applier part (ledger,
-  fingerprints, adopt/repair) was never built and is withdrawn by D-204.
-- **D-204**: *The deploy applier is withdrawn; a release stays a tag plus an immutable artifact*
-  (supersedes the deploy-applier part of D-159; applying an artifact is the release
-  environment's/operator's job).
-- Amend D-109, D-086, D-065/D-070 (upgrade DB step), D-136 (RLS in artifacts), D-052 (PGlite
-  snapshot), D-078 (publish + tags).
-- Amend SPEC §2/§7.7/§8.3/§8.4.2/§9.3/§11.3/Appendix D; PATTERNS §5; APP-UPDATES §5; POSTGRES §4;
-  the example README; DEV.md in P5, when the dev replay retires.
-
----
 
 **Acceptance of the shipped plan:** add a table/column by editing only db/schema.ts; the release
 pipeline emits an SQL artifact with risk from the two tags, no DB involved; the IDE preview shows

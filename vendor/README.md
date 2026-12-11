@@ -229,7 +229,7 @@ behind `pnpm ide:assets` did not change either, so that script was not re-run.
 
 The pin realigns the fork onto upstream `v1.3.0` (`4fbb009`): pnpm 11 as the shipped package
 manager, the SDK's `snapshot()`/`restore()`, terminal size, and the upstream PRs #29/#30/#31/#35
-this repo asked for — #35 is the hostful `file:` URL recovery (D-041), so the fork's own
+this repo asked for — #35 is the hostful `file:` URL recovery (fork issue #2), so the fork's own
 recovery is now upstream's. The fork delta is otherwise unchanged: `deferRestoreRoots`/
 `vv-restore-roots`, `deferCacheFiles`/`installDeferredHydration`, pnpm config kept out of the
 base process env, the preview token routing and the merged OPFS index were all verified present
@@ -268,7 +268,7 @@ write path, IntelliSense, the OPFS reboot and the db roundtrip — all pass.
 ## Verification (2026-10-31, pin `e654919` / `facilis/main` = upstream v1.2.0 + 19 fork commits)
 
 The pin carries the hostful-`file:` recovery (fork issue
-[#2](https://github.com/kele23/vivari/issues/2), D-041 in the superproject): if a browser
+[#2](https://github.com/kele23/vivari/issues/2), fixed in the superproject's pin): if a browser
 promotes the first path segment of `"file:" + absolutePath` to the URL **host** — Chromium
 does on Windows, `url/url_parse_file.cc` treats it as a UNC path (`file:/home/…` becomes
 `file://home/…`) — `fileURLToPath` (and `Bun.fileURLToPath`, and `Bun.file(URL)` through
@@ -401,7 +401,7 @@ describes the base verification of the nine commits before it.
 |---|---|
 | `git submodule status` | clean at `a6d6aa5…` (`v1.1.4-9-ga6d6aa5`: v1.1.4 + ESM-only targets, OPFS mirror priority, `import.meta.resolve`, template binary assets, npm 12.2.1, version-aware pack rebuild, OPFS index merge across tabs, per-kernel preview routing, pnpm config out of the base env) |
 | `pnpm ide:smoke` (React template) | **green** on the new engine |
-| `TEMPLATE=Facilis pnpm ide:smoke` | **green**, A12 and the OPFS probe pass as normal checks (the D-028 fix is carried by the pin), no known issues; the project's `git status` lists `scripts/vendor-paths.cjs`, so the install ran through the resolver |
+| `TEMPLATE=Facilis pnpm ide:smoke` | **green**, A12 and the OPFS probe pass as normal checks (the mirror-priority fix is carried by the pin, D-030), no known issues; the project's `git status` lists `scripts/vendor-paths.cjs`, so the install ran through the resolver |
 | `TEMPLATE=Facilis` smoke against `https://facilis.home/` | **green**, preview painted in 114 s with the pin served through the proxy (the dev server was restarted so the bundled artifacts are the new engine) |
 | `pnpm ide:smoke:multitab` | **green**, all 27 checks (D-033) |
 | `diff -r vendor/vivari/packages/studio ide` | only the documented IDE patch set |

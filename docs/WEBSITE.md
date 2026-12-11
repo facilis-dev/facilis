@@ -195,7 +195,7 @@ explains the pillar better than the rest of the page.
 unscoped rows, unvalidated input. It does not stop a developer with repo access from writing a
 raw SQL query. No framework does.*
 
-**Proof asset — available today:** the acceptance app's `scripts/verify-headless.sh` asserts
+**Proof asset — available today:** the acceptance app's `examples/todo-app/scripts/verify-headless.sh` asserts
 anonymous 401, cross-user DELETE 404, RLS isolation (a second user sees nothing) and `x-db-tables`
 reaching OpenAPI. Put the link next to the claim: *"don't take our word for it, run the script"*
 beats any diagram we can draw — and it is the only security proof a skeptic can check in 60
@@ -220,7 +220,7 @@ Proof bullets:
 - **Fresh database in seconds.** PGlite is a button, not a script.
 - **Clone → running, authenticated todo app: under three minutes.** We publish the stopwatch —
   when we hit it the number goes here, and when we miss it, it still goes here.
-- **The boring 80% is pre-written:** routes, auth, RLS, migrations, blocks.
+- **The boring 80% is pre-written:** routes, auth, RLS, generated release DDL.
 
 CTA: **Watch the three minutes →** `/demo`
 
@@ -276,8 +276,8 @@ why the CSP is part of the product and not the deploy notes.
 |---|---|
 | Routes with permission checks and OpenAPI metadata | The screen that matters |
 | RLS policies generated from your Drizzle schema | The domain model |
-| `role_permissions` seed, migration, drift guard | The business rule only your team knows |
-| Auth flows, tables, forms as blocks | The weird export finance asked for |
+| `role_permissions` seed, generated release DDL, drift guard | The business rule only your team knows |
+| Auth flows, tables, forms | The weird export finance asked for |
 | i18n keys and `locales/en.json` | The words |
 | Migration preview, risk-classified, checked against the API | The decision to ship it |
 
@@ -286,8 +286,8 @@ why the CSP is part of the product and not the deploy notes.
 **H2: It's a framework. Not a place you move into.**
 
 > No platform. No proprietary runtime. No export button, because there is nothing to export. Your
-> app is a git repo: Vite, Nitro, Drizzle, Postgres. Deploy it anywhere; the pipeline runs the
-> migration and the Studio only previews it.
+> app is a git repo: Vite, Nitro, Drizzle, Postgres. Deploy it anywhere; the release pipeline
+> generates the migration artifact, the Studio previews it, and applying it is your deploy's job.
 >
 > A framework is still a dependency — you'll keep importing `@facilis.dev/*`. What you won't do is ask
 > permission to leave.

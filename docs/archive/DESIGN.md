@@ -6,7 +6,7 @@ by the v1 kit's
 `theme.css`. The brand layer (B or C, light + dark) is still to pick. The current kit reads dated ("Bootstrap 3"):
 system font, flat grey-on-grey surfaces, 1 px borders, no elevation, no type hierarchy and no
 page patterns. The fix is a **design layer** (tokens + composition + designed examples), not more
-component props: components stay small and copyable (D-055).
+component props: components stay small and copyable (D-044).
 
 This document is intentionally self-contained: it describes the visual language on its own terms,
 not by naming external products.
@@ -30,7 +30,7 @@ gradient) instead of falling back to the operations theme. The user's theme choi
 brand layer too.
 
 Same components, same roles; the difference is which complete variable set is in scope. That is
-the D-044/D-055 thesis applied beyond light/dark.
+the D-044 thesis applied beyond light/dark.
 
 ## Principles
 

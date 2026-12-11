@@ -2,7 +2,7 @@
 **Status:** accepted (2026-11-01)
 
 D-069 settled the product's name but kept "Facilis Studio" as the visible text in the title
-bar and the document title. The logo ([`brand/`](../brand) — black and white, wordmark
+bar and the document title. The logo ([`brand/`](../../brand) — black and white, wordmark
 `facilis.dev`) is the brand, and the name the product answers to is the site itself.
 
 **Decision.** The title bar renders the logo lockup (`ide/public/facilis-lockup.svg`, a

@@ -2,7 +2,7 @@
 
 **Status:** accepted (2026-11-06)
 
-D-085/D-087 shipped an API Flow that rendered `/_openapi.json` through the preview proxy and
+An earlier API Flow rendered `/_openapi.json` through the preview proxy and
 scanned `src/**` for consumers. D-092 then added the project graph: the same pages → routes →
 tables structure (plus FK/`relations()` edges) from `@facilis.dev/analyze`, with no runtime
 endpoint, no preview and no polling. Keeping both duplicated the visualizer and the

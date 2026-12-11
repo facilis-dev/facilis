@@ -209,20 +209,20 @@
   just published. §4.1/§4.2 follow.
 - v1.32 — Published packages (D-164). The framework packages publish to public npm under the
   organization scope `@facilis.dev`; every `@facilis/*` name in this spec is now
-  `@facilis.dev/*` (imports, generated-project template, vendored tarballs, lockfile). Outside the
-  IDE a project installs them from the registry; inside it keeps installing the tarballs the IDE
-  serves (D-022). The manifest that reaches npm is staged (exports resolve to `dist/`, internal
-  deps are pinned to the release version, no devDependencies/scripts), and `starter/` is unblocked
-  (D-027). §4 and the package sections follow.
+  `@facilis.dev/*` (imports, generated-project template, lockfile). A generated project installs
+  them from the registry at the versions committed in the package manifests (D-166/D-198); a dev
+  build may vendor the workspace locally instead (D-196). The manifest that reaches npm is staged
+  (exports resolve to `dist/`, internal deps are pinned to the release version, no
+  devDependencies/scripts). §4 and the package sections follow.
 - v1.31 — Job table declarations (D-162). `defineJob` now requires `dbTables` (tables and views by SQL name, `[]` = no relation) and accepts the `rawSql` exception; the old `tables` field is gone. A job attempt runs through the same runtime guard the routes use: an undeclared relation fails closed with `table_not_declared`, `db.execute` without `rawSql: true` with `raw_sql_not_allowed`, and a violation is terminal (not retried, stable code). The sudo audit records the declared set and, on `succeeded`, the observed relations. `@facilis.dev/analyze` reads `server/jobs/**` into `jobs`/`jobRelations` facts with `job-definition`/`job-definition-static` (warnings), `job-table-undeclared`/`job-table-unresolved`/`job-raw-sql` (errors) and `job-table-unused` (warning); `jobs-gate.test.ts` gates the examples (D-154 pattern) and the AI validator gains rule 19 `job-table-declared`. A workflow declares no tables: its surface is derived from the jobs its steps reference (`workflowTables`, `workflow-job-unknown`). §5.6/§7.9/§8.4.6/§9.3 follow.
 - v1.30 — Workflows and manual tasks (D-135, D-161). A workflow is a named, ordered chain of job and approval steps in `server/workflows/**/*.ts` (`defineWorkflow`), advanced by a runtime tick over `facilis_workflows` rows, never a job body that waits; a manual step inserts a durable `facilis_tasks` row and the chain suspends until the task's status/decision changes through the app's authorized route (`ctx.tasks.decide`); a rejection either fails the run or continues at a declared forward step (`onReject`), a step may assign its task to a permission, and every transition is a compare-and-set short transaction with boot recovery and cancellation. The server-only `ctx.workflows`/`ctx.tasks` surface has no HTTP endpoint of its own, exactly like `ctx.jobs`. Workflow definitions are also project-graph nodes (D-161): `@facilis.dev/analyze` reads every default export of `server/workflows/**` (name, job/approval steps, assignment permission, forward reject target) into `WorkflowFact`s, and the graph gains a workflow node per definition with its own column and inspector; there is deliberately no Studio tasks inbox tab. §5.6/§7.1/§7.4/§7.10/§8.4.5/§10.2 follow.
 - v1.29 — Docs consolidation: phase plans, resolved open questions and the Phase 0 ticket list leave the spec; no contract change.
 - v1.28 — Le viste entrano nel project graph (D-160). `@facilis.dev/analyze` produce un nodo `view` per ogni `defineView` (`db/views/**`) con modalità invoker/definer, permesso e tabelle base dichiarate; una route che dichiara la vista in `dbTables` prende un arco `route-view` (marcato elevato dentro un'elevazione audited) e la vista è collegata alle tabelle base con `view-base`. L'IDE mostra le viste nella colonna dello schema sotto le tabelle, con badge e "usata da N rotte", e l'inspector elenca le rotte. Il contratto del grafo guadagna il nodo `view` e i due tipi di arco; i file di layout restano v3. §10.2/§11.2 follow.
-- v1.27 — Il generatore (P2, D-158). `@facilis.dev/core` espone `planSchema(from, to)`: batch SQL ordinati per la fase §2.5 con rischio per batch, lista `destructive`, precondizioni `requires` e problemi solo-macchina; un piano con problemi non produce batch. Lo snapshot dichiarato (§7.3) guadagna PK ordinata, indici, check, unique ed enum, e `isPrimaryKey` copre le PK composte; enum alterati, colonne identity/generated, indici non semplici, PK cambiate, FK pendenti e policy allargate falliscono chiusi. Il renderer D-109 orfano e' stato rimosso.
+- v1.27 — Il generatore (P2, D-158). `@facilis.dev/core` espone `planSchema(from, to)`: batch SQL ordinati per la fase §2.5 con rischio per batch, lista `destructive`, precondizioni `requires` e problemi solo-macchina; un piano con problemi non produce batch. Lo snapshot dichiarato (§7.3) guadagna PK ordinata, indici, check, unique ed enum, e `isPrimaryKey` copre le PK composte; enum alterati, colonne identity/generated, indici non semplici, PK cambiate, FK pendenti e policy allargate falliscono chiusi. Il renderer orfano e' stato rimosso.
 - v1.26 — Il DDL nasce al rilascio, non si scrive a mano (D-158/D-159). La release pipeline genera un artefatto immutabile dal diff fra il tag del rilascio precedente e il tag nuovo, senza accesso al database. The deploy applier D-159 specified was never built and is withdrawn by D-204: applying the artifact to a database is the release environment's/operator's job, and the framework ships no applier — only the generator, the canonical digest, Release Preview and the dev-boot reconcile. drizzle-kit non e' un deploy step ne' una dipendenza runtime. §2/§4.2/§5.2/§5.3/§7.7/§8.3/§8.4.2/§9.3/§11.1/§11.2/§11.3/App. D follow.
 - v1.25 — `dbTables` è una dichiarazione applicata (D-157): ogni route dichiara tutte le relazioni che tocca, **tabelle e viste**, e il framework la verifica staticamente (analyzer con follow delle chiamate locali, gate CI, nuova regola 18 `route-table-declared`) e a runtime (guard su `ctx.db` e sulle elevazioni: `table_not_declared`, `raw_sql_not_allowed`); `rawSql: true` è l'unica deroga per `db.execute`, e l'audit delle elevazioni registra le tabelle osservate. §7.4/§8.4.6/§9.3/§11.2 follow.
 - v1.24 — Email verification (D-156). `auth.verification` (default disabled) abilita il flusso: la registrazione crea l'account con `users.email_verified_at` NULL e un link monouso (token hashato in `auth_email_verifications`, TTL 24 h), il login del blueprint rifiuta `403 email_unverified` finché l'indirizzo non è verificato, e la route `GET /api/auth/verify-email` consuma il link con un redirect sicuro. La delivery è del deploy (`FACILIS_EMAIL_WEBHOOK_URL`/`_TOKEN`); in `development`/`test` senza webhook il blueprint verifica subito (demo e smoke senza casella). Il link SSO a un account password ora si basa sulla verifica: un account verificato si collega, un account pendente viene reclamato dall'identità verificata con rimozione della password segnaposto (chiude SEC-02 alla radice). §5.1/§5.3/§8.4.4/§4.4/§12 follow.
-- v1.23 — Security hardening (review 2026-11-10): email canonica (`normalizeEmail`) e indice unico `lower(email)`, bootstrap del primo admin con token monouso `FACILIS_INITIAL_ADMIN_TOKEN` (D-150); link SSO verso un account password rifiutato di default (`auth.sso.linkPasswordAccounts`, D-151); throttle per route nel wrapper (`rateLimit`, chiave client address + route, D-152); cap dei byte del body prima del parsing e nuovo codice `payload_too_large` = 413 (D-153); gate CI che esegue l'analyzer sulle route di `examples/` e rifiuta wrapper non valido o `dbTables` assente (D-154). §5.1/§5.3/§7.4/§8.2/§8.4.1/§8.4.3/§8.6/§12 follow.
+- v1.23 — Security hardening (review 2026-11-10): email canonica (`normalizeEmail`) e indice unico `lower(email)`, bootstrap del primo admin con token monouso `FACILIS_INITIAL_ADMIN_TOKEN` (D-150); link SSO verso un account password rifiutato di default (dal v1.24 la prova è la verifica email, D-156); throttle per route nel wrapper (`rateLimit`, chiave client address + route, D-152); cap dei byte del body prima del parsing e nuovo codice `payload_too_large` = 413 (D-153); gate CI che esegue l'analyzer sulle route di `examples/` e rifiuta wrapper non valido o `dbTables` assente (D-154). §5.1/§5.3/§7.4/§8.2/§8.4.1/§8.4.3/§8.6/§12 follow.
 - v1.22 — Session id memorizzato come SHA-256 (D-144); coda gated da `jobs:read`/`jobs:exec` nelle policy RLS (D-145); rilevamento produzione fail-closed (D-146); SAML richiede `InResponseTo` (D-147); PBKDF2 600k + login a tempo costante (D-148); rate limiter del token endpoint con mappa limitata (D-149).
 - v1.21 — Il token endpoint e' rate-limited (D-143). `auth.apiClients.rateLimit` (default `windowMs: 60000`, `maxRequests: 30`) limita gli scambi per client id in una finestra fissa in-process; oltre il budget la route risponde `429 too_many_requests` (nuovo codice della registry chiusa O-002) con `retry-after`, prima di toccare il database, e audita il tentativo. La revoca resta per client: un client revocato invalida client e token in una transazione e non esiste revoca per singolo token. §7.1/§7.4/§8.6 follow.
 - v1.0–v1.20 — earlier versions are in the git history; their decisions are in DECISIONS.md.
@@ -3311,7 +3311,7 @@ IDE chat (D-100, hardened by D-102; D-181/D-192).
 **Status (2026-11-07): the PTC design (D-101/D-103) is the tool runtime.** The model writes
 one JavaScript program per step; the IDE executes it in an opaque-origin sandbox against a
 tool registry whose `source` access is read-only apart from the validated write tools (VFS reads,
-analyzer facts, manifest; MCP servers and skill-scoped capabilities are the extension seam — the
+analyzer facts, manifest; MCP servers are the extension seam — the
 graph and git families write only non-source state) and returns lossless JSON. D-181 adds the write
 family `write_file`/`delete_file`: each call validates one file with §9.3 before it writes, behind
 the clean-tree gate, and is the only source-write path; the final answer is the turn's summary
@@ -3382,7 +3382,7 @@ path, so invariant 9 and §9.5 are unchanged.
 
 ## 10. IDE (fork of Vivari Studio)
 
-Folder: `ide/`. Starts as the full upstream `packages/studio` at the pinned Vivari tag, then
+Folder: `ide/`. Starts as the full upstream `vendor/vivari/packages/studio` at the pinned Vivari tag, then
 follows this repository's toolchain (D-019). The kernel it runs on is the `vendor/vivari`
 submodule of our Vivari fork, pinned to `facilis/main` — upstream tag plus the fixes this repo
 depends on (D-018, D-030).
@@ -3404,11 +3404,10 @@ depends on (D-018, D-030).
 | Project graph | `ProjectGraphPanel.tsx` + `project-graph` editor tab | One graph from `@facilis.dev/analyze` (D-092): pages → routes → tables → views (D-160) and workflow definitions (D-161) plus FK/`relations()` edges, route→view `dbTables` edges and view→base-table edges; route cards carry the wrapper config's one-sentence description (D-129); a Canvas2D map-and-lens surface (D-219/D-221): domain overview with cross-domain ports, drill-down swimlanes (pages / routes / data / workflows), cached layout, pure-transform camera, draggable nodes, edge filters and table visibility, fullscreen, and a committable layout + markdown notes under `.facilis/graph/` (D-126); in-place security / elevated / shared / unknown lenses whose analyzer diagnostic codes resolve through i18n (D-220); a floating inspector drawer / mobile bottom sheet, line-anchored source snippets and the schematic page mini-page shaped by the page kind — app shell, split auth screen, bare page (D-170, D-176, D-178); per-page prerender toggle and eligibility facts (D-202) |
 | Commit graph | `CommitGraphPanel.tsx` + `commit-graph` editor tab | React Flow over the local git log: lanes, merge edges, branch/HEAD cards, details inspector (D-088) |
 | Diff tab | `EditorPanes.tsx` + `diff-session.ts` | Every SCM change opens a side-by-side HEAD ↔ working-tree diff, first hunk revealed (D-089) |
-| Entity Explorer | `DataExplorerPanel.tsx` + activity view + `data-query` tab | Live code ↔ DB diff and a read-only SQL console with Create-view (optional declared view permission, D-098), through a kernel-mediated same-origin dev proxy (D-097); declared tables from `@facilis.dev/analyze` still planned (O-011) |
+| Entity Explorer | `DataExplorerPanel.tsx` + activity view + `data-query` tab | Live code ↔ DB diff and a read-only SQL console with Create-view (optional declared view permission, D-098), through a kernel-mediated same-origin dev proxy (D-097) |
 | Release Preview | `ReleasePreviewPanel.tsx` + activity view | `buildReleasePreview(from, to)` (D-086) |
 | Project Switcher | Extend `Home.tsx` | Uses `ProjectRegistry` + git auth |
 | GitHub sign-in | Git dialogs + `GitHubSignIn.tsx` | OAuth device flow, token in tab memory (D-082) |
-| Stored credentials | Extend git modal | WebCrypto storage in OPFS (planned, other hosts) |
 | `applyPatch()` | `IdeController` method | Writes through `kernel.writeFiles` |
 
 **Status (2026-11-11):** the additions above are implemented and verified by the IDE suites plus
@@ -3775,8 +3774,8 @@ server handler reload on a VFS write, the framework batch write (`applyPatch`),
 isomorphic-git init/status/commit on the VFS, `/_openapi.json` carrying `x-db-tables`, and
 `facilis()` mounting Nitro in one `vite dev`. Items 8, 9 and 11 are covered by the
 Phase 1 headless suites (`packages/db`, `packages/nitro`). Item 7's *restore* works for the
-mirrored tree, but writes made after the dev server starts are not mirrored yet — a kernel
-write-behind stall tracked in D-028. Item 6's remote half (A11, PAT clone) stays Phase 2
+mirrored tree; writes made after the dev server starts were not mirrored until the fork pin
+carried the mirror-priority fix (D-030). Item 6's remote half (A11, PAT clone) stays Phase 2
 work because the Studio's git layer is local-only (D-025).
 
 ### 14.2 Phase 1
@@ -3796,7 +3795,7 @@ see `examples/todo-app/scripts/verify-headless.sh` and D-015.
 - Background jobs: a `server/jobs/**` definition runs in a system context and returns data;
   `ctx.jobs.enqueue` returns an id; a future-`runAt` job is inspectable and cancellable; a
   persisted queue survives a boot; the example app verifies it in
-  `scripts/verify-headless.sh` (D-107)
+  `examples/todo-app/scripts/verify-headless.sh` (D-107)
 - Workflows: a `server/workflows/**` chain of a job and an approval step runs through the tick,
   the approval task is decided through an app-owned authorized route, and the chain continues (or
   fails on rejection); a declared `onReject` step is reached instead of failing; the example app
@@ -3804,7 +3803,7 @@ see `examples/todo-app/scripts/verify-headless.sh` and D-015.
 - Binary storage: an attachment uploads as multipart (size-limited, `413` over the limit),
   is listed with its parent, downloads through the token-only `GET /api/files/:id?token=…`
   byte-for-byte, and a cross-user attach/delete is `404`; the example app verifies it in
-  `scripts/verify-headless.sh` (D-116)
+  `examples/todo-app/scripts/verify-headless.sh` (D-116)
 - Storage at rest: with `storage.encryption.enabled` the same attachment round-trip holds over
   AES-256-GCM ciphertext streamed through storage (the token-only download decrypts
   byte-for-byte), and a missing or malformed `FACILIS_STORAGE_ENCRYPTION_KEY` warns
@@ -4099,7 +4098,7 @@ of `facilis.config.ts` (Appendix B). The framework supplies `serverDir: "./serve
 | **Vite** | The dev server. Serves client with HMR, hosts Nitro as a plugin. |
 | **Nitro plugin** | Runs inside Vite. Serves API routes, OpenAPI, and server code in an isolated worker. |
 | **Manifest** | `FacilisManifest` — the runtime projection returned by `/__facilis/manifest` |
-| **Block** | A React component + `manifest.ts`, published to NPM, discovered by Studio |
+| **Block** | Retired (D-131); the manifest slot is reserved and always empty |
 | **Scoped table** | A Drizzle table with a column matching `tenantColumns` or `ownerColumns` |
 | **RLS** | Row-Level Security — Postgres feature filtering rows by policy |
 | **App role** | A role name defined in `facilis.config.ts` (`admin`, `manager`, …) |

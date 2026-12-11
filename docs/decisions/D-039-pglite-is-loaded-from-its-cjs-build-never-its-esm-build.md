@@ -33,7 +33,7 @@ dependency from a non-entry module can hang.
 **Update (2026-10-31, pin `e654919`):** a hostful `file:` URL is no longer fatal either: the
 runtime's `fileURLToPath` (and `Bun.fileURLToPath`) now converts `file://home/…` back to
 `/home/…` instead of throwing, because a browser can promote the first path segment of
-`"file:" + path` to the host (Chromium on Windows) — see D-041. The CJS load stays, for the two
+`"file:" + path` to the host (Chromium on Windows) — see the pin `e654919` (upstream PR #35). The CJS load stays, for the two
 reasons above.
 
 **Consequences:** the database no longer depends on a well-formed `import.meta.url` in the

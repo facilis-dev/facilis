@@ -9,7 +9,7 @@ import type {
 } from "@facilis.dev/db";
 
 /**
- * SQL rendering for the planned batches, ported from the orphaned D-109 renderer
+ * SQL rendering for the planned batches, ported from the orphaned renderer
  * (ide/src/ai/migration-sql.ts): identifiers are always double-quoted, defaults arrive as
  * SQL text from the snapshot, and constraint names are derived from the declaration so the
  * ADD and the DROP of the same constraint always use the same name (the snapshots do not

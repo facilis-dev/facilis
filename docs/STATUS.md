@@ -14,10 +14,10 @@ table is SPEC §12 and the still-open items are the open-items table in DECISION
 
 | Area | Where | Evidence |
 |---|---|---|
-| Framework packages | `packages/` (`core`, `db`, `auth`, `nitro`, `ai`, `analyze`, `time`, `i18n-db`, `storage`) | unit/integration suites (PGlite-backed), strict TypeScript, zero lint errors |
+| Framework packages | `packages/` (`core`, `db`, `auth`, `nitro`, `ai`, `analyze`, `time`, `i18n-db`, `storage`, `rum`) | unit/integration suites (PGlite-backed), strict TypeScript, zero lint errors |
 | IDE app | `ide/` — Vivari fork, MIT, starts at upstream `v1.1.2` | provenance, patch set and `diff -r` in [`ide/README.md`](../ide/README.md) |
 | Vivari engine | `vendor/vivari/` — git submodule | fork pinned to `facilis/main` = upstream `v1.14.0` + the fork's notes (`c1a3d74`, D-030) |
-| Acceptance app | [`examples/todo-app`](../examples/todo-app) | `scripts/verify-headless.sh`: auth, RBAC, CRUD, RLS, manifest, `x-db-tables`, jobs, attachments |
+| Acceptance app | [`examples/todo-app`](../examples/todo-app) | `examples/todo-app/scripts/verify-headless.sh`: auth, RBAC, CRUD, RLS, manifest, `x-db-tables`, jobs, attachments |
 | Showcase example | [`examples/showcase-app`](../examples/showcase-app) | static, frontend-only showcase with prerendered static and public-API pages (#161); a template kind in the creation picker (D-168) |
 | Template in the IDE | `ide/src/facilis/` | `pnpm ide:smoke` creates, paints and validates a Facilis app (the only creation path, D-051; example-backed template kinds via a picker, D-168) |
 | Chat + validator | `ide/src/ai/`, `packages/ai/` | PTC runtime — the only mode (D-101/D-103); 24 rules at `validate`/write (D-084/D-162); incremental validated `write_file`/`delete_file` tools and the atomic `write_files` batch (D-20261201) behind a clean-tree git gate with a commit-and-continue/stop pause (an AI-generated, editable commit summary) and turn Undo from HEAD (D-181/D-192); a message-and-script answer that never carries patches, ends with a summary and shows a git-changes footer outside the transcript (D-192); §9.4 shape-repair loop (D-100); host-side `web_fetch`/`web_image`/`web_download` under the deployment profile gate (D-175); UI pattern defaults from [UI-PATTERNS.md](./UI-PATTERNS.md) applied by the prompt, with an ask-first rule when the layout is open (D-186); the transcript follows only near the bottom, with a pin and jump-to-latest (D-187) |
@@ -34,6 +34,7 @@ table is SPEC §12 and the still-open items are the open-items table in DECISION
 | Email verification | `packages/auth/` | single-use link, unverified-login refusal, SSO claim (D-156) |
 | Deployment profiles + updates | `ide/vite.deployment.ts`, `ide/src/deploy/` | open/managed builds, CSP, offline update engine (D-063/D-064/D-065/D-070); `network.connect` also gates the AI's web tools (D-175) |
 | Release-time DDL | `packages/core/src/schema-plan/`, `packages/db/src/schema-digest.ts` | immutable artifact from the tag diff + canonical schema digest (D-158); no deploy applier ships (D-204) |
+| Observability | `packages/rum/`, `packages/nitro/src/runtime/telemetry/` | backend spans, frontend RUM and the framework-owned ingestion endpoint (D-203/D-209/D-210; [TELEMETRY.md](./TELEMETRY.md)); logs stay the D-119 pipeline |
 
 ## Evidence (run it)
 
@@ -52,10 +53,9 @@ table is SPEC §12 and the still-open items are the open-items table in DECISION
 ## Open work
 
 - **Phase 4:** the eval corpus and the browser matrix.
-- **Production observability** via OpenTelemetry — implemented (D-203, D-209, D-210; epic #131): backend spans, frontend RUM, a framework-owned ingestion endpoint and operator collector guidance ([TELEMETRY.md](./TELEMETRY.md)); the D-119 log pipeline stays separate.
-- **MCP polish:** the settings UI and the managed allowlist on the shipped MCP client (D-118; PTC.md phase 3 remainder). The skills extension is withdrawn (D-205); [AI-SKILLS.md](./AI-SKILLS.md) §8 keeps the design as history.
+- **MCP polish:** the settings UI and the managed allowlist on the shipped MCP client (D-118; PTC.md phase 3 remainder).
 - **Workflow retention/pruning and a dev inspection endpoint** ([WORKFLOWS.md](./WORKFLOWS.md), O-017).
-- **Open decisions:** O-005 (starter repo count), O-010 (auth schema reconcile), O-011
+- **Open decisions:** O-005 (standalone starter repo), O-010 (auth schema reconcile), O-011
   (declared-AST + preview mode C), O-012 (console RLS mode), O-013 (Entity Explorer views and
   reverse lookup), O-015 (definer-view provenance), O-017 (job workflows/retention), O-018
   (project-file picker), O-019 (log WORM/sinks), O-020 (SSO depth).

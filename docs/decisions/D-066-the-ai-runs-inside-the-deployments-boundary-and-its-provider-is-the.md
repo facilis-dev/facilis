@@ -7,7 +7,7 @@ key from the IDE origin, and it does not decide what leaves the browser. The set
 point the provider at a custom base URL, and the patch validator is still a Phase-0 skeleton.
 
 **Decision.** AI is a deployment-governed feature, not an ambient one. Contract:
-`docs/AI-SKILLS.md`.
+`docs/AI.md`.
 
 - egress is one declared exception: `ai.mode` is `off`, `byo` (allowlisted provider presets) or
   `gateway` (internal endpoint); provider hosts are compiled into `connect-src`, and a custom
@@ -15,8 +15,8 @@ point the provider at a custom base URL, and the patch validator is still a Phas
 - the BYO key stays in `localStorage` and requires preview isolation, so enabling AI and
   isolating the preview ship together.
 - the instruction hierarchy is fixed: only the build's system prompt and the user's actions can
-  grant capabilities; `AGENTS.md`, project files, the manifest, tool output and third-party
-  skill content are data or subordinate instructions.
+  grant capabilities; `AGENTS.md`, project files, the manifest and tool output are data or
+  subordinate instructions.
 - provider output is untrusted and only the user's Apply writes; the blocking validator rules
   (auth/RLS/`dbTables`/raw db/package policy/secrets/paths, plus tool calls) are a prerequisite,
   so `managed` defaults to `ai.mode: "off"` until they exist.

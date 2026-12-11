@@ -1,5 +1,6 @@
 # D-159 — Un rilascio e' un tag piu' un artefatto immutabile; il deploy applica artefatti con un ledger e un fingerprint
-**Status:** accepted (2026-11-10)
+**Status:** accepted (2026-11-10); the deploy-applier half (ledger, preflight, adopt/repair) is
+withdrawn by D-204 — only the tag + immutable artifact and Release Preview stand.
 
 **Context.** SPEC §2 dice che la pipeline esegue drizzle-kit migrate e POSTGRES §4 documenta uno
 snippet una-tantum: applicano SQL senza sapere a che release e' il database, senza verificare che il
@@ -47,7 +48,7 @@ momento del rilascio (l'IDE/CI non hanno il DB).
 
 **Consequences.** facilis db deploy/status/adopt/repair prende il posto dello snippet di POSTGRES
 §4; SPEC §2/§7.7/§11.3 e APP-UPDATES §5 cambiano; da emendare anche D-086 (premessa schema-lens),
-D-109 (completato da D-158), D-065/D-070 (step DB dell'upgrade), D-136 (RLS dentro gli artefatti),
+D-158 (renderer nel core), D-065/D-070 (step DB dell'upgrade), D-136 (RLS dentro gli artefatti),
 D-052 (snapshot PGlite dev), D-078 (publish + tag). Matrice di stati e flussi:
 docs/MIGRATION-PLAN.md §2.3-§2.5.
 

@@ -2,7 +2,7 @@
 **Status:** accepted (2026-11-11)
 
 **Context.** O-006 left the publish target open until Phase 6, and every generated project has
-installed the framework packages from tarballs the IDE serves on its own origin (D-022). The npm
+installed the framework packages from tarballs the IDE serves on its own origin. The npm
 organization `facilis.dev` now exists, and an npm scope is the organization name: the packages
 must move from `@facilis/*` to `@facilis.dev/*`, because an owner of `facilis.dev` cannot publish
 under the `facilis` scope. npm has no alias or relocation mechanism, so keeping the old names
@@ -27,7 +27,7 @@ would mean occupying a second organization instead.
   repaired to `.js`, `workspace:` deps are pinned to the release version, `devDependencies`/
   `scripts` are dropped, README/LICENSE are copied in and test modules are filtered out. The
   workspace tree is never modified, so local development keeps resolving `src/` (and the IDE
-  keeps its own dist-rewritten tarballs, D-022).
+  keeps its own dist-rewritten tarballs for dev vendoring, D-196).
 - **Credentials.** The workflow authenticates with the `NPM_TOKEN` repository secret (granular
   token with read/write on the organization); a missing secret fails before the first upload with
   a named error. Trusted publishing (OIDC) can replace the token once the packages exist and a

@@ -11,4 +11,4 @@ facilis.ai agentic manufacturing, Facilisgroup), so the wordmark alone is not se
 **Consequences:** every page title carries a descriptor ("Facilis — …"); `www` 301s to the apex;
 docs stay on the apex path until they outgrow it; GitHub org, npm scope `@facilis.dev` (O-006),
 social handles and `hello@facilis.dev` must be claimed early. Site strategy — including the
-two-pillar message architecture — lives in [`docs/WEBSITE.md`](./WEBSITE.md) (W-1, W-9).
+two-pillar message architecture — lives in [`docs/WEBSITE.md`](../WEBSITE.md) (W-1, W-9).

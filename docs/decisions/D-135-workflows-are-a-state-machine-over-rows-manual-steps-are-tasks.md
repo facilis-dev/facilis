@@ -3,7 +3,7 @@
 
 Owner request (2026-11-10): a workflow is a chain of jobs, and a manual step (typically an
 approval) should be the simplest possible mechanism — the chain stays suspended until a row
-flag changes. The jobs runtime (D-107, [JOBS.md](./JOBS.md)) deliberately keeps jobs
+flag changes. The jobs runtime (D-107, [JOBS.md](../JOBS.md)) deliberately keeps jobs
 independent (O-017: "a workflow is a separate construct"), and a job body runs through
 `runAsSystem` inside its own transaction on the single PGlite connection (JOBS.md §8): a
 suspended attempt would hold that connection and deadlock the app, and the browser host has no
@@ -20,7 +20,7 @@ and reconciles interrupted instances on boot. The manual flag is the task row's
 `tasks:decide`); the runtime keeps ownership of the workflow row, so a decision cannot race
 the tick and who decided when is audited. Like jobs, the framework owns no HTTP endpoint —
 the example project ships the task routes. Design and the phased plan (W1 tasks, W2 workflows, W3
-polish) are in [WORKFLOWS.md](./WORKFLOWS.md).
+polish) are in [WORKFLOWS.md](../WORKFLOWS.md).
 
 **Rejected.** A root job with `parent_job_id` and a `waiting` status (pollutes the job
 contract, scatters chain state — O-017); a chain assembled by `ctx.jobs` inside job bodies

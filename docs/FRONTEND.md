@@ -3,7 +3,7 @@
 How a Facilis project's client is organised. This is the **generated app's** frontend (the
 thing a developer builds in the IDE), not the IDE itself. The UI layer is template v2 (D-090):
 Tailwind CSS v4 + Base UI, with shadcn-style primitives copied into the project and owned by it.
-The v1 `@facilis.dev/ui` kit (D-055) was removed (D-096); projects created before D-090 are not
+The v1 `@facilis.dev/ui` kit was removed (D-096); projects created before D-090 are not
 supported. The stack builds on
 the date logic (`@facilis.dev/time`, D-056) and the i18n runtime (`@facilis.dev/core/i18n`, plus the
 optional `@facilis.dev/i18n-db/client`, D-057).

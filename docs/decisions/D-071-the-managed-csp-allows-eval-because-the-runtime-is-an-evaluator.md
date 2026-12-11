@@ -1,7 +1,7 @@
 # D-071 — The managed CSP allows eval, because the runtime is an evaluator
 **Status:** accepted (2026-11-01)
 
-[MANAGED-DEPLOYMENT.md](./MANAGED-DEPLOYMENT.md) §5 drafted a CSP without \`unsafe-eval\`; the
+[MANAGED-DEPLOYMENT.md](../MANAGED-DEPLOYMENT.md) §5 drafted a CSP without \`unsafe-eval\`; the
 spike (§12) measured the opposite: under that policy the Studio boots and a project is
 created, then the VM never evaluates and the preview never paints. The kernel compiles and
 runs the project's code with \`new Function\` - the requirement is documented in
