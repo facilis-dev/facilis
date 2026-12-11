@@ -5,13 +5,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   assertPublishable,
   compareSemver,
-  headlineVersion,
   isTransientPublishFailure,
   parseSemver,
   pinWorkspace,
   publishedMetadata,
   renderReleaseLedger,
   resolveReleaseSet,
+  selectReleaseSet,
   splitPublishable,
   stagePackage,
   verifyReleaseLedger,
@@ -35,10 +35,13 @@ describe("resolveReleaseSet", () => {
     ]);
   });
 
-  it("accepts prerelease and build metadata", () => {
-    expect(resolveReleaseSet([manifest("@facilis.dev/core", "1.2.3-beta.1+build.5")])).toEqual([
-      { name: "@facilis.dev/core", version: "1.2.3-beta.1+build.5" },
-    ]);
+  it("refuses a -dev development marker (a release branch finalizes it first)", () => {
+    expect(() => resolveReleaseSet([manifest("@facilis.dev/core", "0.1.22-dev")])).toThrow(
+      /development marker/,
+    );
+    expect(() => resolveReleaseSet([manifest("@facilis.dev/core", "1.2.3-beta.1")])).toThrow(
+      /development marker/,
+    );
   });
 
   it("refuses the 0.0.0 placeholder", () => {
@@ -108,22 +111,36 @@ describe("pinWorkspace", () => {
   });
 });
 
-describe("semver helpers and the headline", () => {
+describe("semver helpers", () => {
   it("parses and compares", () => {
     expect(parseSemver("0.1.10")).toEqual([0, 1, 10]);
     expect(parseSemver("nope")).toBeNull();
     expect(compareSemver([0, 2, 0], [0, 1, 10])).toBeGreaterThan(0);
     expect(compareSemver([0, 1, 10], [0, 1, 10])).toBe(0);
   });
+});
 
-  it("headline is the highest committed version of the set", () => {
-    expect(
-      headlineVersion([
-        { name: "@facilis.dev/core", version: "0.1.10" },
-        { name: "@facilis.dev/db", version: "0.2.0" },
-        { name: "@facilis.dev/ai", version: "0.1.9" },
-      ]),
-    ).toBe("0.2.0");
+describe("selectReleaseSet", () => {
+  const set = [
+    { name: "@facilis.dev/core", version: "0.1.22" },
+    { name: "@facilis.dev/ai", version: "0.1.21" },
+    { name: "@facilis.dev/db", version: "0.1.22" },
+  ];
+
+  it("is the packages whose version differs from the previous release tag", () => {
+    const previous = {
+      "@facilis.dev/core": "0.1.21",
+      "@facilis.dev/ai": "0.1.21",
+      "@facilis.dev/db": "0.1.21",
+    };
+    expect(selectReleaseSet(set, previous)).toEqual([
+      { name: "@facilis.dev/core", version: "0.1.22" },
+      { name: "@facilis.dev/db", version: "0.1.22" },
+    ]);
+  });
+
+  it("is empty for the first release, where what npm lacks defines the set", () => {
+    expect(selectReleaseSet(set, null)).toEqual([]);
   });
 });
 

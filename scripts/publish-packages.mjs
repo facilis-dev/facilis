@@ -1,17 +1,15 @@
 #!/usr/bin/env node
 // Publish the Facilis workspace packages to npm under the @facilis.dev scope (D-164/D-198).
-// Versioning (D-198): each package publishes EXACTLY the version committed in its
-// packages/*/package.json — a minor/major release is a manifest edit in a PR, not a flag.
-// Placeholder (0.0.0), unparseable or already-published versions fail the run, so a retry
-// never mints a second version. Internal workspace:* deps pin to the TARGET package's
-// committed version; versions may diverge, there is no lockstep. --dry-run rehearses staging
-// and skips the script's registry pre-check; npm publish --dry-run itself still refuses a
-// version already on npm — after a release that is the expected "nothing to publish" answer.
-// The workspace manifest is not publishable as-is (exports point at src/*.ts, deps use
-// workspace:), so each package is staged into a temp dir — exports -> dist/*.js, devDeps and
-// scripts dropped, README/LICENSE copied, test files filtered — and published from there.
-// The workspace tree is never modified, so local development keeps resolving sources (D-164).
-
+// Versioning (D-20261211): each package publishes EXACTLY the version committed in its
+// packages/*/package.json. `main` carries the next version with a `-dev` marker and never
+// publishes it; a release branch finalizes the markers it releases, and the tag's release set is
+// the packages whose version differs from the previous release tag (plus any committed version
+// npm does not serve yet, so an interrupted upload is repaired rather than bumped).
+// A `-dev` version, a 0.0.0 placeholder or an unparseable version fails the run: a development
+// marker is not a release. Internal workspace:* deps pin to the TARGET package's committed
+// version; versions may diverge, there is no lockstep. Publishing skips what npm already serves
+// (a re-run of a release completes it), and --dry-run rehearses staging.
+//
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -90,6 +88,10 @@ export function resolveReleaseSet(manifests) {
       throw new Error(`${name}: committed version ${JSON.stringify(version)} is not semver`);
     if (parts.every((part) => part === 0))
       throw new Error(`${name}: ${version} is the 0.0.0 placeholder — bump the manifest in a PR`);
+    if (!/^\d+\.\d+\.\d+$/.test(version))
+      throw new Error(
+        `${name}: ${version} is a development marker — a release branch finalizes it to x.y.z before the tag`,
+      );
     if (set.some((entry) => entry.name === name)) throw new Error(`duplicate package ${name}`);
     set.push({ name, version });
   }
@@ -119,12 +121,43 @@ export function splitPublishable(set, existingVersionsByName) {
   return { missing, present };
 }
 
-// The tag names the set by its highest version; the release notes carry the full ledger.
-export function headlineVersion(set) {
-  let best = set[0];
-  for (const entry of set)
-    if (compareSemver(parseSemver(entry.version), parseSemver(best.version)) > 0) best = entry;
-  return best.version;
+/**
+ * The packages a release publishes: the ones whose committed version differs from the previous
+ * release tag, plus any committed version npm does not serve yet (an interrupted upload is
+ * repaired, not bumped). With no previous tag nothing is "changed", so the first release under
+ * this scheme is defined by what npm lacks — a tag that would publish nothing fails later.
+ */
+export function selectReleaseSet(set, previous) {
+  if (previous === null) return [];
+  return set.filter(({ name, version }) => previous[name] !== version);
+}
+
+/**
+ * The versions the previous `release-*` tag carried, keyed by package name; null when this is
+ * the first release. The tag is the git-visible record of what the last release published
+ * (D-183), so it is the only base a release set needs.
+ */
+export function previousReleaseVersions(root = REPO_ROOT) {
+  const tagResult = spawnSync(
+    "git",
+    ["describe", "--tags", "--abbrev=0", "--match", "release-*", "HEAD^"],
+    { cwd: root, encoding: "utf8" },
+  );
+  if (tagResult.status !== 0) return { tag: null, versions: null };
+  const tag = tagResult.stdout.trim();
+  const versions = {};
+  for (const pkg of discoverPackages(root)) {
+    const relative = path.relative(root, pkg.dir) + "/package.json";
+    const show = spawnSync("git", ["show", `${tag}:${relative}`], { cwd: root, encoding: "utf8" });
+    if (show.status !== 0) continue;
+    try {
+      const manifest = JSON.parse(show.stdout);
+      if (typeof manifest.name === "string") versions[manifest.name] = manifest.version;
+    } catch {
+      // A manifest that did not parse there cannot name a version: treat it as absent.
+    }
+  }
+  return { tag, versions };
 }
 export function renderReleaseLedger(set) {
   return set.map(({ name, version }) => `${name}@${version}`).join("\n");
@@ -145,8 +178,8 @@ export function pinWorkspace(dependencies, versionByName) {
   };
   return Object.fromEntries(Object.entries(dependencies).map(pin));
 }
-function discoverPackages() {
-  const packagesDir = path.join(REPO_ROOT, "packages");
+function discoverPackages(root = REPO_ROOT) {
+  const packagesDir = path.join(root, "packages");
   const packages = [];
   for (const entry of fs.readdirSync(packagesDir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
@@ -306,29 +339,33 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
   const packages = discoverPackages();
   const set = resolveReleaseSet(packages.map((pkg) => pkg.manifest));
   const versionByName = Object.fromEntries(set.map(({ name, version }) => [name, version]));
-  const headline = headlineVersion(set);
-  console.log(`[publish] ${set.length} packages, headline ${headline}${dryRun ? " (dry)" : ""}`);
+  // The tag's set is what changed since the previous release tag (D-183), not "all ten".
+  const { tag: previousTag, versions: previous } = previousReleaseVersions();
+  const selected = selectReleaseSet(set, previous);
 
-  // Refuse an already-published set before the long build, not after it (D-198). --resume is
-  // the one exception: a registry 5xx that stopped the upload left part of the set already
-  // published, and the missing half is the same release (D-20261211).
-  let toPublish = set;
+  let releaseSet = selected;
+  let toPublish = selected;
   if (!dryRun) {
     const docs = await Promise.all(set.map(({ name }) => publishedMetadata(name)));
     const existing = {};
     set.forEach(({ name }, index) => {
       existing[name] = docs[index] ? Object.keys(docs[index].versions ?? {}) : [];
     });
-    if (argv.includes("--resume")) {
-      const { missing, present } = splitPublishable(set, existing);
-      toPublish = missing;
-      if (present.length) console.log(`[publish] resuming: ${describe(present)} already on npm`);
-      if (missing.length === 0)
-        console.log("[publish] resuming: the whole set is already published");
-    } else {
-      assertPublishable(set, existing);
-    }
+    const { missing, present } = splitPublishable(set, existing);
+    // A committed version npm does not serve is part of the release even when the previous tag
+    // already named it: that is how an interrupted upload is completed instead of bumped.
+    const selectedNames = new Set(selected.map(({ name }) => name));
+    const missingNames = new Set(missing.map(({ name }) => name));
+    releaseSet = set.filter(({ name }) => selectedNames.has(name) || missingNames.has(name));
+    toPublish = releaseSet.filter(({ name }) => missingNames.has(name));
+    if (present.length) console.log(`[publish] already on npm: ${describe(present)}`);
   }
+  if (releaseSet.length === 0)
+    fail(
+      `nothing to release: every committed version equals ${previousTag ?? "no earlier release"}; bump the packages this release takes in the release branch`,
+    );
+  console.log(`[publish] release set: ${describe(releaseSet)}${dryRun ? " (dry)" : ""}`);
+
   const toPublishNames = new Set(toPublish.map(({ name }) => name));
   const publishPackages = packages.filter((pkg) => toPublishNames.has(pkg.manifest.name));
   if (!skipBuild) run("pnpm", ["exec", "turbo", "run", "build", "--filter=./packages/*"]);
@@ -351,13 +388,15 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
       fs.rmSync(stage, { recursive: true, force: true });
     }
   }
-  if (!dryRun) await verifyPublished(set);
-  // version = headline keeps the tag step working; set = the full ledger for the release notes.
+  if (!dryRun) await verifyPublished(releaseSet);
+  // set = the release ledger for the release notes; the tag names the release, not a version.
   if (env.GITHUB_OUTPUT) {
-    const output = `version=${headline}\nset=${JSON.stringify(versionByName)}\n`;
-    fs.appendFileSync(env.GITHUB_OUTPUT, output);
+    const ledger = Object.fromEntries(releaseSet.map(({ name, version }) => [name, version]));
+    fs.appendFileSync(env.GITHUB_OUTPUT, `set=${JSON.stringify(ledger)}\n`);
   }
-  console.log(`[publish] done: ${set.length} packages (headline ${headline})`);
+  console.log(
+    `[publish] done: ${releaseSet.length} package(s) in the release set, ${publishPackages.length} uploaded`,
+  );
 }
 
 // Importable helpers for the tests and the workflow; main runs only when executed directly.
