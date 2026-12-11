@@ -33,6 +33,41 @@ function run(command, args, cwd = REPO_ROOT) {
   if (result.status !== 0) fail(`${command} ${args.join(" ")} exited with ${result.status}`);
 }
 
+/**
+ * npm answers 5xx from its provenance transparency log while the rest of the registry is
+ * healthy ("unexpected result from transparency log"); the upload never happened, so the same
+ * staged tarball can be offered again instead of burning the version. A refused version
+ * (`E409`), a permission error or anything else is a real failure: retrying hides it.
+ */
+export function isTransientPublishFailure(output) {
+  return /TLOG_CREATE_ENTRY_ERROR|unexpected result from transparency log|EAI_AGAIN|ETIMEDOUT|ECONNRESET|socket hang up|ERR_SOCKET_TIMEOUT/i.test(
+    output,
+  );
+}
+
+const PUBLISH_RETRY_DELAYS_MS = [15_000, 45_000];
+
+function sleepSync(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+/** `npm publish` with the retries the registry's own 5xx deserve (provenance incidents). */
+function publish(args) {
+  for (let attempt = 0; ; attempt += 1) {
+    const result = spawnSync("npm", args, { cwd: REPO_ROOT, encoding: "utf8" });
+    if (result.error) fail(`cannot run npm: ${result.error.message}`);
+    if (result.stdout) process.stdout.write(result.stdout);
+    if (result.stderr) process.stderr.write(result.stderr);
+    if (result.status === 0) return;
+    const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
+    if (attempt >= PUBLISH_RETRY_DELAYS_MS.length || !isTransientPublishFailure(output))
+      fail(`npm ${args.join(" ")} exited with ${result.status}`);
+    const delay = PUBLISH_RETRY_DELAYS_MS[attempt];
+    console.error(`[publish] registry answered ${result.status}; retrying in ${delay / 1000}s`);
+    sleepSync(delay);
+  }
+}
+
 export function parseSemver(version) {
   const match = typeof version === "string" ? SEMVER_RE.exec(version) : null;
   return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
@@ -281,7 +316,7 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
     const args = ["publish", stage, "--access", "public", "--tag", "latest"];
     if (dryRun) args.push("--dry-run");
     try {
-      run("npm", args);
+      publish(args);
     } finally {
       fs.rmSync(stage, { recursive: true, force: true });
     }
