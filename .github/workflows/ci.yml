@@ -37,10 +37,10 @@ jobs:
         # host cache at run time, so the install fetches no browser.
         run: pnpm install --frozen-lockfile
 
-      # The release publishes exactly the committed versions (D-20261204), so a packages/
-      # change that leaves the manifests alone fails at release time — after the merge, and
-      # for every later release too. Catch it on the pull request instead.
-      - name: Release bump (a packages/ change must move every manifest)
+      # A packages/ change must mark that package's next version with -dev (D-20261211): main
+      # carries development markers and never publishes them, and a release branch finalizes the
+      # ones it takes. Catch a missing marker on the pull request, not at release time.
+      - name: Release marker (a packages/ change must carry a -dev version)
         if: github.event_name == 'pull_request'
         run: node scripts/check-release-bump.mjs --base origin/${{ github.base_ref }}
 

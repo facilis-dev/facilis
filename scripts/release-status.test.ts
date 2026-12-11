@@ -47,6 +47,16 @@ describe("assessPackage", () => {
     expect(behind.problem).toContain("behind");
   });
 
+  it("treats a -dev marker as the normal main state, and a published one as a problem", () => {
+    const dev = assessPackage({ ...entry, committed: "0.2.0-dev" }, { version: "0.1.10" });
+    expect(dev.state).toBe("development");
+    expect(dev.problem).toBeUndefined();
+    expect(driftProblems([dev])).toEqual([]);
+    const leaked = assessPackage({ ...entry, committed: "0.2.0-dev" }, { version: "0.2.0-dev" });
+    expect(leaked.state).toBe("published-development");
+    expect(leaked.problem).toContain("development marker");
+  });
+
   it("reports unpublished, unreachable and invalid states as problems", () => {
     expect(assessPackage(entry, { version: null }).state).toBe("unpublished");
     expect(assessPackage(entry, { error: "timeout" }).state).toBe("unreachable");
@@ -65,7 +75,7 @@ describe("renderStatusReport", () => {
       assessPackage({ name: "@facilis.dev/db", committed: "0.2.0" }, { version: "0.1.10" }),
     ];
     const report = renderStatusReport(rows, {
-      tag: "v0.1.10",
+      tag: "release-2026-11-19",
       tagCommit: "abcdef1234",
       tagDate: "2026-11-19",
       headCommit: "abcdef1234",
@@ -76,8 +86,8 @@ describe("renderStatusReport", () => {
     expect(report).toContain("@facilis.dev/core");
     expect(report).toContain("in-sync");
     expect(report).toContain("drift");
-    expect(report).toContain("v0.1.10");
-    expect(report).toContain("info: headline of the last released set");
+    expect(report).toContain("release-2026-11-19");
+    expect(report).toContain("info: the last release tag");
     expect(report).toContain("(at the tag)");
     expect(driftProblems(rows)).toHaveLength(1);
   });

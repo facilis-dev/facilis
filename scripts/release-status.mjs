@@ -1,25 +1,27 @@
 #!/usr/bin/env node
-// What is committed, what npm serves, and where the two drift (D-198).
+// What is committed, what npm serves, and where the two drift (D-198/D-20261211).
 //
 //   pnpm release:status   # per-package committed version vs npm latest
 //
-// The source of truth is the committed packages/*/package.json manifests: a release
-// publishes exactly those versions (D-198). Exit semantics: NON-ZERO when any package's
-// committed version differs from npm's latest dist-tag (a bump not yet published, or npm
-// ahead of this checkout), when a package is unpublished, or when the registry is
-// unreachable; zero when every package is in sync. The old --check flag is accepted but
-// redundant — drift always fails. The last git tag is information only: it names the
-// headline of the last released set, not a per-package truth (D-183, amended by D-198).
+// The source of truth is the committed packages/*/package.json manifests, per package. A
+// `-dev` version is a development marker: it is expected on `main` and is NOT drift — unless npm
+// serves it, which would mean a development marker leaked into a release. Exit semantics:
+// NON-ZERO when a released version differs from npm's latest dist-tag (a bump not yet published,
+// or npm ahead of this checkout), when a package is unpublished while unmarked, when a -dev
+// version is published, or when the registry is unreachable; zero when every package is either
+// in sync or carrying a development marker. The old --check flag is accepted but redundant.
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { isDevelopmentVersion } from "./release-check.mjs";
+
 const REPO_ROOT = path.resolve(import.meta.dirname, "..");
 const REGISTRY = "https://registry.npmjs.org";
 const SCOPE = "@facilis.dev/";
-const TAG_RE = /^v(\d+\.\d+\.\d+)$/;
+const TAG_RE = /^release-/;
 const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
 function parseSemver(version) {
@@ -53,6 +55,18 @@ export function assessPackage({ name, committed }, latest) {
       state: "unreachable",
       problem: name + ": npm registry unreachable: " + latest.error,
     };
+  // A development marker is the normal state of main between releases (D-20261211); only a
+  // published one is a problem, because nothing may publish a -dev version.
+  if (isDevelopmentVersion(committed)) {
+    if (latest.version === committed)
+      return {
+        ...base,
+        latest: latest.version,
+        state: "published-development",
+        problem: name + ": the development marker " + committed + " was published on npm",
+      };
+    return { ...base, latest: latest.version ?? null, state: "development" };
+  }
   if (latest.version == null)
     return {
       ...base,
@@ -92,14 +106,17 @@ export function driftProblems(rows) {
 const pad = (label) => label.padEnd(24);
 
 export function renderStatusReport(rows, info) {
-  const lines = ["Facilis releases — committed manifests are the truth (D-198)", ""];
+  const lines = [
+    "Facilis releases — committed manifests are the truth; -dev is a development marker",
+    "",
+  ];
   if (info) {
     lines.push(
       pad("last tag") +
         (info.tag
           ? info.tag + "  " + (info.tagCommit ?? "").slice(0, 7) + "  " + info.tagDate
           : "none") +
-        "  (info: headline of the last released set)",
+        "  (info: the last release tag)",
     );
     lines.push(
       pad("HEAD") +
@@ -152,10 +169,10 @@ function git(args) {
   return result.status === 0 ? result.stdout.trim() : null;
 }
 
-// Informational only: the tag names the headline of the last released set, while the
-// per-package truth is the committed manifests vs npm (D-198).
+// Informational only: the tag names the last release, while the per-package truth is the
+// committed manifests vs npm (D-198/D-20261211).
 function gitInfo() {
-  const tags = (git(["tag", "--list", "v*", "--sort=-v:refname"]) ?? "")
+  const tags = (git(["tag", "--list", "release-*", "--sort=-v:refname"]) ?? "")
     .split("\n")
     .map((t) => t.trim());
   const tag = tags.find((candidate) => TAG_RE.test(candidate)) ?? null;

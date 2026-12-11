@@ -162,6 +162,13 @@
   in `vite.config.ts` (static template, D-168 amended). Dev serves the stored HTML via
   `configureServer` (no Service Worker change); the release artifact stays DB-only.
   §4.2, §5.6, §5.11, §7.1, §8.2, §10.6, §13 + Appendices B/E follow.
+- v1.37 — Development version markers and per-package releases (D-20261211). A `packages/` change
+  moves only that package, to its next version with a `-dev` suffix; the marker is never
+  published (the publish script and the release-tag guard both refuse it) and a release branch
+  finalizes the markers it releases. A release tag is `release-YYYYMMDD`, its set is what differs
+  from the previous release tag (plus any committed version npm does not serve), and its notes are
+  the per-release ledger; publishing skips versions npm already serves, so an interrupted upload is
+  completed instead of re-versioned. The hosted IDE is only built from a release tag.
 - v1.36 — Packages carry their released version; the IDE enforces a per-package minimum (D-198,
   issue #40). Every `packages/*/package.json` commits the version that package publishes —
   versions may diverge, there is no lockstep. The publish script uploads exactly those versions
