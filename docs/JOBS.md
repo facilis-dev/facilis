@@ -78,10 +78,14 @@ default export per file** — and implement the queue on framework primitives (D
 |---|---|---|
 | `maxConcurrent` | `2` | Attempts executing at the same time. |
 | `maxAttempts` | `1` | Total attempts including the first; `1` = no retry. |
-| `retryDelayMs` | `5000` | Fixed delay before a retry (exponential backoff is an open question). |
+| `retryDelayMs` | `5000` | Base delay of the retry backoff; it doubles per attempt. |
+| `retryMaxDelayMs` | `300000` | Ceiling the backoff stops doubling at. |
 | `timeoutMs` | `30000` | Wall-clock bound of one attempt. |
 | `pollIntervalMs` | `1000` | Scheduler tick (also bounded by "enqueue wakes the tick"). |
 | `persist` | `true` | Keep queue state in `facilis_jobs`; `false` uses the in-memory store. |
+| `retentionDays` | `30` | Delete finished rows older than this; `0` disables the age dimension. |
+| `retentionMaxRows` | `1000` | Keep only the newest N finished rows per table; `0` disables the count dimension. |
+| `retentionSweepMs` | `3600000` | Retention sweep interval, minimum `1000`; both dimensions at `0` disables the sweep. |
 
 A definition may override `maxAttempts` and `timeoutMs`; otherwise the config applies.
 
@@ -192,9 +196,14 @@ interface JobsApi {
 - **Concurrency.** The engine starts at most `maxConcurrent` attempts; a slot frees when the
   attempt settles (success, failure, timeout, cancellation). Enqueue wakes the tick.
 - **Retry.** A failed attempt with `attempts < maxAttempts` returns the job to `queued`
-  with `runAt = now + retryDelayMs` and the last error retained. Attempts are at-least-once:
-  a job that crashes the worker may be re-run after recovery. A declaration violation is the
-  exception: it is terminal, because the definition cannot change between attempts.
+  with the last error retained and `runAt = now + delay`, where
+  `ceiling = min(retryMaxDelayMs, retryDelayMs * 2 ** (attempts - 1))` and
+  `delay = max(1, floor(ceiling / 2 + random() * ceiling / 2))` — equal jitter, half fixed and
+  half drawn at random, so a burst of failures does not return to the queue in lockstep.
+  `attempts` is the count `claim` already incremented, so the first retry waits half to all of
+  `retryDelayMs`. Attempts are at-least-once: a job that crashes the worker may be re-run after
+  recovery. A declaration violation is the exception: it is terminal, because the definition
+  cannot change between attempts.
 - **Timeout.** One attempt is bounded by `timeoutMs`; the engine aborts the signal and
   records a `timeout after <n>ms` failure. JavaScript cannot force-kill a running function,
   so a job that ignores the signal keeps running while the engine has already moved on — the
@@ -233,6 +242,8 @@ recovery run outside any request and keep owning their transactions.
 - On boot, rows left `running` by a killed process are recovered: re-queued at `now` when
   `attempts < maxAttempts`, otherwise `failed` with an `interrupted` error. This is the
   at-least-once counterpart of a hard worker reload.
+- Finished rows do not accumulate: a retention sweep prunes the queue, the workflows and the
+  tasks on boot and on an interval (§10).
 
 ## 9. File layout
 
@@ -244,9 +255,12 @@ packages/nitro/src/runtime/jobs/
   contracts.ts                      internal StoredJob/JobStore/JobExecutor/JobTimers
   engine.ts                         scheduler: concurrency, retry, timeout, cancel, stats
   engine-support.ts                 engine helpers/constants (split for the 300-line gate)
+  retry-delay.ts                    pure backoff helper: equal jitter over the capped ceiling
+  retention.ts                      retention sweep: once at start, then per retentionSweepMs
   memory-store.ts                   JobStore fallback
   definitions.ts                    registry from the virtual module (dedupe, warnings)
   db-store.ts                       Drizzle-backed JobStore over facilis_jobs
+  db-store-prune.ts                 retention SQL over facilis_jobs/workflows/tasks
   row-mapping.ts                    facilis_jobs row <-> StoredJob mapping shared with db-store
   executor.ts                       runAsSystem-backed JobExecutor
   boot.ts                           registry + store choice + engine start, manifest warnings
@@ -256,12 +270,31 @@ packages/nitro/src/runtime/bootstrap.ts  starts the runtime, carries it in Boots
 packages/nitro/src/middleware/context.ts exposes event.context.facilis.jobs
 ```
 
-## 10. Out of scope (O-017)
+## 10. Retention, and what stays out of scope (O-017)
 
-Workflows/chains, retention & pruning policies for `facilis_jobs`, exponential backoff,
-multi-instance/distributed workers (the engine assumes one process per database), a dev-only
-inspection endpoint, and serverless scheduling guarantees. Project-graph nodes/edges for jobs
-are deferred (D-162). The durable parts (a persisted
-queue, an explicit claim/attempt counter) are the seam the workflow construct reuses. A
-workflow is implemented above the queue in [WORKFLOWS.md](./WORKFLOWS.md) (D-135, W1–W3 landed;
-SPEC §7.10); this section remains the jobs' own scope.
+The queue is bounded (D-20261211-jobs-retry-with-backoff-and-the-queue-is-pruned). A retention
+sweep deletes framework history on boot and on an interval; retries back off exponentially.
+
+- **What is deleted.** Finished rows only: `facilis_jobs` and `facilis_workflows` in
+  `succeeded`/`failed`/`cancelled` (age column `finishedAt`), and `facilis_tasks` in
+  `decided`/`expired`/`cancelled` (age column `createdAt`, where a standalone task's age
+  actually starts; the task row has no `finishedAt`). A `queued`, `running`, `waiting` or
+  `pending` row is live state, not history, and is never deleted.
+- **Two independent dimensions.** `retentionDays` deletes rows older than the window;
+  `retentionMaxRows` keeps only the newest N terminal rows per table — the surplus ids are
+  selected newest-first with an offset and then deleted, because Postgres has no
+  `DELETE … ORDER BY … LIMIT`. The age delete runs first, so the cap applies to what the window
+  kept. `0` disables one dimension; both `0` disables the sweep entirely.
+- **Where it runs.** `createRetentionSweeper` (`retention.ts`) sweeps once at start and then
+  once per `retentionSweepMs`, re-armed after each sweep so a slow prune cannot stack. It uses
+  the store's own policy scope (the `jobs:read`/`jobs:exec` framework permissions and the
+  tenant GUC the workflow/task policies also require), so retention has no escalation path of its
+  own. A failing prune is reported once per context as a `jobs_runtime_error` warning and the
+  sweep is re-armed; it never throws into boot and never stops the queue.
+- **Still out of scope.** Multi-instance/distributed workers (the engine assumes one process per
+  database), a dev-only HTTP inspection endpoint — SPEC §7.10 deliberately has none, since the
+  dev log and the workflow graph already show what happened and `ctx.jobs`/`ctx.workflows` stay
+  server-only — and serverless scheduling guarantees. Project-graph nodes/edges for jobs are
+  deferred (D-162). The durable parts (a persisted queue, an explicit claim/attempt counter) are
+  the seam the workflow construct reuses; a workflow is implemented above the queue in
+  [WORKFLOWS.md](./WORKFLOWS.md) (D-135, W1–W3 landed; SPEC §7.10).

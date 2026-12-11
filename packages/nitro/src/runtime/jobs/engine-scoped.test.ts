@@ -16,11 +16,16 @@ const definition = {
   run: async () => null,
 } as unknown as JobDefinition<unknown, unknown>;
 
-const TIMERS: JobTimers = { now: () => Date.UTC(2026, 10, 7), setTimeout: () => null, clearTimeout: () => {} };
+const TIMERS: JobTimers = {
+  now: () => Date.UTC(2026, 10, 7),
+  setTimeout: () => null,
+  clearTimeout: () => {},
+};
 const CONFIG: JobEngineConfig = {
   maxConcurrent: 1,
   maxAttempts: 1,
   retryDelayMs: 0,
+  retryMaxDelayMs: 300_000,
   timeoutMs: 1_000,
   pollIntervalMs: 10,
 };

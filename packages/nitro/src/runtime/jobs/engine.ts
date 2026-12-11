@@ -11,6 +11,7 @@ import {
   normalizeLimit,
   SYSTEM_TIMERS,
 } from "./engine-support.ts";
+import { retryDelay } from "./retry-delay.ts";
 
 interface RunningAttempt {
   readonly controller: AbortController;
@@ -146,7 +147,8 @@ export function createJobEngine(options: JobEngineOptions): JobEngine {
         ? outcome.error.slice(0, MAX_STORED_ERROR)
         : outcome.error;
     if (job.attempts < job.maxAttempts) {
-      await store.requeue(job.id, { runAt: new Date(timers.now() + config.retryDelayMs), error });
+      const delayMs = retryDelay(config, job.attempts, options.random ?? Math.random);
+      await store.requeue(job.id, { runAt: new Date(timers.now() + delayMs), error });
       return;
     }
     await store.complete(job.id, { status: "failed", error, finishedAt: now() });

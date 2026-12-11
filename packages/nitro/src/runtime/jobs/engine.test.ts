@@ -94,6 +94,8 @@ function fixture(
     config?: Partial<JobEngineConfig>;
     definitions?: readonly Def[];
     executor?: JobExecutor;
+    /** Fixed jitter source: 1 makes a delay land exactly on its ceiling. */
+    random?: () => number;
   } = {},
 ) {
   const timers: JobTimers & ReturnType<typeof createFakeTimers> = createFakeTimers();
@@ -109,12 +111,14 @@ function fixture(
       maxConcurrent: 1,
       maxAttempts: 1,
       retryDelayMs: 0,
+      retryMaxDelayMs: 300_000,
       timeoutMs: 1_000,
       pollIntervalMs: 10,
       ...options.config,
     },
     executor: options.executor ?? (async () => ({ ok: true })),
     timers,
+    random: options.random ?? (() => 1),
   });
   return { engine, store, timers };
 }
@@ -193,7 +197,7 @@ describe("createJobEngine", () => {
     expect((await store.get(third))?.status).toBe("running");
     await engine.stop();
   });
-  it("retries after retryDelayMs and fails once maxAttempts is exhausted", async () => {
+  it("retries with a doubling backoff and fails once maxAttempts is exhausted", async () => {
     const seen: number[] = [];
     const { engine, store, timers } = fixture({
       config: { maxAttempts: 3, retryDelayMs: 100 },
@@ -211,9 +215,28 @@ describe("createJobEngine", () => {
     expect(seen).toEqual([1]);
     await timers.advance(1);
     expect(seen).toEqual([1, 2]);
-    await timers.advance(100);
+    // The second retry doubles the base instead of repeating it (jitter fixed at its ceiling).
+    await timers.advance(199);
+    expect(seen).toEqual([1, 2]);
+    await timers.advance(1);
     expect(seen).toEqual([1, 2, 3]);
     expect(await store.get(id)).toMatchObject({ status: "failed", attempts: 3, error: "boom" });
+  });
+  it("draws the retry jitter from the injected random source", async () => {
+    const { engine, store, timers } = fixture({
+      config: { maxAttempts: 2, retryDelayMs: 1000 },
+      // Equal jitter at 0 is half the ceiling: 500 ms rather than the full 1000 ms base.
+      random: () => 0,
+      executor: async () => {
+        throw new Error("boom");
+      },
+    });
+    const { id } = await engine.enqueue("work", {});
+    await engine.start();
+    await timers.advance(0);
+
+    expect((await store.get(id))?.runAt.getTime()).toBe(timers.now() + 500);
+    await engine.stop();
   });
   it("fails a declaration violation without retrying and stores only the code", async () => {
     let calls = 0;

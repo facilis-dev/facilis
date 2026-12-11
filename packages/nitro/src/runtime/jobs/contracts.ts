@@ -47,6 +47,17 @@ export type JobOutcome =
       readonly finishedAt: Date;
     };
 
+/**
+ * What a retention sweep deletes. Both dimensions are optional so one can be configured
+ * while the other is off; the store never decides the window itself (docs/JOBS.md §10).
+ */
+export interface PruneOptions {
+  /** Delete finished rows whose finishedAt (tasks: createdAt) is older than this. */
+  readonly finishedBefore?: Date;
+  /** Keep only the newest N finished rows per table; 0/omitted means no count limit. */
+  readonly keepRows?: number;
+}
+
 /** Per-status counters for `ctx.jobs.stats`. */
 export interface JobCounts {
   readonly queued: number;
@@ -85,6 +96,12 @@ export interface JobStore {
   /** Recover rows left "running" by a crashed process; returns how many were touched. */
   recoverInterrupted(now: Date): Promise<number>;
   counts(): Promise<JobCounts>;
+  /**
+   * Deletes finished jobs, workflows and tasks — never a queued/running/waiting/pending row.
+   * Returns the number of rows removed; the age dimension runs before the count one so the
+   * survivor set is computed from what the window kept (docs/JOBS.md §10).
+   */
+  prune(options: PruneOptions): Promise<number>;
   close(): Promise<void>;
   /**
    * Optional view whose operations join `scope` (the request's policy transaction) instead
@@ -94,11 +111,12 @@ export interface JobStore {
   scoped?(scope: PolicyScopedDatabase): JobStore;
 }
 
-/** The engine's slice of `FacilisJobsConfig` (persistence and API caps stay outside). */
+/** The engine's slice of `FacilisJobsConfig` (persistence, retention and API caps stay outside). */
 export interface JobEngineConfig {
   readonly maxConcurrent: number;
   readonly maxAttempts: number;
   readonly retryDelayMs: number;
+  readonly retryMaxDelayMs: number;
   readonly timeoutMs: number;
   readonly pollIntervalMs: number;
 }
@@ -154,6 +172,8 @@ export interface JobEngineOptions {
   readonly executor: JobExecutor;
   /** Defaults to the process clock and timers. */
   readonly timers?: JobTimers;
+  /** Random source of the retry jitter; tests inject a fixed value instead of Math.random. */
+  readonly random?: () => number;
   /** Receives unexpected engine-level failures (a store write failing in the tick). */
   readonly onError?: (error: unknown, context: string) => void;
 }
