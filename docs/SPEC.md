@@ -1678,6 +1678,12 @@ maps to no `runtime` key is a fatal boot error, except the names the framework i
 the build-only switches and `FACILIS_IDE_ORIGIN`, the IDE's dev-only bridge origin (D-233).
 They stay out of `runtime`, so an app can neither read nor shadow them.
 
+In development the values come from the environment of the process that runs the app: the
+project's `.env` (or `.env.local`), which the dev server loads at boot both in the IDE and
+outside it, or the process environment itself; in production the operator sets the same
+variables. How the user supplies a secret, and what the assistant must do instead of
+handling a value, is [SECRETS.md](./SECRETS.md) (D-20261206).
+
 ### 7.2 `BlockManifest`
 
 **Reserved (D-131).** No package ships a block manifest any more; the type stays in the
@@ -3163,6 +3169,13 @@ Rules the AI must obey:
 15. **Destructive schema changes are allowed once the clean-tree gate passed:** they are flagged destructive (rule 15), explained in the summary, and the user can undo the turn.
 16. **Design is a token contract** (D-185): colour, radius and shadow come from the role tokens in `src/styles.css` — never a raw hex, a palette class or an arbitrary value; every route renders inside `<Page>`; an async surface ships its loading, empty, error and ready states in the same change; motion is the template's CSS recipes, never a library. The full section ships in the prompt ([DESIGN.md](./DESIGN.md) §10), and the project carries its own `DESIGN.md`, injected as project data.
 17. **UI follows the interaction pattern catalog** in [UI-PATTERNS.md](./UI-PATTERNS.md) (D-186): a short create form is a page-header button → dialog → save (a long or multi-step form keeps its own page); an alternate view (calendar, board) is its own route with a view switcher and never replaces the list on mobile; list refinements live in a side drawer with removable chips and URL state; destructive actions are confirmed by name; one responsive breakpoint. The defaults are the contract; an explicit user choice overrides them, and a request whose information architecture is open gets one short question naming the default and the alternative before anything is written.
+18. **A secret is declared, never written.** A credential is a `runtime` key declared
+    `{ secret: true }` in `facilis.config.ts`; its value is supplied by the user in the
+    environment of the dev server — the project's `.env`, or the operator's environment in
+    production — never by the model, never into a file, the answer or
+    a log. Server code reads it as
+    `ctx.runtime.<key>`; a client-visible value is a `public` key or an authorized route. See
+    [SECRETS.md](./SECRETS.md) (D-20261206).
 
 ### 9.3 Patch Validator (24 Rules)
 

@@ -214,6 +214,10 @@ pnpm facilis:env --dir examples/todo-app            # KEY | SOURCE | VALUE; secr
 pnpm facilis:env --dir examples/todo-app --example  # writes .env.example next to the config
 ```
 
+In development those values come from the dev server's environment — the project's `.env`,
+which the server loads at boot; [SECRETS.md](./SECRETS.md) is the contract for declaring a secret,
+supplying it, and what the assistant does with it.
+
 The table prints `declared` or `env` per key, so the operator sees where each value came
 from. `--example` renders `.env.example` from the config (it is generated, never
 hand-written), refuses to overwrite a file whose header is not the generated one, and prints

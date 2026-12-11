@@ -56,6 +56,21 @@ describe("SYSTEM_PROMPT", () => {
     }
   });
 
+  it("states the secret handoff (D-20261206)", () => {
+    for (const token of [
+      "## Secrets and configuration values",
+      "{ secret: true }",
+      "FACILIS_",
+      ".env.example",
+      "restart with Run",
+      "ctx.runtime.<key>",
+      "never ask for it in the chat",
+      "environment panel",
+    ]) {
+      expect(SYSTEM_PROMPT).toContain(token);
+    }
+  });
+
   it("states the message-and-script response contract", () => {
     for (const token of [
       "Return exactly one JSON object",
@@ -63,7 +78,9 @@ describe("SYSTEM_PROMPT", () => {
       '"script"',
       "write_file/delete_file",
       "never return a patch set",
-      "Never put secrets",
+      "Never write a secret value",
+      "puts it in the project's",
+      ".env.example",
     ]) {
       expect(SYSTEM_PROMPT).toContain(token);
     }

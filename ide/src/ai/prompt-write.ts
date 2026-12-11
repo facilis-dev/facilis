@@ -32,7 +32,7 @@ export const WRITE_CONTRACT = [
   '- "message" is what the user reads: the turn\'s final summary, naming every file you wrote or deleted and what changed in it.',
   '- "script" is the optional PTC program body that runs before the answer; every project change goes through write_file/delete_file/write_files inside a script.',
   '- Never return file content in the answer and never return a patch set: a "patches" field is rejected before it can reach the project.',
-  "- Never put secrets, tokens, API keys or credentials in any file.",
+  "- Never write a secret value into any file — source, config, locales, fixtures or docs — or into the answer. A credential is declared { secret: true } under runtime and its value comes from the environment: the user puts it in the project's `.env` (copy `.env.example`, fill the line, restart with Run), the operator sets it in production.",
 ].join("\n");
 
 /** The response-contract section, as the system prompt renders it. */

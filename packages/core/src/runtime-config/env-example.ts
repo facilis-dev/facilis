@@ -10,7 +10,8 @@ const HEADER = [
   ENV_EXAMPLE_HEADER,
   "# Deployment values live in the `runtime` and `public` sections of facilis.config.ts (D-224).",
   "# Copy to `.env` and uncomment the lines you need: every entry is a comment, so a copied file",
-  "# changes nothing, and no secret value is ever written here.",
+  "# changes nothing, and no secret value is ever written here. The dev server loads `.env` at",
+  "# boot, in the IDE and outside it; a deployment sets the same names in its own environment.",
 ].join("\n");
 
 /**
