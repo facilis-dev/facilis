@@ -15,6 +15,7 @@ import {
   authPasskeys,
 } from "./passkeys/tables.ts";
 import { authIdentities, authSsoStates } from "./sso/tables.ts";
+import { authTotpChallenges, authTotpCredentials, authTotpRecoveryCodes } from "./totp/tables.ts";
 import {
   apiClients,
   apiTokens,
@@ -146,6 +147,29 @@ export const AUTH_TABLE_STATEMENTS: readonly string[] = [
     used_at timestamp,
     tenant_id uuid NOT NULL DEFAULT nullif(current_setting('app.tenant_id', true), '')::uuid
   )`,
+  `CREATE TABLE IF NOT EXISTS auth_totp_credentials (
+    user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    secret text NOT NULL,
+    confirmed_at timestamp,
+    created_at timestamp DEFAULT now() NOT NULL,
+    tenant_id uuid NOT NULL DEFAULT nullif(current_setting('app.tenant_id', true), '')::uuid
+  )`,
+  `CREATE TABLE IF NOT EXISTS auth_totp_recovery_codes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    code_hash text NOT NULL,
+    used_at timestamp,
+    created_at timestamp DEFAULT now() NOT NULL,
+    tenant_id uuid NOT NULL DEFAULT nullif(current_setting('app.tenant_id', true), '')::uuid
+  )`,
+  `CREATE TABLE IF NOT EXISTS auth_totp_challenges (
+    id text PRIMARY KEY,
+    user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at timestamp NOT NULL,
+    consumed_at timestamp,
+    created_at timestamp DEFAULT now() NOT NULL,
+    tenant_id uuid NOT NULL DEFAULT nullif(current_setting('app.tenant_id', true), '')::uuid
+  )`,
 ];
 
 const RLS_TABLES: readonly (readonly [string, PgTable])[] = [
@@ -163,6 +187,9 @@ const RLS_TABLES: readonly (readonly [string, PgTable])[] = [
   ["auth_passkey_challenges", authPasskeyChallenges],
   ["auth_passkey_recovery_codes", authPasskeyRecoveryCodes],
   ["auth_passkey_recovery_tokens", authPasskeyRecoveryTokens],
+  ["auth_totp_credentials", authTotpCredentials],
+  ["auth_totp_recovery_codes", authTotpRecoveryCodes],
+  ["auth_totp_challenges", authTotpChallenges],
 ];
 
 /**
