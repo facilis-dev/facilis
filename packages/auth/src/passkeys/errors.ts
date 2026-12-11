@@ -20,8 +20,10 @@ export const PASSKEY_ERROR_CODES = [
   "passkey_credential_unknown",
   /** Deleting it would leave the account without any passkey. */
   "passkey_last_credential",
-  /** Unknown, already-used or malformed recovery code; never revealed which. */
+  /** Unknown, already-used or malformed recovery code or email link; never revealed which. */
   "passkey_recovery_invalid",
+  /** The deployment's email webhook refused or could not be reached (D-20261207). */
+  "passkey_email_failed",
   /** The account is already passkey-only. */
   "passkey_only_enabled",
   /** The account is not passkey-only. */

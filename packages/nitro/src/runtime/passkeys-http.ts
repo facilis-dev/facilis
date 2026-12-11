@@ -28,6 +28,7 @@ export const PASSKEY_ROUTE_TABLES = [
   "auth_passkeys",
   "auth_passkey_challenges",
   "auth_passkey_recovery_codes",
+  "auth_passkey_recovery_tokens",
 ] as const;
 
 export const PASSKEY_ROUTE_PREFIX = "/api/auth/passkey";
@@ -137,6 +138,7 @@ const PASSKEY_HTTP_ERRORS: Readonly<Record<PasskeyErrorCode, HttpError>> = {
   passkey_credential_exists: { status: 409, code: "passkey_credential_exists" },
   passkey_last_credential: { status: 409, code: "passkey_last_credential" },
   passkey_recovery_invalid: { status: 400, code: "passkey_recovery_invalid" },
+  passkey_email_failed: { status: 502, code: "passkey_email_failed" },
   passkey_only_enabled: { status: 409, code: "passkey_only_enabled" },
   passkey_only_disabled: { status: 409, code: "passkey_only_disabled" },
   passkey_required: { status: 400, code: "passkey_required" },

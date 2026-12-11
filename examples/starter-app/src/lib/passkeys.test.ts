@@ -34,6 +34,11 @@ import {
   renamePasskey,
   verifyPasskeyRecovery,
 } from "./passkeys.ts";
+import {
+  fetchPasskeyConfig,
+  requestRecoveryEmail,
+  startEmailRecovery,
+} from "./passkeys-recovery.ts";
 
 const CREATION_OPTIONS: PublicKeyCredentialCreationOptionsJSON = {
   rp: { id: "example.test", name: "Facilis" },
@@ -124,6 +129,7 @@ describe("passkeyErrorMessageKey", () => {
       "passkey_only_enabled",
       "passkey_only_disabled",
       "invalid_password",
+      "passkey_email_failed",
     ];
     for (const code of codes) {
       const key = passkeyErrorMessageKey(code);
@@ -386,5 +392,45 @@ describe("recovery", () => {
       messageKey: "auth.passkeys.errors.passkey_recovery_invalid",
     });
     expect(webauthn.startRegistration).not.toHaveBeenCalled();
+  });
+});
+describe("email recovery", () => {
+  it("reads the public capability slice and hides when the feature is off", async () => {
+    queueFetch(jsonResponse({ enforcement: "enrolled", emailRecovery: true }));
+    await expect(fetchPasskeyConfig()).resolves.toEqual({
+      status: "ok",
+      value: { enforcement: "enrolled", emailRecovery: true },
+    });
+
+    queueFetch(jsonResponse({ code: "not_found" }, 404));
+    await expect(fetchPasskeyConfig()).resolves.toEqual({ status: "disabled" });
+  });
+
+  it("requests a recovery link and returns the development link", async () => {
+    queueFetch(
+      jsonResponse({ sent: true, devLink: "http://localhost/recover/email?token=t" }, 202),
+    );
+    const result = await requestRecoveryEmail("user@example.test");
+    expect(result).toEqual({
+      status: "ok",
+      value: { sent: true, devLink: "http://localhost/recover/email?token=t" },
+    });
+    expect(callAt(0).url).toBe("/api/auth/passkey/recover/email");
+    expect(bodyAt(0)).toEqual({ email: "user@example.test" });
+  });
+
+  it("exchanges the token for registration options and prompts the authenticator", async () => {
+    queueFetch(jsonResponse({ options: CREATION_OPTIONS }));
+    const result = await startEmailRecovery("token-value");
+    expect(result).toEqual({ status: "ok", value: REGISTRATION });
+    expect(callAt(0).url).toBe("/api/auth/passkey/recover/email/options");
+    expect(bodyAt(0)).toEqual({ token: "token-value" });
+    expect(webauthn.startRegistration).toHaveBeenCalledWith({ optionsJSON: CREATION_OPTIONS });
+  });
+
+  it("maps a delivery failure to its catalogue key", () => {
+    expect(passkeyErrorMessageKey("passkey_email_failed")).toBe(
+      "auth.passkeys.errors.email_failed",
+    );
   });
 });

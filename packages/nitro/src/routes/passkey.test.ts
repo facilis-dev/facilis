@@ -24,6 +24,8 @@ vi.mock("../runtime/passkeys.ts", async (importOriginal) => {
     disableOnly: vi.fn(),
     startRecovery: vi.fn(),
     finishRecovery: vi.fn(),
+    requestRecoveryEmail: vi.fn(),
+    startEmailRecovery: vi.fn(),
   };
 });
 
@@ -42,6 +44,8 @@ import {
   finishRegistration,
   listCredentials,
   renameCredential,
+  requestRecoveryEmail,
+  startEmailRecovery,
   startLogin,
   startRecovery,
   startRegistration,
@@ -64,6 +68,14 @@ const config: FacilisConfig = defineConfig({
 
 const disabledConfig: FacilisConfig = defineConfig({
   auth: { defaultRole: "user", roles: { user: [] } },
+});
+
+const emailConfig: FacilisConfig = defineConfig({
+  auth: {
+    defaultRole: "user",
+    roles: { user: [] },
+    passkeys: { enabled: true, enforcement: "all", emailRecovery: true },
+  },
 });
 
 let db: FacilisDb;
@@ -149,6 +161,8 @@ beforeEach(() => {
     disableOnly,
     startRecovery,
     finishRecovery,
+    requestRecoveryEmail,
+    startEmailRecovery,
   ]) {
     vi.mocked(mock).mockReset();
   }
@@ -488,5 +502,62 @@ describe("passkey route dispatch", () => {
     const response = (await handler(event)) as Response;
     expect(response.status).toBe(403);
     expect(startLogin).not.toHaveBeenCalled();
+  });
+  it("publishes the public capability slice", async () => {
+    vi.mocked(getBootstrap).mockResolvedValue(state(emailConfig));
+    const { event } = makeEvent("/api/auth/passkey/config");
+    const response = (await handler(event)) as Response;
+    expect(response.status).toBe(200);
+    expect(await bodyOf(response)).toEqual({ enforcement: "all", emailRecovery: true });
+  });
+
+  it("answers not_found for email recovery when the channel is disabled", async () => {
+    const { event } = makeEvent("/api/auth/passkey/recover/email", {
+      method: "POST",
+      session: false,
+      body: { email: "user@example.com" },
+    });
+    const response = (await handler(event)) as Response;
+    expect(response.status).toBe(404);
+    expect(await bodyOf(response)).toEqual({ code: "not_found" });
+    expect(requestRecoveryEmail).not.toHaveBeenCalled();
+  });
+
+  it("requests a recovery link with a generic 202", async () => {
+    vi.mocked(getBootstrap).mockResolvedValue(state(emailConfig));
+    vi.mocked(requestRecoveryEmail).mockResolvedValue({
+      sent: true,
+      devLink: "http://localhost/recover/email?token=x",
+    });
+    const { event } = makeEvent("/api/auth/passkey/recover/email", {
+      method: "POST",
+      session: false,
+      body: { email: "User@Example.com" },
+    });
+    const response = (await handler(event)) as Response;
+    expect(response.status).toBe(202);
+    expect(await bodyOf(response)).toEqual({
+      sent: true,
+      devLink: "http://localhost/recover/email?token=x",
+    });
+    expect(requestRecoveryEmail).toHaveBeenCalledWith(expect.anything(), "user@example.com");
+  });
+
+  it("issues registration options from a recovery link and stages the challenge cookie", async () => {
+    vi.mocked(getBootstrap).mockResolvedValue(state(emailConfig));
+    vi.mocked(startEmailRecovery).mockResolvedValue({
+      options: CREATION_OPTIONS,
+      challengeId: CHALLENGE_ID,
+    });
+    const { event, resHeaders } = makeEvent("/api/auth/passkey/recover/email/options", {
+      method: "POST",
+      session: false,
+      body: { token: "t".repeat(32) },
+    });
+    const response = (await handler(event)) as Response;
+    expect(response.status).toBe(200);
+    expect(await bodyOf(response)).toEqual({ options: CREATION_OPTIONS });
+    expect(startEmailRecovery).toHaveBeenCalledWith(expect.anything(), "t".repeat(32));
+    expect(cookieValue(resHeaders)).toContain("facilis_passkey_challenge=");
   });
 });

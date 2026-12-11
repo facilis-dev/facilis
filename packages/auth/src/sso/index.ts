@@ -92,7 +92,8 @@ export type {
 } from "./identity.ts";
 export { completeLogin, startLogin } from "./login.ts";
 export { DEFAULT_POST_LOGIN_PATH, postLoginPath, ssoCallbackUrl } from "./paths.ts";
-export type { CompleteLoginInput, CompleteLoginResult, SsoFlowDeps } from "./login.ts";
+export type { SsoFlowDeps } from "./flow-deps.ts";
+export type { CompleteLoginInput, CompleteLoginResult } from "./login.ts";
 export type {
   FetchInit,
   FetchLike,

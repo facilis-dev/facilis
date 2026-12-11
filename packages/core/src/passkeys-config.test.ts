@@ -17,6 +17,8 @@ describe("auth.passkeys", () => {
       rpName: "Facilis app",
       rpId: undefined,
       origins: [],
+      enforcement: "off",
+      emailRecovery: false,
     });
   });
 
@@ -26,6 +28,8 @@ describe("auth.passkeys", () => {
       rpName: "Acme",
       rpId: "example.com",
       origins: ["https://preview.example.com", "http://localhost:5173"],
+      enforcement: "enrolled",
+      emailRecovery: true,
     });
 
     expect(config.auth.passkeys).toEqual({
@@ -33,6 +37,8 @@ describe("auth.passkeys", () => {
       rpName: "Acme",
       rpId: "example.com",
       origins: ["https://preview.example.com", "http://localhost:5173"],
+      enforcement: "enrolled",
+      emailRecovery: true,
     });
   });
 
@@ -57,6 +63,26 @@ describe("auth.passkeys", () => {
     expect(() => configWith({ rpId: "example.com:443" })).toThrow(/rpId/);
     expect(() => configWith({ rpId: "example.com/app" })).toThrow(/rpId/);
     expect(() => configWith({ rpId: "" })).toThrow(/rpId/);
+  });
+
+  it("accepts every enforcement level when the feature is enabled", () => {
+    expect(configWith({ enabled: true, enforcement: "off" }).auth.passkeys.enforcement).toBe("off");
+    expect(configWith({ enabled: true, enforcement: "enrolled" }).auth.passkeys.enforcement).toBe(
+      "enrolled",
+    );
+    expect(configWith({ enabled: true, enforcement: "all" }).auth.passkeys.enforcement).toBe("all");
+  });
+
+  it("rejects a policy or recovery channel on a disabled feature", () => {
+    // Both would be silent no-ops at runtime, so the config must fail where the fix is visible.
+    expect(() => configWith({ enforcement: "enrolled" })).toThrow(/enforcement requires enabled/);
+    expect(() => configWith({ emailRecovery: true })).toThrow(/emailRecovery requires enabled/);
+    expect(() => configWith({ enabled: false, enforcement: "all" })).toThrow(/requires enabled/);
+  });
+
+  it("rejects an unknown enforcement level", () => {
+    expect(() => configWith({ enabled: true, enforcement: "sometimes" })).toThrow(/enforcement/);
+    expect(() => configWith({ enabled: true, emailRecovery: "yes" })).toThrow(/emailRecovery/);
   });
 
   it("rejects invalid values instead of dropping them", () => {

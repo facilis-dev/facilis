@@ -17,6 +17,7 @@ import { users } from "../tables.ts";
 const passkeysRls = rlsForTable({ tenantColumn: "tenant_id" });
 const challengesRls = rlsForTable({ tenantColumn: "tenant_id" });
 const recoveryCodesRls = rlsForTable({ tenantColumn: "tenant_id" });
+const recoveryTokensRls = rlsForTable({ tenantColumn: "tenant_id" });
 
 /**
  * One WebAuthn credential. `public_key` is the base64url COSE key the authenticator registered;
@@ -110,9 +111,41 @@ export const authPasskeyRecoveryCodes = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * Single-use email recovery tokens (D-20261207): `id` is `sha256(token)` and the token itself
+ * travels only in the emailed link. Each row names the account it may recover, expires within
+ * minutes and is burned when the registration options are issued, so a leaked mailbox archive
+ * cannot replay an old link.
+ */
+export const authPasskeyRecoveryTokens = pgTable(
+  "auth_passkey_recovery_tokens",
+  {
+    id: text("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    expiresAt: timestamp("expires_at").notNull(),
+    usedAt: timestamp("used_at"),
+    tenantId: tenantColumn(),
+  },
+  (table) => [
+    // Issuing a token deletes this user's expired rows; the index keeps that purge cheap.
+    index("auth_passkey_recovery_tokens_user_idx").on(table.userId),
+    ...recoveryTokensRls.policies,
+    pgPolicy("auth_passkey_recovery_tokens_tenant_access", {
+      for: "all",
+      using: sql`nullif(current_setting('app.tenant_id', true), '') IS NOT NULL`,
+      withCheck: sql`nullif(current_setting('app.tenant_id', true), '') IS NOT NULL`,
+    }),
+  ],
+).enableRLS();
+
 export type AuthPasskeyRow = typeof authPasskeys.$inferSelect;
 export type NewAuthPasskeyRow = typeof authPasskeys.$inferInsert;
 export type AuthPasskeyChallengeRow = typeof authPasskeyChallenges.$inferSelect;
 export type NewAuthPasskeyChallengeRow = typeof authPasskeyChallenges.$inferInsert;
 export type AuthPasskeyRecoveryCodeRow = typeof authPasskeyRecoveryCodes.$inferSelect;
 export type NewAuthPasskeyRecoveryCodeRow = typeof authPasskeyRecoveryCodes.$inferInsert;
+export type AuthPasskeyRecoveryTokenRow = typeof authPasskeyRecoveryTokens.$inferSelect;
+export type NewAuthPasskeyRecoveryTokenRow = typeof authPasskeyRecoveryTokens.$inferInsert;

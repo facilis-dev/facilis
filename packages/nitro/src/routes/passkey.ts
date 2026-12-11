@@ -7,6 +7,8 @@ import {
   enablePasskeyOnlySchema,
   loginVerifySchema,
   parsePasskeyBody,
+  recoverEmailOptionsSchema,
+  recoverEmailSchema,
   recoverOptionsSchema,
   recoverVerifySchema,
   registerVerifySchema,
@@ -21,6 +23,9 @@ import {
   finishRegistration,
   listCredentials,
   PASSKEY_ROUTE_PREFIX,
+  publicPasskeyConfig,
+  requestRecoveryEmail,
+  startEmailRecovery,
   PASSKEY_ROUTE_TABLES,
   passkeyErrorResponse,
   passkeyJson,
@@ -46,6 +51,8 @@ import {
  *   POST   /login/options      POST   /login/verify
  *   POST   /only               POST   /only/disable
  *   POST   /recover/options    POST   /recover/verify
+ *   POST   /recover/email      POST   /recover/email/options
+ *   GET    /config
  *
  * One handler answers the whole namespace; the Lead registers it at `/api/auth/passkey/**`.
  * Every response is JSON with `cache-control: no-store` and a `{ code }` body on failure; the
@@ -63,7 +70,7 @@ function decodeSegment(segment: string): string | null {
   }
 }
 
-/** Splits `/api/auth/passkey/<a>[/<b>]` into at most two decoded segments. */
+/** Splits `/api/auth/passkey/<a>[/<b>[/<c>]]` into at most three decoded segments. */
 function routeSegments(pathname: string): string[] | null {
   if (pathname !== PASSKEY_ROUTE_PREFIX && !pathname.startsWith(`${PASSKEY_ROUTE_PREFIX}/`)) {
     return null;
@@ -71,7 +78,7 @@ function routeSegments(pathname: string): string[] | null {
   const rest = pathname.slice(PASSKEY_ROUTE_PREFIX.length).replace(/^\/+|\/+$/g, "");
   if (rest.length === 0) return [];
   const raw = rest.split("/");
-  if (raw.length > 2 || raw.some((segment) => segment.length === 0)) return null;
+  if (raw.length > 3 || raw.some((segment) => segment.length === 0)) return null;
   const decoded: string[] = [];
   for (const segment of raw) {
     const value = decodeSegment(segment);
@@ -174,6 +181,28 @@ async function dispatch(
     if (!parsed.ok) return parsed.response;
     await disableOnly(context, auth.userId, parsed.value);
     return passkeyJson(200, { ok: true });
+  }
+
+  if (segments.length === 1 && first === "config" && method === "GET") {
+    return passkeyJson(200, publicPasskeyConfig(context.config));
+  }
+
+  if (first === "recover" && second === "email") {
+    // The whole channel is opt-in: disabled and absent are the same 404, like the feature.
+    if (!context.config.auth.passkeys.emailRecovery) return passkeyNotFound();
+    if (segments.length === 2 && method === "POST") {
+      const parsed = await parsePasskeyBody(context.event, recoverEmailSchema);
+      if (!parsed.ok) return parsed.response;
+      return passkeyJson(202, await requestRecoveryEmail(context, parsed.value.email));
+    }
+    if (segments.length === 3 && segments[2] === "options" && method === "POST") {
+      const parsed = await parsePasskeyBody(context.event, recoverEmailOptionsSchema);
+      if (!parsed.ok) return parsed.response;
+      const issued = await startEmailRecovery(context, parsed.value.token);
+      setPasskeyChallengeCookie(context.event, issued.challengeId);
+      return passkeyJson(200, { options: issued.options });
+    }
+    return passkeyNotFound();
   }
 
   if (first === "recover" && segments.length === 2 && method === "POST") {

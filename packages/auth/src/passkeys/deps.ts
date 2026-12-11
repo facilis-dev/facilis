@@ -13,9 +13,15 @@ import type { SystemRunner } from "../sso/contracts.ts";
 
 export const PASSKEY_CHALLENGE_TTL_MS = 5 * 60 * 1000;
 export const PASSKEY_RECOVERY_CODE_COUNT = 10;
+/** A recovery link lives minutes, not hours: it is a bearer credential delivered by email. */
+export const PASSKEY_RECOVERY_EMAIL_TTL_MS = 15 * 60 * 1000;
 
 export const PASSKEY_PURPOSES = ["register", "login", "recover"] as const;
 export type PasskeyPurpose = (typeof PASSKEY_PURPOSES)[number];
+
+/** Mirrors the core `auth.passkeys.enforcement` policy without importing core (cycle). */
+export const PASSKEY_ENFORCEMENTS = ["off", "enrolled", "all"] as const;
+export type PasskeyEnforcement = (typeof PASSKEY_ENFORCEMENTS)[number];
 
 /** Tables a login ceremony touches; a non-empty subset of the route's `dbTables`. */
 export const PASSKEY_LOGIN_TABLES = ["auth_passkey_challenges", "auth_passkeys", "users"] as const;
@@ -26,6 +32,12 @@ export const PASSKEY_RECOVERY_TABLES = [
   "auth_passkeys",
   "auth_passkey_recovery_codes",
   "users",
+] as const;
+
+/** Tables an emailed recovery link touches: the code set is not involved. */
+export const PASSKEY_EMAIL_RECOVERY_TABLES = [
+  ...PASSKEY_RECOVERY_TABLES,
+  "auth_passkey_recovery_tokens",
 ] as const;
 
 /**
@@ -39,6 +51,7 @@ export interface PasskeyConfigLike {
   readonly rpName: string;
   readonly rpId: string | undefined;
   readonly origins: readonly string[];
+  readonly enforcement: PasskeyEnforcement;
 }
 
 export interface PasskeyDeps {

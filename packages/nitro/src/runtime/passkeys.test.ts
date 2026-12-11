@@ -73,6 +73,7 @@ describe("error mapping", () => {
       [new PasskeyError("passkey_credential_exists"), 409, "passkey_credential_exists"],
       [new PasskeyError("passkey_last_credential"), 409, "passkey_last_credential"],
       [new PasskeyError("passkey_recovery_invalid"), 400, "passkey_recovery_invalid"],
+      [new PasskeyError("passkey_email_failed"), 502, "passkey_email_failed"],
       [new PasskeyError("passkey_only_enabled"), 409, "passkey_only_enabled"],
       [new PasskeyError("passkey_only_disabled"), 409, "passkey_only_disabled"],
       [new PasskeyError("passkey_required"), 400, "passkey_required"],
@@ -120,6 +121,7 @@ describe("route declarations", () => {
       "auth_passkeys",
       "auth_passkey_challenges",
       "auth_passkey_recovery_codes",
+      "auth_passkey_recovery_tokens",
     ]);
   });
 });

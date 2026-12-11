@@ -1,11 +1,22 @@
 # 📘 Facilis — Full Specification
 
-**Version:** 1.53 (passkeys are a framework auth method, D-20261206-passkey-authentication)
+**Version:** 1.54 (passkey enforcement and emailed recovery, D-20261207-passkey-enforcement-and-email-recovery)
 **Status:** Phases 0–4 are complete and verified (headless suites + the browser harness, `pnpm ide:smoke`); Phase 5 is retired (D-131) and Phase 6 (polish + demo) is in progress; Phase 7+ is the post-MVP backlog. The current state is in [`STATUS.md`](./STATUS.md); the phase table is §12.
 **Purpose:** Single source of truth for development
 
 **Changelog:**
 
+- v1.54 — Passkey enforcement and emailed recovery (D-20261207). `auth.passkeys.enforcement`
+  ("off" | "enrolled" | "all") widens the password gate: "enrolled" refuses the password for an
+  account that has a credential, "all" refuses it for everyone (such a deployment must provide an
+  enrollment bootstrap, e.g. the email link). `auth.passkeys.emailRecovery` adds
+  `POST /api/auth/passkey/recover/email` and `POST /api/auth/passkey/recover/email/options`: a
+  single-use `sha256(token)` link in the RLS-scoped `auth_passkey_recovery_tokens` table
+  (15-minute TTL) is mailed through the D-156 webhook and registers a replacement passkey via the
+  existing `/recover/verify`. `GET /api/auth/passkey/config` exposes the public policy slice, the
+  SSO callback applies the same policy (`sso_passkey_required`), and
+  `passwordLoginAllowed(user, policy)` accepts the policy object (default "off" keeps the old
+  behaviour). §4.2/§5.3/Appendix B follow.
 - v1.53 — Passkeys are a framework auth method (D-20261206). `auth.passkeys` (default
   disabled; the starter template enables it) adds a WebAuthn first-factor credential: the
   framework-owned `/api/auth/passkey/**` namespace (registration, login, credential management,
@@ -521,7 +532,7 @@ User chat ──→ AI (BYO key) ──→ AIResponse (JSON)
 ├── server/                       Nitro server root (serverDir)
 │   └── routes/api/
 │       ├── auth/                 register, login, logout, session; /api/auth/sso/** (D-120) and
-│       │                         /api/auth/passkey/** (D-20261206) are framework-owned
+│       │                         /api/auth/passkey/** (D-20261206/D-20261207) are framework-owned
 │       ├── files/                [id].get — token-only download proxy (D-116)
 │       ├── jobs/                 index.post, [id].get/delete (D-107)
 │       └── todos/                index.get/post, [id].patch/delete,
@@ -529,7 +540,7 @@ User chat ──→ AI (BYO key) ──→ AIResponse (JSON)
 ├── src/                          React client: pages + layouts + components + lib (D-058)
 │   ├── app.tsx                   providers + the one explicit route table
 │   ├── main.tsx                  theme + i18n + router bootstrap
-│   ├── pages/                    login, register, todos, not-found
+│   ├── pages/                    login, register, dashboard, recover/email, not-found
 │   ├── layouts/                  app-layout, auth-layout
 │   ├── components/               app-specific pieces (theme/locale/todo widgets)
 │   │   └── ui/                   shadcn-style primitives, copied in and owned (D-090)
@@ -828,7 +839,7 @@ Exports:
 - Login/logout/register route blueprints (optional to install)
 - Role-assignment API blueprint (`POST /api/users/:id/roles`)
 - Single sign-on (D-120): `ssoProviderList()` (the public provider list), the start/callback orchestration for OIDC/OAuth2/SAML, the `auth_identities` and `auth_sso_states` tables, and the framework-owned routes `GET /api/auth/sso/providers`, `GET /api/auth/sso/:provider/start` and `GET|POST /api/auth/sso/:provider/callback` (implemented by `@facilis.dev/nitro`)
-- Passkeys (D-20261206): `resolvePasskeyRelyingParty()`, `createPasskeyRegistrationOptions()`, `verifyPasskeyRegistration()`, `createPasskeyAuthenticationOptions()`, `verifyPasskeyAuthentication()`, `listPasskeys()`, `renamePasskey()`, `removePasskey()`, `enablePasskeyOnly()`, `disablePasskeyOnly()`, `startPasskeyRecovery()`, `completePasskeyRecovery()`, `passwordLoginAllowed()`, the `auth_passkeys`, `auth_passkey_challenges` and `auth_passkey_recovery_codes` tables, and the framework-owned `/api/auth/passkey/**` namespace (implemented by `@facilis.dev/nitro`). WebAuthn verification uses `@simplewebauthn/server`; attestation is `none`. A passkey-only account is refused by the SSO callback with `sso_passkey_required`.
+- Passkeys (D-20261206, D-20261207): `resolvePasskeyRelyingParty()`, `createPasskeyRegistrationOptions()`, `verifyPasskeyRegistration()`, `createPasskeyAuthenticationOptions()`, `verifyPasskeyAuthentication()`, `listPasskeys()`, `renamePasskey()`, `removePasskey()`, `enablePasskeyOnly()`, `disablePasskeyOnly()`, `startPasskeyRecovery()`, `completePasskeyRecovery()`, `countPasskeyCredentials()`, `issueRecoveryEmailToken()`, `startEmailPasskeyRecovery()`, `passwordLoginAllowed(user, policy)`, the `auth_passkeys`, `auth_passkey_challenges`, `auth_passkey_recovery_codes` and `auth_passkey_recovery_tokens` tables, and the framework-owned `/api/auth/passkey/**` namespace (implemented by `@facilis.dev/nitro`). WebAuthn verification uses `@simplewebauthn/server`; attestation is `none`. The SSO callback refuses a passkey-only account with `sso_passkey_required`, and under `enforcement` it refuses every account with a credential ("enrolled") or every account ("all"). Email recovery is opt-in, single-use and delivered through the D-156 webhook.
 
 **Auth tables (from `@facilis.dev/auth/db`):**
 
@@ -935,6 +946,7 @@ export const authEmailVerifications = pgTable("auth_email_verifications", {
 export const authPasskeys = pgTable("auth_passkeys", { /* id, user_id, credential_id, public_key, counter, transports, aaguid, label, created_at, last_used_at, tenant_id */ })
 export const authPasskeyChallenges = pgTable("auth_passkey_challenges", { /* id, user_id, purpose, challenge, created_at, expires_at, tenant_id */ })
 export const authPasskeyRecoveryCodes = pgTable("auth_passkey_recovery_codes", { /* id, user_id, created_at, used_at, tenant_id */ })
+export const authPasskeyRecoveryTokens = pgTable("auth_passkey_recovery_tokens", { /* id (sha256 of the link token), user_id, created_at, expires_at, used_at, tenant_id */ })
 ```
 
 **Critical:** the `role_permissions` table is a **projection** of `facilis.config.ts`. It is seeded by the release artifact's seed statements and never written at runtime (D-158); applying the artifact is the operator's job (D-204).
@@ -1068,7 +1080,7 @@ module applies the declared-surface allowlist to project `handlers`, `scannedHan
 `modules` and `tasks`: an undeclared project file is removed, so it cannot be mounted or executed
 at boot (D-226); the same filter is reapplied when Nitro rescans in dev.
 
-When `auth.sso.providers` is non-empty, the module also registers one handler for `/api/auth/sso/**` (D-120) in dev and production alike. When `auth.passkeys.enabled` is true, it registers one handler for `/api/auth/passkey/**` (D-20261206): registration and login options/verification, credential management, passkey-only activation and recovery. The handlers are normal `defineAuthorizedHandler` routes with `permission: []`; the passkey handler answers `404` when the feature is disabled. The handler is a normal `defineAuthorizedHandler` with `permission: []`: it lists the public providers, starts a login (302 to the IdP) and completes the callback (302 back to `redirectTo`). SAML's ACS POST body is parsed and Zod-validated inside the handler, and `@node-saml/node-saml` is imported lazily so projects without SAML never load it.
+When `auth.sso.providers` is non-empty, the module also registers one handler for `/api/auth/sso/**` (D-120) in dev and production alike. When `auth.passkeys.enabled` is true, it registers one handler for `/api/auth/passkey/**` (D-20261206/D-20261207): registration and login options/verification, credential management, passkey-only activation, recovery codes and (when `emailRecovery` is on) the emailed recovery link, plus the public `GET /config` policy slice. The handlers are normal `defineAuthorizedHandler` routes with `permission: []`; the passkey handler answers `404` when the feature is disabled. The handler is a normal `defineAuthorizedHandler` with `permission: []`: it lists the public providers, starts a login (302 to the IdP) and completes the callback (302 back to `redirectTo`). SAML's ACS POST body is parsed and Zod-validated inside the handler, and `@node-saml/node-saml` is imported lazily so projects without SAML never load it.
 
 **Registration in the starter's `vite.config.ts`:**
 
@@ -1521,11 +1533,13 @@ interface FacilisConfig {
       failureRedirect: string            // same-origin path, default "/login"
       stateTtlMs: number                 // login-attempt lifetime, default 10 min
     }
-    passkeys: {                          // D-20261206; every key has a default
+    passkeys: {                          // D-20261206/D-20261207; every key has a default
       enabled: boolean                   // expose /api/auth/passkey/**; default false (starter: true)
       rpName: string                     // relying-party name shown by the platform, default "Facilis app"
       rpId?: string                      // default: hostname of publicOrigin/request origin
       origins: string[]                  // extra accepted origins (preview, staging); default []
+      enforcement: "off" | "enrolled" | "all" // who must sign in with a passkey; default "off"
+      emailRecovery: boolean             // single-use emailed link; default false; needs the D-156 webhook
     }
     verification: {                      // D-156; every key has a default
       enabled: boolean                   // blueprint login requires a verified email; default false

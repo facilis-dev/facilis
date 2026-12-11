@@ -5,7 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runWithPolicyScope, type FacilisDb } from "@facilis.dev/db";
 
 import type { FetchResponse, SsoAudit, SsoAuditInput, SystemRunner } from "./contracts.ts";
-import { completeLogin, startLogin, type SsoFlowDeps } from "./login.ts";
+import type { SsoFlowDeps } from "./flow-deps.ts";
+import { completeLogin, startLogin } from "./login.ts";
 import { ssoCallbackUrl } from "./paths.ts";
 import type { OidcDeps } from "./oidc.ts";
 import type { OidcProviderConfig, SamlProviderConfig, SsoConfigLike } from "./providers.ts";

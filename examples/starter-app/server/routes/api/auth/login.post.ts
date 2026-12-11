@@ -2,6 +2,7 @@ import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { defineAuthorizedHandler, fail } from "@facilis.dev/core";
 import {
+  countPasskeyCredentials,
   createSession,
   normalizeEmail,
   passwordLoginAllowed,
@@ -33,8 +34,14 @@ export default defineAuthorizedHandler(
     permission: [],
     // Canonical form before the lookup: one account per email, regardless of case (D-150).
     body: z.object({ email: z.email().transform(normalizeEmail), password: z.string().min(1) }),
-    dbTables: ["users", "sessions"],
-    dbColumns: ["users.email", "users.isService", "users.passkeyOnly", "sessions.userId"],
+    dbTables: ["users", "sessions", "auth_passkeys"],
+    dbColumns: [
+      "users.email",
+      "users.isService",
+      "users.passkeyOnly",
+      "sessions.userId",
+      "auth_passkeys.userId",
+    ],
     // Brute force is throttled per client before the PBKDF2 comparison (SEC-04, D-152).
     rateLimit: { maxRequests: 10, windowMs: 60_000 },
     description: "Log in and start a session.",
@@ -67,8 +74,12 @@ export default defineAuthorizedHandler(
 
     // Passkey-only accounts keep the hash (it is what just verified) but must sign in with a
     // passkey: the framework helper owns the gate because this is an app-owned route
-    // (D-20261206). No session is created and no cookie is staged.
-    if (!passwordLoginAllowed(user)) {
+    // (D-20261206). The deployment policy widens the same gate: "enrolled" refuses the password
+    // once a credential exists, "all" refuses it for everyone (D-20261207). No session is
+    // created and no cookie is staged.
+    const passkeyPolicy = config.auth.passkeys.enabled ? config.auth.passkeys.enforcement : "off";
+    const credentialCount = await countPasskeyCredentials(db, user.id);
+    if (!passwordLoginAllowed(user, { enforcement: passkeyPolicy, credentialCount })) {
       log.audit({ operation: "auth:login", outcome: "failed", errorCode: "passkey_required" });
       return passkeyRequired();
     }

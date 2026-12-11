@@ -47,7 +47,14 @@ const FULL_CONFIG: FacilisConfig = {
       tokenTtlMs: 3_600_000,
       rateLimit: { windowMs: 60_000, maxRequests: 30 },
     },
-    passkeys: { enabled: false, rpName: "Facilis app", rpId: undefined, origins: [] },
+    passkeys: {
+      enabled: false,
+      rpName: "Facilis app",
+      rpId: undefined,
+      origins: [],
+      enforcement: "off",
+      emailRecovery: false,
+    },
   },
   jobs: {
     maxConcurrent: 3,
