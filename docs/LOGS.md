@@ -136,8 +136,10 @@ File-written audit entries are chained so tampering is detectable:
 
 The chain is tamper-**evident**, not tamper-proof: it has no secret key, so anyone who can write
 the file can rebuild the chain. A deploy that needs tamper-proof retention ships the stream to
-WORM storage it cannot rewrite. A corrupt or unreadable tail resets the chain with a
-`logging_audit_chain_reset` boot warning rather than making the audit stream unwritable.
+WORM storage it cannot rewrite; no keyed chain and no external sink ship
+(D-20261211-log-tamper-evidence-is-the-chain-plus-the-deploys-worm-store). A corrupt or unreadable
+tail resets the chain with a `logging_audit_chain_reset` boot warning rather than making the audit
+stream unwritable.
 
 To verify a readback (the same function the tests use; it is an internal module, not a
 package export):

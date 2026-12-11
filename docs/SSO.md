@@ -15,8 +15,11 @@ Supported protocols:
 | `oauth2` | Authorization code + PKCE (S256), explicit endpoints | userinfo JSON mapped by dotted path | mapped claim, or `assumeEmailVerified` |
 | `saml` | SP-initiated Web Browser SSO (HTTP-Redirect request, HTTP-POST ACS) | signed assertion attributes | the signed assertion itself |
 
-Out of scope (O-020): IdP-initiated SAML, SCIM provisioning, token refresh/session sync and
-second factors (TOTP, WebAuthn). Facilis SSO is password-or-SSO, not password-AND-SSO.
+Out of scope: IdP-initiated SAML (declined,
+D-20261211-totp-is-the-second-factor-for-password-logins-a-passkey-is-enough), SCIM provisioning and token
+refresh/session sync (each a separate future contract). TOTP is the second factor for
+password-authenticated accounts; a passkey login needs none, and an SSO login delegates MFA to
+the IdP (same decision). Facilis SSO is password-or-SSO, not password-AND-SSO.
 
 ---
 
@@ -242,8 +245,9 @@ and the assigned role only - never tokens, codes, SAML payloads or email address
   recipient/audience and time windows with 5 s clock skew, and requires `InResponseTo` on every
   response (`validateInResponseTo: "always"`, D-147), bound to the stored request id through a
   single-use cache provider.
-- **No second factor**: SSO is the credential; TOTP/WebAuthn as a *second factor* stay out of
-  scope until a second-credential table exists (O-020). A passkey as a **first-factor**
+- **No local second factor**: SSO is the credential and the IdP owns MFA; TOTP is the second
+  factor only for password logins (D-20261211-totp-is-the-second-factor-for-password-logins-a-passkey-is-enough).
+  A passkey as a **first-factor**
   credential is supported separately (D-20261206); a passkey-only account is refused here with
   `sso_passkey_required` instead of being let through. `auth.passkeys.enforcement` widens that
   refusal to every account with a credential ("enrolled") or to every account ("all"), so an

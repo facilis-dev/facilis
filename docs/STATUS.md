@@ -65,11 +65,11 @@ branch finalizes it (D-20261211). The active work queue is the **client security
   rule 25 and the permissions panel — issues #306–#311; none carries `agent:ready` yet.
 - **Phase 4:** the eval corpus and the browser matrix.
 - **MCP polish:** the settings UI and the managed allowlist on the shipped MCP client (D-118; PTC.md phase 3 remainder).
-- **Workflow retention/pruning and a dev inspection endpoint** ([WORKFLOWS.md](./WORKFLOWS.md), O-017).
-- **Open decisions:** O-005 (standalone starter repo), O-011 (declared-AST + preview mode C),
-  O-012 (console RLS mode), O-013 (Entity Explorer views and reverse lookup), O-015 (definer-view
-  provenance), O-017 (job workflows/retention), O-018 (project-file picker), O-019 (log
-  WORM/sinks), O-020 (SSO depth), O-021 (param-route prerender).
+- **Jobs:** exponential backoff with jitter and queue retention/pruning — approved, not implemented
+  yet ([JOBS.md](./JOBS.md), O-017).
+- **Open decisions:** O-011 (declared-AST + preview mode C), O-013 (Entity Explorer views and
+  reverse lookup), O-017 (job backoff + retention), O-018 (project-file picker), O-020 (TOTP
+  second factor), O-021 (param-route prerender).
 - **Phase 6:** human demo rehearsal and the add-route/security-checklist pages.
 - **D-155:** preview isolation (SEC-10) is deferred to a dedicated IDE feature.
 
