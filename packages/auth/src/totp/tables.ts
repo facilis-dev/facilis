@@ -1,5 +1,14 @@
 import { sql } from "drizzle-orm";
-import { index, pgPolicy, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  index,
+  integer,
+  pgPolicy,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 import { rlsForTable, tenantColumn } from "@facilis.dev/db";
 
@@ -33,6 +42,9 @@ export const authTotpCredentials = pgTable(
     // for exactly that reason, and confirmation is what makes it usable at login.
     secret: text("secret").notNull(),
     confirmedAt: timestamp("confirmed_at"),
+    // The step index of the last accepted code (confirmation or login). A code is accepted only
+    // when its step is strictly greater, which is what stops a replay inside the +/-1 window.
+    lastUsedStep: integer("last_used_step"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     tenantId: tenantColumn(),
   },

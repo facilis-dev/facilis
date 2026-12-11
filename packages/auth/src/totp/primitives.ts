@@ -146,28 +146,40 @@ export function normalizeTotpCode(value: string): string {
 }
 
 /**
- * Verifies a code against the current step and its two neighbours. Every window is compared in
- * constant time and the result is accumulated without an early exit, so the response reveals
- * neither the matching step nor how close a guess was.
+ * The step a code matches, or null. Every window is compared in constant time and no window is
+ * skipped on a hit, so the response reveals neither the matching step nor how close a guess was.
+ * The step is what the caller stores as last_used_step: a code (and therefore its whole +/-
+ * 1-step neighbourhood) is single use, even if an observed code is replayed on a fresh challenge.
  */
+export async function matchTotpStep(
+  secret: string,
+  code: string,
+  timeMs: number,
+): Promise<number | null> {
+  const normalized = normalizeTotpCode(code);
+  if (!CODE_PATTERN.test(normalized)) return null;
+  const key = decodeBase32(secret);
+  if (key === null) return null;
+  const encoder = new TextEncoder();
+  const expected = encoder.encode(normalized);
+  const current = totpCounter(timeMs);
+  let matched: number | null = null;
+  for (let offset = -TOTP_WINDOW_STEPS; offset <= TOTP_WINDOW_STEPS; offset += 1) {
+    // The full window must run: an early exit would leak which step matched.
+    // oxlint-disable-next-line no-await-in-loop -- sequential by design, see above.
+    const candidate = await hotpCode(key, current + offset);
+    if (constantTimeEqual(encoder.encode(candidate), expected)) matched = current + offset;
+  }
+  return matched;
+}
+
+/** Boolean wrapper over matchTotpStep, for callers that only need "is this code valid". */
 export async function verifyTotpCode(
   secret: string,
   code: string,
   timeMs: number,
 ): Promise<boolean> {
-  const normalized = normalizeTotpCode(code);
-  if (!CODE_PATTERN.test(normalized)) return false;
-  const key = decodeBase32(secret);
-  if (key === null) return false;
-  const encoder = new TextEncoder();
-  const expected = encoder.encode(normalized);
-  const current = totpCounter(timeMs);
-  let matched = false;
-  for (let offset = -TOTP_WINDOW_STEPS; offset <= TOTP_WINDOW_STEPS; offset += 1) {
-    const candidate = await hotpCode(key, current + offset);
-    matched = constantTimeEqual(encoder.encode(candidate), expected) || matched;
-  }
-  return matched;
+  return (await matchTotpStep(secret, code, timeMs)) !== null;
 }
 
 /** The otpauth:// URI an authenticator app scans; the issuer names the deployment. */

@@ -10,7 +10,7 @@ import {
   generateTotpRecoveryCodes,
   generateTotpSecret,
   hashTotpRecoveryCode,
-  verifyTotpCode,
+  matchTotpStep,
 } from "./primitives.ts";
 import { authTotpCredentials, authTotpRecoveryCodes } from "./tables.ts";
 
@@ -88,12 +88,12 @@ export async function confirmTotpEnrollment(
   if (credential.confirmedAt !== null) throw new TotpError("totp_already_enrolled");
 
   const now = totpNow(deps);
-  if (!(await verifyTotpCode(credential.secret, input.code, now.getTime()))) {
-    throw new TotpError("totp_verification_failed");
-  }
+  const step = await matchTotpStep(credential.secret, input.code, now.getTime());
+  if (step === null) throw new TotpError("totp_verification_failed");
   const confirmed = await db
     .update(authTotpCredentials)
-    .set({ confirmedAt: now })
+    // The confirmation step is claimed too: the same code cannot be replayed as a login.
+    .set({ confirmedAt: now, lastUsedStep: step })
     .where(
       and(eq(authTotpCredentials.userId, input.userId), isNull(authTotpCredentials.confirmedAt)),
     )
@@ -171,9 +171,13 @@ export async function hasConfirmedTotp(db: PolicyScopedDatabase, userId: string)
 export async function loadTotpCredential(
   db: PolicyScopedDatabase,
   userId: string,
-): Promise<{ secret: string; confirmedAt: Date | null } | null> {
+): Promise<{ secret: string; confirmedAt: Date | null; lastUsedStep: number | null } | null> {
   const rows = await db
-    .select({ secret: authTotpCredentials.secret, confirmedAt: authTotpCredentials.confirmedAt })
+    .select({
+      secret: authTotpCredentials.secret,
+      confirmedAt: authTotpCredentials.confirmedAt,
+      lastUsedStep: authTotpCredentials.lastUsedStep,
+    })
     .from(authTotpCredentials)
     .where(eq(authTotpCredentials.userId, userId))
     .limit(1);

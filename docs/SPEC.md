@@ -16,7 +16,9 @@
   and a 5-minute single-use challenge instead of a session; a passkey login is never challenged
   and SSO delegates MFA to the IdP. `enforcement: "required"` refuses a password login for an
   account without a confirmed credential with `totp_enrollment_required` (403). Recovery codes
-  are ten single-use SHA-256 hashes, returned once at confirmation. §4.2/§5.3/§7.1 follow.
+  are ten single-use SHA-256 hashes, returned once at confirmation. Each accepted code claims
+  its step in `auth_totp_credentials.last_used_step` (confirmation included), so an observed code
+  cannot be replayed on a fresh challenge. §4.2/§5.3/§7.1 follow.
 - v1.54 — Passkey enforcement and emailed recovery (D-20261207). `auth.passkeys.enforcement`
   ("off" | "enrolled" | "all") widens the password gate: "enrolled" refuses the password for an
   account that has a credential, "all" refuses it for everyone (such a deployment must provide an
@@ -969,10 +971,11 @@ export const authPasskeyRecoveryCodes = pgTable("auth_passkey_recovery_codes", {
 export const authPasskeyRecoveryTokens = pgTable("auth_passkey_recovery_tokens", { /* id (sha256 of the link token), user_id, created_at, expires_at, used_at, tenant_id */ })
 
 // TOTP second factor (D-20261211). One credential row per account (the secret is base32 and
-// unusable until confirmed_at), ten single-use recovery-code hashes, and a single-use challenge
-// row keyed by sha256(random) with the random only in an HttpOnly cookie. All three are
-// RLS-scoped like auth_passkeys.
-export const authTotpCredentials = pgTable("auth_totp_credentials", { /* user_id (PK, FK users), secret, confirmed_at, created_at, tenant_id */ })
+// unusable until confirmed_at; last_used_step claims the step of the last accepted code, so a
+// code cannot be replayed on a fresh challenge), ten single-use recovery-code hashes, and a
+// single-use challenge row keyed by sha256(random) with the random only in an HttpOnly cookie.
+// All three are RLS-scoped like auth_passkeys.
+export const authTotpCredentials = pgTable("auth_totp_credentials", { /* user_id (PK, FK users), secret, confirmed_at, last_used_step, created_at, tenant_id */ })
 export const authTotpRecoveryCodes = pgTable("auth_totp_recovery_codes", { /* id, user_id, code_hash, used_at, created_at, tenant_id */ })
 export const authTotpChallenges = pgTable("auth_totp_challenges", { /* id (sha256 of the cookie random), user_id, expires_at (5-min TTL), consumed_at, created_at, tenant_id */ })
 ```

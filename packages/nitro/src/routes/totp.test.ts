@@ -167,9 +167,13 @@ describe("totp route dispatch", () => {
       ["POST", "/api/auth/totp/other"],
       ["POST", "/api/auth/totp/enroll/start/extra"],
     ] as const;
-    for (const [method, path] of paths) {
-      const { event } = makeEvent(path, { method });
-      const response = (await handler(event)) as Response;
+    const results = await Promise.all(
+      paths.map(async ([method, path]) => {
+        const { event } = makeEvent(path, { method });
+        return { method, path, response: (await handler(event)) as Response };
+      }),
+    );
+    for (const { method, path, response } of results) {
       expect(response.status, method + " " + path).toBe(404);
     }
   });
@@ -181,15 +185,20 @@ describe("totp route dispatch", () => {
       ["POST", "/api/auth/totp/disable", { password: "secret" }],
       ["GET", "/api/auth/totp/status"],
     ] as const;
-    for (const [method, path, body] of paths) {
-      const { event } = makeEvent(path, {
-        method,
-        session: false,
-        ...(body === undefined ? {} : { body }),
-      });
-      const response = (await handler(event)) as Response;
+    const results = await Promise.all(
+      paths.map(async ([method, path, body]) => {
+        const { event } = makeEvent(path, {
+          method,
+          session: false,
+          ...(body === undefined ? {} : { body }),
+        });
+        const response = (await handler(event)) as Response;
+        return { method, path, response, body: await bodyOf(response) };
+      }),
+    );
+    for (const { method, path, response, body } of results) {
       expect(response.status, method + " " + path).toBe(401);
-      expect(await bodyOf(response)).toEqual({ code: "unauthorized" });
+      expect(body).toEqual({ code: "unauthorized" });
     }
   });
 
@@ -203,11 +212,16 @@ describe("totp route dispatch", () => {
       ["/api/auth/totp/recover", { code: "x" }],
       ["/api/auth/totp/verify", { code: "123456", extra: true }],
     ] as const;
-    for (const [path, body] of bodies) {
-      const { event } = makeEvent(path, { method: "POST", body, headers: challengeCookie() });
-      const response = (await handler(event)) as Response;
+    const results = await Promise.all(
+      bodies.map(async ([path, body]) => {
+        const { event } = makeEvent(path, { method: "POST", body, headers: challengeCookie() });
+        const response = (await handler(event)) as Response;
+        return { path, body, response, payload: await bodyOf(response) };
+      }),
+    );
+    for (const { path, body, response, payload } of results) {
       expect(response.status, path + " " + JSON.stringify(body)).toBe(400);
-      expect(await bodyOf(response)).toMatchObject({ code: "invalid_input" });
+      expect(payload).toMatchObject({ code: "invalid_input" });
     }
     expect(finishVerify).not.toHaveBeenCalled();
     expect(finishRecover).not.toHaveBeenCalled();

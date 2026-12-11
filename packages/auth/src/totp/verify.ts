@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, lt, or } from "drizzle-orm";
 
 import type { UserRow } from "../tables.ts";
 import {
@@ -11,8 +11,8 @@ import {
 import { loadTotpCredential } from "./enrollment.ts";
 import { TotpError } from "./errors.ts";
 import { consumeTotpChallenge, loadChallengeUser, loadTotpChallenge } from "./login.ts";
-import { hashTotpRecoveryCode, normalizeTotpRecoveryCode, verifyTotpCode } from "./primitives.ts";
-import { authTotpRecoveryCodes } from "./tables.ts";
+import { hashTotpRecoveryCode, matchTotpStep, normalizeTotpRecoveryCode } from "./primitives.ts";
+import { authTotpCredentials, authTotpRecoveryCodes } from "./tables.ts";
 
 /**
  * The two anonymous steps of a password login that is waiting for its second factor
@@ -48,9 +48,24 @@ export async function verifyTotpLogin(
     if (credential === null || credential.confirmedAt === null) {
       throw new TotpError("totp_not_enrolled");
     }
-    if (!(await verifyTotpCode(credential.secret, input.code, totpNow(deps).getTime()))) {
-      throw new TotpError("totp_verification_failed");
-    }
+    const step = await matchTotpStep(credential.secret, input.code, totpNow(deps).getTime());
+    if (step === null) throw new TotpError("totp_verification_failed");
+
+    // Claim the step atomically: a code (and its whole +/-1 window) is accepted once per account,
+    // so replaying an observed code on a fresh challenge changes nothing. Zero rows means the
+    // step was already used, and the answer is the same totp_verification_failed (no oracle).
+    const claimed = await db
+      .update(authTotpCredentials)
+      .set({ lastUsedStep: step })
+      .where(
+        and(
+          eq(authTotpCredentials.userId, challenge.userId),
+          or(isNull(authTotpCredentials.lastUsedStep), lt(authTotpCredentials.lastUsedStep, step)),
+        ),
+      )
+      .returning({ userId: authTotpCredentials.userId });
+    if (claimed.length === 0) throw new TotpError("totp_verification_failed");
+
     const user = await loadChallengeUser(db, challenge.userId);
     await consumeTotpChallenge(deps, db, challenge);
     return { user };

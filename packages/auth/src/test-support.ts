@@ -151,6 +151,7 @@ export const AUTH_TABLE_STATEMENTS: readonly string[] = [
     user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     secret text NOT NULL,
     confirmed_at timestamp,
+    last_used_step integer,
     created_at timestamp DEFAULT now() NOT NULL,
     tenant_id uuid NOT NULL DEFAULT nullif(current_setting('app.tenant_id', true), '')::uuid
   )`,

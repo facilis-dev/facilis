@@ -41,6 +41,7 @@ export {
   generateTotpSecret,
   hashTotpRecoveryCode,
   hotpCode,
+  matchTotpStep,
   normalizeTotpRecoveryCode,
   normalizeTotpCode,
   totpCode,

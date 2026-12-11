@@ -26,6 +26,7 @@ import {
   recoverWithRecoveryCode,
   startTotpEnrollment,
   totpCode,
+  totpCounter,
   totpLoginGate,
   totpStatus,
   verifyTotpLogin,
@@ -95,6 +96,12 @@ async function enroll(userId: string) {
     confirmTotpEnrollment(d, scopedDb, { userId, code }),
   );
   return { ...started, confirmed };
+}
+
+/** Confirmation claims its step, so a login begins at least one step later. */
+async function loginCode(secret: string, advanceSteps = 1): Promise<string> {
+  clock = new Date(clock.getTime() + advanceSteps * 30_000);
+  return totpCode(secret, clock.getTime());
 }
 
 /** A password login that reached the TOTP gate: the same calls the login route makes. */
@@ -175,6 +182,26 @@ describe("enrollment", () => {
     for (const row of stored) expect(row.codeHash).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  it("claims the confirmation step so that code cannot be replayed as a login", async () => {
+    const userId = await insertUser(EMAIL);
+    const enrolled = await enroll(userId);
+    expect((await loadTotpCredential(db.db, userId))?.lastUsedStep).toBe(
+      totpCounter(clock.getTime()),
+    );
+
+    const login = await passwordLogin(userId);
+    const sameCode = await totpCode(enrolled.secret, clock.getTime());
+    await expect(
+      verifyTotpLogin(deps(), { challengeId: login.challengeId ?? null, code: sameCode }),
+    ).rejects.toMatchObject({ code: "totp_verification_failed" });
+
+    // The rejected attempt did not consume the challenge: the next step finishes the login.
+    const nextCode = await loginCode(enrolled.secret);
+    await expect(
+      verifyTotpLogin(deps(), { challengeId: login.challengeId ?? null, code: nextCode }),
+    ).resolves.toMatchObject({ user: { id: userId } });
+  });
+
   it("refuses a wrong confirmation code and leaves the credential unconfirmed", async () => {
     const userId = await insertUser(EMAIL);
     const d = deps();
@@ -238,7 +265,7 @@ describe("challenge verification", () => {
     const userId = await insertUser(EMAIL);
     const enrolled = await enroll(userId);
     const login = await passwordLogin(userId);
-    const code = await totpCode(enrolled.secret, clock.getTime());
+    const code = await loginCode(enrolled.secret);
 
     const verified = await verifyTotpLogin(deps(), {
       challengeId: login.challengeId ?? null,
@@ -255,20 +282,60 @@ describe("challenge verification", () => {
     const userId = await insertUser(EMAIL);
     const enrolled = await enroll(userId);
     const login = await passwordLogin(userId);
-    const secret = enrolled.secret;
+    const code = await loginCode(enrolled.secret);
 
-    clock = new Date(clock.getTime() + 30_000);
     await expect(
       verifyTotpLogin(deps(), { challengeId: login.challengeId ?? null, code: "000000" }),
     ).rejects.toMatchObject({ code: "totp_verification_failed" });
 
     // The typo did not consume the step: the correct code still finishes this login.
-    const code = await totpCode(secret, clock.getTime());
     const verified = await verifyTotpLogin(deps(), {
       challengeId: login.challengeId ?? null,
       code,
     });
     expect(verified.user.id).toBe(userId);
+  });
+
+  it("rejects the same code replayed on a fresh challenge", async () => {
+    const userId = await insertUser(EMAIL);
+    const enrolled = await enroll(userId);
+    const code = await loginCode(enrolled.secret);
+
+    const first = await passwordLogin(userId);
+    await expect(
+      verifyTotpLogin(deps(), { challengeId: first.challengeId ?? null, code }),
+    ).resolves.toMatchObject({ user: { id: userId } });
+
+    // A new password login mints a new challenge, but the observed code is spent: the step is
+    // recorded on the credential, so the replay is indistinguishable from a wrong code.
+    const second = await passwordLogin(userId);
+    expect(second.challengeId).not.toBe(first.challengeId);
+    await expect(
+      verifyTotpLogin(deps(), { challengeId: second.challengeId ?? null, code }),
+    ).rejects.toMatchObject({ code: "totp_verification_failed" });
+  });
+
+  it("accepts a later step and rejects one at or before the claimed step", async () => {
+    const userId = await insertUser(EMAIL);
+    const enrolled = await enroll(userId);
+    const code = await loginCode(enrolled.secret, 2);
+
+    const first = await passwordLogin(userId);
+    await expect(
+      verifyTotpLogin(deps(), { challengeId: first.challengeId ?? null, code }),
+    ).resolves.toMatchObject({ user: { id: userId } });
+
+    // The step before the claimed one is still inside the +/-1 window but already spent.
+    const earlier = await totpCode(enrolled.secret, clock.getTime() - 30_000);
+    const second = await passwordLogin(userId);
+    await expect(
+      verifyTotpLogin(deps(), { challengeId: second.challengeId ?? null, code: earlier }),
+    ).rejects.toMatchObject({ code: "totp_verification_failed" });
+
+    const later = await loginCode(enrolled.secret);
+    await expect(
+      verifyTotpLogin(deps(), { challengeId: second.challengeId ?? null, code: later }),
+    ).resolves.toMatchObject({ user: { id: userId } });
   });
 
   it("rejects an expired challenge and a missing cookie", async () => {

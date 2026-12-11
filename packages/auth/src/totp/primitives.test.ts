@@ -11,6 +11,7 @@ import {
   generateTotpSecret,
   hashTotpRecoveryCode,
   hotpCode,
+  matchTotpStep,
   normalizeTotpRecoveryCode,
   normalizeTotpCode,
   totpCode,
@@ -75,10 +76,7 @@ describe("HOTP (RFC 4226 appendix D)", () => {
       "399871",
       "520489",
     ];
-    const actual: string[] = [];
-    for (let counter = 0; counter < expected.length; counter += 1) {
-      actual.push(await hotpCode(RFC_KEY, counter));
-    }
+    const actual = await Promise.all(expected.map((_code, counter) => hotpCode(RFC_KEY, counter)));
     expect(actual).toEqual(expected);
   });
 });
@@ -94,11 +92,17 @@ describe("TOTP (RFC 6238 appendix B, SHA-1)", () => {
   ];
 
   it("matches the 8-digit vectors and their 6-digit truncation", async () => {
-    for (const [timeSeconds, eightDigits, sixDigits] of vectors) {
-      const timeMs = timeSeconds * 1000;
-      expect(await totpCode(RFC_KEY, timeMs, 8)).toBe(eightDigits);
-      expect(await totpCode(RFC_SECRET, timeMs)).toBe(sixDigits);
-    }
+    // Collected rather than awaited in the loop: the vectors are independent.
+    const actual = await Promise.all(
+      vectors.map(async ([timeSeconds]) => ({
+        eight: await totpCode(RFC_KEY, timeSeconds * 1000, 8),
+        six: await totpCode(RFC_SECRET, timeSeconds * 1000),
+      })),
+    );
+    vectors.forEach(([, eightDigits, sixDigits], index) => {
+      expect(actual[index]?.eight).toBe(eightDigits);
+      expect(actual[index]?.six).toBe(sixDigits);
+    });
   });
 
   it("accepts the previous and next step but not two steps away", async () => {
@@ -109,6 +113,19 @@ describe("TOTP (RFC 6238 appendix B, SHA-1)", () => {
     expect(await verifyTotpCode(RFC_SECRET, code, timeMs - 30_000)).toBe(true);
     expect(await verifyTotpCode(RFC_SECRET, code, timeMs + 60_000)).toBe(false);
     expect(await verifyTotpCode(RFC_SECRET, code, timeMs - 60_000)).toBe(false);
+  });
+
+  it("returns the matched step, which is what the replay guard claims", async () => {
+    const timeMs = 1234567890 * 1000;
+    const code = await totpCode(RFC_SECRET, timeMs);
+    expect(await matchTotpStep(RFC_SECRET, code, timeMs)).toBe(totpCounter(timeMs));
+    // The neighbouring step matches the same code (the accepted skew) and reports its own index.
+    expect(await matchTotpStep(RFC_SECRET, code, timeMs + 30_000)).toBe(
+      totpCounter(timeMs + 30_000) - 1,
+    );
+    expect(await matchTotpStep(RFC_SECRET, code, timeMs + 60_000)).toBeNull();
+    expect(await matchTotpStep(RFC_SECRET, "000000", timeMs)).toBeNull();
+    expect(await matchTotpStep(RFC_SECRET, "not-a-code", timeMs)).toBeNull();
   });
 
   it("normalizes separators and rejects malformed input", async () => {
