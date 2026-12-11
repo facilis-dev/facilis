@@ -31,7 +31,7 @@ branch finalizes it (D-20261211). The active work queue is the **client security
 | Release Preview | `ide/src/components/ide/ReleasePreviewPanel.tsx`, `packages/core/src/release-preview.ts` | risk-classified ref diff (D-086) on the release-tag plan (D-158) |
 | Prerendering + hydration | `packages/nitro/src/prerender*.ts`, `packages/core/src/prerender-config.ts` | opt-in in-process build pass for declared public pages: per-route HTML + state island, hydrated not SSR; param routes ineligible, fail-closed (D-202, #158; spike evidence in [findings/prerender-hydration.md](./findings/prerender-hydration.md)) |
 | Git round-trip + publishing | `ide/src/vv/git-*.ts`, `ide/git-proxy/` | clone/commit/push, GitHub OAuth device flow, hosted publishing (D-078/D-079/D-082) |
-| Jobs, workflows + manual tasks | `packages/core/src/jobs*.ts`, `packages/db/src/jobs.ts`, `packages/core/src/workflows*.ts`, `packages/analyze/src/passes/jobs*.ts` | durable queue whose runs are guarded by the job's `dbTables` (D-162, `jobs-gate.test.ts`), system-context runs, chained workflows with approval tasks and a derived table surface (D-107/D-135/D-161/D-162) |
+| Jobs, workflows + manual tasks | `packages/core/src/jobs*.ts`, `packages/db/src/jobs.ts`, `packages/core/src/workflows*.ts`, `packages/analyze/src/passes/jobs*.ts` | durable queue whose runs are guarded by the job's `dbTables` (D-162, `jobs-gate.test.ts`), system-context runs, chained workflows with approval tasks and a derived table surface (D-107/D-135/D-161/D-162); retries back off exponentially with jitter and finished job/workflow/task rows are pruned on boot and on an interval (D-20261211-jobs-retry-with-backoff-and-the-queue-is-pruned) |
 | Single sign-on | `packages/auth/src/sso/`, `packages/nitro/src/routes/sso.ts` | OIDC, generic OAuth2, SAML, verified-email linking (D-120) |
 | Logs | `packages/core/src/logging*.ts`, `packages/nitro/src/runtime/logging/` | one JSONL pipeline, redaction/rotation/hash chain, no HTTP endpoint (D-119) |
 | Binary storage | `packages/storage/`, `packages/core/src/storage.ts` | content-addressed local + S3 drivers, signed tokens, encryption (D-116/D-117) |
@@ -65,11 +65,9 @@ branch finalizes it (D-20261211). The active work queue is the **client security
   rule 25 and the permissions panel — issues #306–#311; none carries `agent:ready` yet.
 - **Phase 4:** the eval corpus and the browser matrix.
 - **MCP polish:** the settings UI and the managed allowlist on the shipped MCP client (D-118; PTC.md phase 3 remainder).
-- **Jobs:** exponential backoff with jitter and queue retention/pruning — approved, not implemented
-  yet ([JOBS.md](./JOBS.md), O-017).
 - **Open decisions:** O-011 (declared-AST + preview mode C), O-013 (Entity Explorer views and
-  reverse lookup), O-017 (job backoff + retention), O-018 (project-file picker), O-020 (TOTP
-  second factor), O-021 (param-route prerender).
+  reverse lookup), O-018 (project-file picker), O-020 (TOTP second factor), O-021 (param-route
+  prerender).
 - **Phase 6:** human demo rehearsal and the add-route/security-checklist pages.
 - **D-155:** preview isolation (SEC-10) is deferred to a dedicated IDE feature.
 

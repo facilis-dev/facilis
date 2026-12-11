@@ -43,8 +43,11 @@ Release Preview (D-086); O-009 write scope (D-084/D-167); O-010 one auth schema 
 tables with a DB-side tenant default, DDL and seed rendered by the framework (D-040, D-158/D-193);
 O-012 the query console is developer-only (D-20261211-the-query-console-stays-a-developer-tool);
 O-014 the JSONL log pipeline (D-119); O-015 reads are not logged per query, pgaudit/log-statement
-is a deploy choice (D-099/D-119); O-016 the PTC runtime (D-101/D-103); O-019 log tamper evidence
-is the chain plus the deploy's WORM store
+is a deploy choice (D-099/D-119); O-016 the PTC runtime (D-101/D-103); O-017 the bounded queue —
+retries back off exponentially with jitter and finished job, workflow and task rows are pruned
+(D-20261211-jobs-retry-with-backoff-and-the-queue-is-pruned; the dev inspection endpoint is
+dropped and multi-instance workers remain out of scope, docs/JOBS.md §10); O-019 log tamper
+evidence is the chain plus the deploy's WORM store
 (D-20261211-log-tamper-evidence-is-the-chain-plus-the-deploys-worm-store); O-022 project `.env`
 loading (D-20261210-the-vendor-pin-follows-facilis-main).
 
@@ -52,7 +55,6 @@ loading (D-20261210-the-vendor-pin-follows-facilis-main).
 |---|---|---|---|
 | O-011 | Data Explorer connection when the app runs in its own preview tab and in the isolated preview modes | **partly resolved by D-097:** the live transport is kernel-mediated (same-origin `/preview/<port>/…` through the Studio's SW), so a popped-out preview works in modes A/B. Still open: declared tables from `@facilis.dev/analyze` for a project that is not running, and preview mode C (wildcard origins register no same-origin SW) | Phase 3.5 follow-up |
 | O-013 | Views in analyzer facts, graph and reverse lookup | **resolved for the project graph by D-160:** `ViewFact` becomes a `view:<name>` node (invoker/definer, permission, base tables), a route that declares a view in `dbTables` gets a `route-view` edge and the declared base tables get `view-base` edges; `defineView` facts and the validator were D-157. Still open: the Entity Explorer's declared views and its reverse lookup | Phase 4 (Entity Explorer half) |
-| O-017 | Background jobs: exponential backoff with jitter, and retention/pruning of `facilis_jobs`/`facilis_workflows`/`facilis_tasks` | approved in D-20261211-jobs-retry-with-backoff-and-the-queue-is-pruned and not implemented yet; the workflow construct landed (D-135, SPEC §7.10), the dev inspection endpoint is dropped and multi-instance workers stay out of scope (docs/JOBS.md §10) | Phase 7+ |
 | O-018 | AI chat UX: the project-file picker in the composer — project files referenced as paths and read with the PTC tools | the lighter transcript (D-114), context compaction (D-133), pasted screenshots (D-113), Markdown, the queued inbox and several conversations (D-172) landed; OS files and images wait for the multimodal message format | IDE chat polish, after the preview tools (D-111 landed) |
 | O-020 | Second factor: TOTP for password-authenticated accounts, with one-time recovery codes; a passkey login needs none | approved in D-20261211-totp-is-the-second-factor-for-password-logins-a-passkey-is-enough; SSO stays SP-initiated, IdP-initiated SAML is declined, and SCIM and refresh/session sync remain separate future contracts | Phase 7+ |
 | O-021 | Enumerated prerendering of dynamic param routes (`/posts/:id` → concrete instances) | D-202 keeps param routes ineligible (fail closed); enumeration needs per-instance declaration, data fetch and canonical/sitemap rules — a separate contract slice | Post-MVP; epic #79 closed 2026-11-23, so the trigger is the first page set that needs per-instance URLs |

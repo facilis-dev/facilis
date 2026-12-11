@@ -1186,9 +1186,11 @@ schedule it for a future instant, then read, inspect or cancel it. The design re
   `JobModule[]`; an invalid or duplicate definition becomes a `job_definition_invalid` manifest
   warning and is skipped, never a boot failure.
 - **Engine.** `src/runtime/jobs/engine.ts` starts at most `jobs.maxConcurrent` attempts, claims
-  due `queued` rows in `runAt` order, retries a failed attempt after `retryDelayMs` while
-  `attempts < maxAttempts`, aborts an attempt at its `timeoutMs`, and cancels a queued or running
-  job through the attempt's `AbortSignal`. Enqueue wakes the tick; a timer still re-polls.
+  due `queued` rows in `runAt` order, retries a failed attempt with exponential backoff while
+  `attempts < maxAttempts` (delay `min(retryMaxDelayMs, retryDelayMs * 2 ** (attempts - 1))`,
+  equal-jittered and at least 1 ms), aborts an attempt at its `timeoutMs`, and cancels a queued
+  or running job through the attempt's `AbortSignal`. Enqueue wakes the tick; a timer still
+  re-polls.
 - **Persistence and recovery.** With `jobs.persist` and a migrated `facilis_jobs` table the queue
   survives a Nitro worker reload or process restart; `start()` recovers rows left `running` —
   re-queued at `now` when attempts remain, else `failed` with an `interrupted` error (at-least-once
@@ -1216,7 +1218,7 @@ schedule it for a future instant, then read, inspect or cancel it. The design re
   endpoint** behind it — a project that needs a user-facing surface writes a normal
   `defineAuthorizedHandler` route with its own permission and Zod body (the example does). The
   API is also on `event.context.facilis.jobs` for framework middleware.
-- **Config** is the six-key `jobs` section of `facilis.config.ts` (§7.1). Jobs are independent:
+- **Config** is the ten-key `jobs` section of `facilis.config.ts` (§7.1). Jobs are independent:
   the job context does not expose `jobs.enqueue`, so no chain is expressible — a workflow is a
   separate construct (O-017).
 - **Runtime boundary.** The scheduler assumes one long-lived server process per database. A
@@ -1566,10 +1568,14 @@ interface FacilisConfig {
   jobs: {
     maxConcurrent: number      // attempts executing at the same time (default 2)
     maxAttempts: number        // total attempts per job; 1 = no retry (default 1)
-    retryDelayMs: number       // fixed delay before a retry (default 5000)
+    retryDelayMs: number       // base delay of the retry backoff (default 5000)
+    retryMaxDelayMs: number    // ceiling the backoff doubles up to (default 300000)
     timeoutMs: number          // wall-clock bound of one attempt (default 30000)
     pollIntervalMs: number     // scheduler tick, minimum 100 (default 1000)
     persist: boolean           // keep the queue in facilis_jobs (default true)
+    retentionDays: number      // delete finished rows older than this; 0 = off (default 30)
+    retentionMaxRows: number   // newest N finished rows per table; 0 = off (default 1000)
+    retentionSweepMs: number   // retention sweep interval, minimum 1000 (default 3600000)
   }
   storage: {                   // D-116/D-117; every key has a default, secrets stay in env (§5.10)
     // The target (driver, bucket, region, endpoint, path style) is runtime config (D-224).
@@ -2210,10 +2216,14 @@ queue is reachable only from server code, so it is never an HTTP surface of its 
 interface FacilisJobsConfig {
   maxConcurrent: number      // attempts running at the same time (default 2)
   maxAttempts: number        // total attempts per job including the first; 1 = no retry (default 1)
-  retryDelayMs: number       // fixed delay before a retry (default 5000)
+  retryDelayMs: number       // base delay of the exponential retry backoff (default 5000)
+  retryMaxDelayMs: number    // ceiling the backoff doubles up to (default 300000)
   timeoutMs: number          // wall-clock bound of one attempt (default 30000)
   pollIntervalMs: number     // scheduler tick, minimum 100 (default 1000)
   persist: boolean           // keep the queue in facilis_jobs (default true)
+  retentionDays: number      // delete finished rows older than this; 0 = off (default 30)
+  retentionMaxRows: number   // newest N finished rows per table; 0 = off (default 1000)
+  retentionSweepMs: number   // retention sweep interval, minimum 1000 (default 3600000)
 }
 
 type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled"
@@ -2485,6 +2495,18 @@ codes: `workflow_unknown`, `workflow_invalid_input`, `workflow_invalid_output`,
 `workflow_task_rejected`, `workflow_task_expired`, `workflow_task_cancelled`,
 `workflow_interrupted`; tasks: `task_not_found`, `task_already_decided`, `task_expired`,
 `task_invalid_input`, `task_unavailable`.
+
+**Retention and retry backoff (D-20261211).** The framework keeps the tables it ships bounded: a
+retention sweep (`jobs.retentionDays` / `jobs.retentionMaxRows`, run once at start and then per
+`jobs.retentionSweepMs`) deletes finished rows only — `succeeded`/`failed`/`cancelled` jobs and
+workflows by `finishedAt`, `decided`/`expired`/`cancelled` tasks by `createdAt` — and keeps the
+newest N terminal rows per table, so a `queued`/`running`/`waiting`/`pending` row is never
+deleted. `0` in either dimension disables it (both `0`, no sweep) and a failing sweep is a
+`jobs_runtime_error` warning, never a boot failure. Job retries use exponential backoff with
+equal jitter: the ceiling is `min(jobs.retryMaxDelayMs, jobs.retryDelayMs * 2 ** (attempts - 1))`,
+the delay is half of that ceiling plus a random half, floored at 1 ms. Neither addition creates a
+surface: the queue, the workflows and the tasks stay server-only, and the framework deliberately
+registers no HTTP job inspection endpoint.
 
 ---
 
@@ -3884,10 +3906,14 @@ export default defineConfig({
   jobs: {
     maxConcurrent: 2,      // attempts executing at the same time
     maxAttempts: 1,        // total attempts per job; 1 = no retry
-    retryDelayMs: 5000,    // fixed delay before a retry
+    retryDelayMs: 5000,    // base delay of the retry backoff; doubles per attempt
+    retryMaxDelayMs: 300000, // ceiling the backoff stops doubling at
     timeoutMs: 30000,      // wall-clock bound of one attempt
     pollIntervalMs: 1000,  // scheduler tick
     persist: true,         // keep the queue in facilis_jobs
+    retentionDays: 30,     // delete finished rows older than 30 days; 0 = off
+    retentionMaxRows: 1000, // newest N finished rows per table; 0 = off
+    retentionSweepMs: 3600000, // retention sweep interval, minimum 1000
   },
   // Workflows (D-135, optional): a chain of job and approval steps advanced by a tick.
   workflows: {
