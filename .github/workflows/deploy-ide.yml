@@ -32,6 +32,10 @@ on:
         description: "Force a re-publish of the committed versions even when npm already serves them"
         type: boolean
         default: false
+      resume:
+        description: "Complete a set an interrupted upload left half-published (publishes only the missing packages)"
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-ide-${{ github.ref }}
@@ -175,10 +179,19 @@ jobs:
 
       # Each package publishes exactly its committed version (D-198); a minor/major release
       # is a manifest edit in a PR. Outputs: version = headline, set = name->version ledger.
+      # A re-run, or a dispatch with resume=true, completes the same set instead of refusing a
+      # version a registry 5xx left half-published (D-20261211); a fresh tag push stays strict.
       - name: Publish
         id: publish
         if: steps.packages.outputs.changed == 'true'
-        run: node scripts/publish-packages.mjs --skip-build
+        env:
+          RESUME_PUBLISH: ${{ inputs.resume }}
+        run: |
+          if [ "$RESUME_PUBLISH" = "true" ] || [ "${GITHUB_RUN_ATTEMPT:-1}" -gt 1 ]; then
+            node scripts/publish-packages.mjs --skip-build --resume
+          else
+            node scripts/publish-packages.mjs --skip-build
+          fi
 
       # The tag is the git-visible ledger of what npm serves (D-183, amended by D-198): the
       # tag names the released SET by its headline version, at the commit that produced it,

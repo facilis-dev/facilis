@@ -102,6 +102,21 @@ export function assertPublishable(set, existingVersionsByName) {
   }
 }
 
+/**
+ * The packages still missing from npm when an upload stopped half way. `--resume` publishes
+ * only these, so the version completes instead of being burned and bumped (D-20261211).
+ */
+export function splitPublishable(set, existingVersionsByName) {
+  const missing = [];
+  const present = [];
+  for (const entry of set) {
+    const published = (existingVersionsByName[entry.name] ?? []).includes(entry.version);
+    if (published) present.push(entry);
+    else missing.push(entry);
+  }
+  return { missing, present };
+}
+
 // The tag names the set by its highest version; the release notes carry the full ledger.
 export function headlineVersion(set) {
   let best = set[0];
@@ -292,21 +307,34 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
   const headline = headlineVersion(set);
   console.log(`[publish] ${set.length} packages, headline ${headline}${dryRun ? " (dry)" : ""}`);
 
-  // Refuse an already-published set before the long build, not after it (D-198).
+  // Refuse an already-published set before the long build, not after it (D-198). --resume is
+  // the one exception: a registry 5xx that stopped the upload left part of the set already
+  // published, and the missing half is the same release (D-20261211).
+  let toPublish = set;
   if (!dryRun) {
     const docs = await Promise.all(set.map(({ name }) => publishedMetadata(name)));
     const existing = {};
     set.forEach(({ name }, index) => {
       existing[name] = docs[index] ? Object.keys(docs[index].versions ?? {}) : [];
     });
-    assertPublishable(set, existing);
+    if (argv.includes("--resume")) {
+      const { missing, present } = splitPublishable(set, existing);
+      toPublish = missing;
+      if (present.length) console.log(`[publish] resuming: ${describe(present)} already on npm`);
+      if (missing.length === 0)
+        console.log("[publish] resuming: the whole set is already published");
+    } else {
+      assertPublishable(set, existing);
+    }
   }
+  const toPublishNames = new Set(toPublish.map(({ name }) => name));
+  const publishPackages = packages.filter((pkg) => toPublishNames.has(pkg.manifest.name));
   if (!skipBuild) run("pnpm", ["exec", "turbo", "run", "build", "--filter=./packages/*"]);
   // CI uses trusted publishing (OIDC); a token would take precedence, so neither = npm login.
   if (!dryRun && !env.NODE_AUTH_TOKEN && !env.NPM_TOKEN && !env.ACTIONS_ID_TOKEN_REQUEST_URL)
     console.warn("[publish] no npm token and no OIDC request URL: relying on the local npm login");
 
-  for (const pkg of packages) {
+  for (const pkg of publishPackages) {
     const { stage, manifest } = stagePackage(pkg, versionByName);
     if (dryRun)
       console.log(

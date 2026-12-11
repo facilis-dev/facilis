@@ -12,6 +12,7 @@ import {
   publishedMetadata,
   renderReleaseLedger,
   resolveReleaseSet,
+  splitPublishable,
   stagePackage,
   verifyReleaseLedger,
 } from "./publish-packages.mjs";
@@ -228,6 +229,21 @@ describe("stagePackage (fixture tree)", () => {
       if (stage) fs.rmSync(stage, { recursive: true, force: true });
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("splitPublishable", () => {
+  it("keeps only the packages npm does not serve yet", () => {
+    const set = [manifest("@facilis.dev/ai", "0.1.21"), manifest("@facilis.dev/core", "0.1.21")];
+    const { missing, present } = splitPublishable(set, { "@facilis.dev/ai": ["0.1.20", "0.1.21"] });
+    expect(missing).toEqual([manifest("@facilis.dev/core", "0.1.21")]);
+    expect(present).toEqual([manifest("@facilis.dev/ai", "0.1.21")]);
+  });
+
+  it("treats a package npm has never seen as missing", () => {
+    const set = [manifest("@facilis.dev/db", "0.1.21")];
+    expect(splitPublishable(set, {}).missing).toEqual(set);
+    expect(splitPublishable(set, {}).present).toEqual([]);
   });
 });
 
