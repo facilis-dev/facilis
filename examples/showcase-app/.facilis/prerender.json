@@ -1,9 +1,9 @@
 {
-  "outDir": "/home/deepseek/workspace/facilis/facilis-repo/.agents/worktrees/feat/passkey-enforcement-recovery/examples/showcase-app/dist",
+  "outDir": "/home/deepseek/workspace/facilis/facilis-repo/.agents/worktrees/chore/vendor-vivari-v1-13/examples/showcase-app/dist",
   "routes": [
     "/",
     "/contact"
   ],
   "origin": "https://showcase.example.com",
-  "builtAt": 1796628910845
+  "builtAt": 1796975941341
 }

@@ -16,7 +16,7 @@ table is SPEC §12 and the still-open items are the open-items table in DECISION
 |---|---|---|
 | Framework packages | `packages/` (`core`, `db`, `auth`, `nitro`, `ai`, `analyze`, `time`, `i18n-db`, `storage`) | unit/integration suites (PGlite-backed), strict TypeScript, zero lint errors |
 | IDE app | `ide/` — Vivari fork, MIT, starts at upstream `v1.1.2` | provenance, patch set and `diff -r` in [`ide/README.md`](../ide/README.md) |
-| Vivari engine | `vendor/vivari/` — git submodule | fork pinned to `facilis/main` = upstream `v1.3.11` + 23 fork commits (`23c9fcf`, D-030) |
+| Vivari engine | `vendor/vivari/` — git submodule | fork pinned to `facilis/main` = upstream `v1.14.0` + the fork's notes (`c1a3d74`, D-030) |
 | Acceptance app | [`examples/todo-app`](../examples/todo-app) | `scripts/verify-headless.sh`: auth, RBAC, CRUD, RLS, manifest, `x-db-tables`, jobs, attachments |
 | Showcase example | [`examples/showcase-app`](../examples/showcase-app) | static, frontend-only showcase with prerendered static and public-API pages (#161); a template kind in the creation picker (D-168) |
 | Template in the IDE | `ide/src/facilis/` | `pnpm ide:smoke` creates, paints and validates a Facilis app (the only creation path, D-051; example-backed template kinds via a picker, D-168) |
