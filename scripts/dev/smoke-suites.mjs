@@ -38,7 +38,9 @@ export const DEFAULT_SUITE_BUDGETS = {
   write: 240_000,
   devState: 30_000,
   chat: 180_000,
-  panels: 120_000,
+  // Measured at 132 s on the reference host after the Playwright move (121 checks); 120 s
+  // cut the suite off mid-run and reported a timeout that looked like a product failure.
+  panels: 180_000,
   keyboard: 90_000,
   tour: 60_000,
   delete: 90_000,
