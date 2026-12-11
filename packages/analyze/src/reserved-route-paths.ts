@@ -52,6 +52,11 @@ export const RESERVED_ROUTE_PATHS: readonly ReservedRoutePath[] = [
     why: "the framework-owned passkey (WebAuthn) namespace (D-20261206/D-20261207): registration, login, credentials, passkey-only, recovery codes and emailed recovery are one handler, registered in dev and production",
   },
   {
+    path: "/api/auth/totp",
+    match: "prefix",
+    why: "the framework-owned TOTP (RFC 6238) namespace (D-20261211): enrollment, status, disable and the password-login second step are one handler, registered in dev and production",
+  },
+  {
     path: "/api/auth/token",
     match: "exact",
     why: "the framework-owned OAuth2 client-credentials token endpoint (D-142/D-143)",
