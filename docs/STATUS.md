@@ -38,6 +38,7 @@ branch finalizes it (D-20261211). The active work queue is the **client security
 | External API clients | `packages/auth/`, `packages/nitro/` | OAuth2 client-credentials token endpoint and service accounts (D-142/D-143) |
 | Email verification | `packages/auth/` | single-use link, unverified-login refusal, SSO claim (D-156) |
 | Passkey authentication | `packages/auth/` | passkey sign-in, per-user passkey-only mode and emailed recovery (D-20261206-passkey-authentication, D-20261207-passkey-enforcement-and-email-recovery) |
+| TOTP second factor | `packages/auth/`, `packages/nitro/`, starter-app | RFC 6238 enrollment, single-use challenge on password logins, recovery codes, re-authenticated disable, `required` policy; passkey and SSO logins exempt (D-20261211-totp-is-the-second-factor-for-password-logins-a-passkey-is-enough) |
 | Secrets | `packages/core` config, `ide/src/ai/prompt-secrets.ts` | a `{ secret: true }` declaration whose value the user supplies to the dev run, never written into a file (D-20261206-the-assistant-declares-a-secret-the-user-supplies-its-value; [SECRETS.md](./SECRETS.md)) |
 | Deployment profiles + updates | `ide/vite.deployment.ts`, `ide/src/deploy/` | open/managed builds, CSP, offline update engine (D-063/D-064/D-065/D-070); `network.connect` also gates the AI's web tools (D-175) |
 | Release-time DDL | `packages/core/src/schema-plan/`, `packages/db/src/schema-digest.ts` | immutable artifact from the tag diff + canonical schema digest (D-158); no deploy applier ships (D-204) |
@@ -66,8 +67,7 @@ branch finalizes it (D-20261211). The active work queue is the **client security
 - **Phase 4:** the eval corpus and the browser matrix.
 - **MCP polish:** the settings UI and the managed allowlist on the shipped MCP client (D-118; PTC.md phase 3 remainder).
 - **Open decisions:** O-011 (declared-AST + preview mode C), O-013 (Entity Explorer views and
-  reverse lookup), O-018 (project-file picker), O-020 (TOTP second factor), O-021 (param-route
-  prerender).
+  reverse lookup), O-018 (project-file picker), O-021 (param-route prerender).
 - **Phase 6:** human demo rehearsal and the add-route/security-checklist pages.
 - **D-155:** preview isolation (SEC-10) is deferred to a dedicated IDE feature.
 
