@@ -28,6 +28,7 @@
     "functions/**/*.ts",
     "git-proxy/**/*.mts",
     "egress-proxy/**/*.mts",
+    "build/package-minimums.test.ts",
     "test/pwa-manifest.test.ts",
     "test/git-proxy.test.ts",
     "test/egress-proxy.test.ts"
