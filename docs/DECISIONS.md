@@ -55,6 +55,12 @@ SP-initiated, IdP-initiated SAML is declined, and SCIM and refresh/session sync 
 future contracts); O-022 project `.env` loading
 (D-20261210-the-vendor-pin-follows-facilis-main).
 
+Superseded decisions stay resolvable here too: D-099 audited sudo (a `facilis_system` role with
+`BYPASSRLS`) is replaced by
+D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role — the elevation now
+impersonates a service account over the single connection identity, `facilis_app`. O-014 and O-015
+keep their scope: they cover the trail, not the mechanism.
+
 | ID | Question | Proposed default | Needed by |
 |---|---|---|---|
 | O-011 | Data Explorer connection when the app runs in its own preview tab and in the isolated preview modes | **partly resolved by D-097:** the live transport is kernel-mediated (same-origin `/preview/<port>/…` through the Studio's SW), so a popped-out preview works in modes A/B. Still open: declared tables from `@facilis.dev/analyze` for a project that is not running, and preview mode C (wildcard origins register no same-origin SW) | Phase 3.5 follow-up |

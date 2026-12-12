@@ -1,5 +1,12 @@
 # D-099 — Audited sudo: a framework system role and a dedicated append-only log
-**Status:** accepted (2026-11-07)
+**Status:** superseded (2026-12-12)
+
+Replaced by
+[D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role](./D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role.md):
+the audit-first contract, the SAVEPOINT, the declared tables and the append-only trail survive; the
+`facilis_system` role, `SET ROLE` and `ctx.system` do not, because `BYPASSRLS` is superuser-only and
+the elevation now impersonates a service account over the app role. What follows is the record of
+the mechanism that was, never an instruction.
 
 The user needs server-side operations with global DB permissions when the caller's permissions
 must stay narrower (a user reads a resource, the API creates a derived record with a system
