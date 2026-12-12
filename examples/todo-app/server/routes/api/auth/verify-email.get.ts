@@ -32,19 +32,19 @@ export default defineAuthorizedHandler(
     ],
     description: "Consume an email verification link and redirect to the login page.",
   },
-  async (_event, { query, system, log }) => {
+  async (_event, { query, sudo, log }) => {
     const verification = config.auth.verification;
     // A deployment that does not use email verification exposes no verifying surface.
     if (!verification.enabled) return fail("not_found");
 
-    const result = await system(
+    const result = await sudo(
       {
         actor: "system:auth",
         operation: "auth:email:verify",
         reason: "The verification link is consumed before a session exists.",
         tables: EMAIL_VERIFICATION_TABLES,
       },
-      (systemDb) => consumeEmailVerification(systemDb, query.token),
+      (elevatedDb) => consumeEmailVerification(elevatedDb, query.token),
     );
 
     if (result === null) {

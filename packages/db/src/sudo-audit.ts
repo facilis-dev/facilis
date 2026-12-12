@@ -7,7 +7,7 @@
  * deploy's log platform can ship it to WORM/retention storage; tests swap the sink.
  *
  * Fail closed: if the sink throws, the escalation must not happen, so writeSudoAudit throws
- * a SudoAuditUnavailableError and the caller refuses to switch roles.
+ * a SudoAuditUnavailableError and the caller refuses to impersonate.
  */
 
 export type SudoAuditEventName = "started" | "succeeded" | "failed";
@@ -15,7 +15,7 @@ export type SudoAuditEventName = "started" | "succeeded" | "failed";
 /** One immutable audit entry. `id` is shared by every entry of the same sudo call. */
 export interface SudoAuditEvent {
   readonly event: SudoAuditEventName;
-  /** Shared call id; also written to the app.sudo_id GUC while the role is elevated. */
+  /** Shared call id; also written to the app.sudo_id GUC while the identity is impersonated. */
   readonly id: string;
   /** ISO-8601 timestamp of the append (not of the call start). */
   readonly at: string;
@@ -25,7 +25,15 @@ export interface SudoAuditEvent {
   readonly actor: string;
   /** SHA-256 of the session id; the raw cookie/token is never logged. */
   readonly sessionHash?: string;
+  /**
+   * The elevation's effective roles: the impersonated service account's, so the entry says
+   * what the block could actually reach (never the caller's, see `actorRoles`).
+   */
   readonly roles: readonly string[];
+  /** The session caller's own roles; absent for a system actor. */
+  readonly actorRoles?: readonly string[];
+  /** `users.id` of the impersonated service account: the identity the GUCs pointed at. */
+  readonly serviceUserId?: string;
   readonly tenantId?: string;
   /** Request pathname, e.g. "/api/order-requests". */
   readonly route?: string;

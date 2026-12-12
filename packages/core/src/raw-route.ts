@@ -70,7 +70,6 @@ export function defineRawRoute<A extends AuthContext | null = AuthContext | null
         params: event.context.params ?? {},
         rawDb: ctx.rawDb,
         sudo: ctx.sudo,
-        system: ctx.system,
         log: ctx.log,
         requestId: ctx.requestId,
       }),

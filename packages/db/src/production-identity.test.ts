@@ -6,11 +6,19 @@ import { createDb, type FacilisDb } from "./client.ts";
 import { applyStatements } from "./migrator.ts";
 import { ensureAppRole } from "./policy.ts";
 import { ownerIsolationPolicy, policyCreateSql, tenantIsolationPolicy } from "./rls.ts";
-import { ensureSystemRole, runWithSystemRole } from "./sudo.ts";
+import type { ServiceAccount } from "./service-account.ts";
+import { runWithServiceAccount } from "./sudo.ts";
 import { resetSudoAuditSink, setSudoAuditSink } from "./sudo-audit.ts";
 
 const TENANT = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 const OWNER = "11111111-1111-1111-1111-111111111111";
+/** The elevation identity: a user row with roles, resolved at boot. */
+const ACCOUNT: ServiceAccount = {
+  userId: OWNER,
+  email: "system@facilis.invalid",
+  roles: ["admin"],
+  permissions: [],
+};
 
 const documents = pgTable(
   "documents",
@@ -29,8 +37,9 @@ const secrets = pgTable("secrets", {
 
 /**
  * D-136 production shape: the pool connects as **facilis_app** (D-068), not as the superuser
- * the other suites use. The app role is `NOINHERIT` but a member of `facilis_system`, so the
- * boundary must hold on the direct connection and `SET LOCAL ROLE` must still elevate.
+ * the other suites use. There is no second role to switch to any more: an elevation points the
+ * identity GUCs at a service account, so the boundary must hold on the direct connection and
+ * the system-only table must stay unreachable through the elevation too.
  * PGlite only has the bootstrap superuser, so `SET SESSION AUTHORIZATION` simulates it.
  */
 describe("production identity: the connection itself is facilis_app", () => {
@@ -48,7 +57,6 @@ describe("production identity: the connection itself is facilis_app", () => {
       "INSERT INTO secrets (id, label) VALUES ('bbbbbbbb-0000-0000-0000-000000000001', 'raw')",
     ]);
     await ensureAppRole(db);
-    await ensureSystemRole(db);
     setSudoAuditSink(() => {});
   }, 30_000);
 
@@ -59,7 +67,7 @@ describe("production identity: the connection itself is facilis_app", () => {
     await db.close();
   });
 
-  it("keeps the boundary and still elevates through the audited SET ROLE", async () => {
+  it("keeps the boundary and impersonates an account without changing the connection", async () => {
     const result = await db.db.transaction(async (tx) => {
       await tx.execute(sql.raw("SET LOCAL SESSION AUTHORIZATION facilis_app"));
       const identity = await tx.execute(
@@ -71,8 +79,10 @@ describe("production identity: the connection itself is facilis_app", () => {
         ),
       );
       const visible = await tx.select({ id: documents.id }).from(documents);
-      const elevated = await runWithSystemRole(tx, { sudoId: "production-identity" }, (systemDb) =>
-        systemDb.select({ id: secrets.id }).from(secrets),
+      const elevated = await runWithServiceAccount(
+        tx,
+        { account: ACCOUNT, sudoId: "production-identity" },
+        (elevatedDb) => elevatedDb.select({ id: documents.id }).from(documents),
       );
       const after = await tx.execute(sql.raw("select current_user as role"));
       return { identity: identity.rows[0], visible, elevated, after: after.rows[0] };
@@ -81,6 +91,25 @@ describe("production identity: the connection itself is facilis_app", () => {
     expect(result.visible).toHaveLength(1);
     expect(result.elevated).toHaveLength(1);
     expect(result.after).toEqual({ role: "facilis_app" });
+  });
+
+  it("denies the system-only table even inside the elevation", async () => {
+    const denied = await db.db.transaction(async (tx) => {
+      await tx.execute(sql.raw("SET LOCAL SESSION AUTHORIZATION facilis_app"));
+      await tx.execute(sql.raw("savepoint elevated"));
+      try {
+        await runWithServiceAccount(
+          tx,
+          { account: ACCOUNT, sudoId: "production-identity-secrets" },
+          (elevatedDb) => elevatedDb.select().from(secrets),
+        );
+        return null;
+      } catch (error) {
+        await tx.execute(sql.raw("rollback to savepoint elevated"));
+        return error;
+      }
+    });
+    expect(firstMessage(denied)).toMatch(/permission denied/i);
   });
 
   it("denies the system-only table on the direct connection", async () => {
@@ -96,16 +125,20 @@ describe("production identity: the connection itself is facilis_app", () => {
         return error;
       }
     });
-    expect(denied).not.toBeNull();
-    const messages: string[] = [];
-    let current: unknown = denied;
-    for (let depth = 0; depth < 4 && current instanceof Error; depth += 1) {
-      messages.push(current.message);
-      current = current.cause;
-    }
-    expect(messages.join(" | ")).toMatch(/permission denied/i);
+    expect(firstMessage(denied)).toMatch(/permission denied/i);
   });
 });
+
+/** The driver wraps its errors; the outermost `permission denied` is what identifies the cause. */
+function firstMessage(error: unknown): string {
+  const messages: string[] = [];
+  let current: unknown = error;
+  for (let depth = 0; depth < 4 && current instanceof Error; depth += 1) {
+    messages.push(current.message);
+    current = current.cause;
+  }
+  return messages.join(" | ");
+}
 
 /** The policy SQL the drizzle table declares, rendered exactly as the migration would. */
 function getDocumentsPolicies(): string[] {

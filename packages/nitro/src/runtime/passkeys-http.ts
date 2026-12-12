@@ -3,13 +3,13 @@ import type {
   FacilisHandlerEvent,
   FacilisLogger,
   FacilisRuntimeConfig,
+  SudoHandler,
 } from "@facilis.dev/core";
 import {
   PasskeyError,
   passkeyErrorCode,
   type PasskeyDeps,
   type PasskeyErrorCode,
-  type SystemRunner,
 } from "@facilis.dev/auth";
 import type { PolicyScopedDatabase } from "@facilis.dev/db";
 
@@ -41,7 +41,8 @@ export interface PasskeyRequestContext {
   readonly config: FacilisConfig;
   readonly runtime: FacilisRuntimeConfig;
   readonly db: PolicyScopedDatabase;
-  readonly system: SystemRunner;
+  /** The one audited elevation (D-20261212-...); it runs the session-less ceremonies. */
+  readonly sudo: SudoHandler;
   readonly log: FacilisLogger;
   /** Test seam: the challenge TTL and audit timestamps use this clock. */
   readonly now?: () => Date;
@@ -94,7 +95,9 @@ export function passkeyDeps(context: PasskeyRequestContext): PasskeyDeps {
     config: context.config.auth.passkeys,
     publicOrigin: resolvePasskeyOrigin(context.event, context.runtime),
     db: context.db,
-    system: context.system,
+    // @facilis.dev/auth still names its elevation dependency `system`; ctx.sudo satisfies its
+    // structural SystemRunner contract and is the adapter here.
+    system: context.sudo,
     ...(context.now === undefined ? {} : { now: context.now }),
   };
 }

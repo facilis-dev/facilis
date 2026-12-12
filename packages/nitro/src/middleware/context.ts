@@ -54,6 +54,9 @@ const handler = async (event: H3Event): Promise<void> => {
   const clientAddress = getRequestIP(event, { xForwardedFor: trustProxy });
   context.facilis = {
     defaultTenantId: readDefaultTenantId(state.runtime),
+    // The elevation identities resolved at boot (D-20261212-...): absent means ctx.sudo
+    // fails closed instead of acting as nobody.
+    ...(state.serviceAccounts === null ? {} : { serviceAccounts: state.serviceAccounts }),
     ...(clientAddress === undefined ? {} : { clientAddress }),
     // ctx.log and the access/error streams are structural for every authorized handler
     // (D-119): attach the runtime and the one id all entries of this request share.

@@ -186,13 +186,7 @@ export type {
   AuthorizedHandlerContext,
   RouteRuntimeOptions,
 } from "./route.ts";
-export type {
-  AuditedElevationContext,
-  SudoHandler,
-  SudoOptions,
-  SystemHandler,
-  SystemOptions,
-} from "./sudo.ts";
+export type { AuditedElevationContext, SudoHandler, SudoOptions } from "./sudo.ts";
 
 // The declared-surface contract (D-226) lives in its own barrel to keep this file small.
 export * from "./index-surface.ts";

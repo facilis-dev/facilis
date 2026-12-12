@@ -8,11 +8,19 @@ import { createDb, type FacilisDb } from "./client.ts";
 import { applyStatements, MIGRATION_TRACKING_TABLE } from "./migrator.ts";
 import { ensureAppRole, runWithPolicyScope } from "./policy.ts";
 import { ownerIsolationPolicy, policyCreateSql, tenantIsolationPolicy } from "./rls.ts";
-import { ensureSystemRole, runWithSystemRole } from "./sudo.ts";
+import type { ServiceAccount } from "./service-account.ts";
+import { runWithServiceAccount } from "./sudo.ts";
 import { resetSudoAuditSink, setSudoAuditSink } from "./sudo-audit.ts";
 
 const TENANT = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 const OWNER = "11111111-1111-1111-1111-111111111111";
+/** An elevation identity: a user row with roles, not a Postgres role. */
+const ACCOUNT: ServiceAccount = {
+  userId: "33333333-3333-3333-3333-333333333333",
+  email: "system@facilis.invalid",
+  roles: ["admin"],
+  permissions: [],
+};
 
 // The scoped table: RLS is its grant, and its policies decide the rows.
 const documents = pgTable(
@@ -47,7 +55,6 @@ describe("RLS is the app-role grant boundary", () => {
       "INSERT INTO scratch (id, label) VALUES ('bbbbbbbb-0000-0000-0000-000000000001', 'raw')",
     ]);
     ({ systemOnlyTables } = await ensureAppRole(db));
-    await ensureSystemRole(db);
     // The audit sink is exercised by sudo.test.ts; keep this suite quiet.
     setSudoAuditSink(() => {});
   }, 30_000);
@@ -94,17 +101,19 @@ describe("RLS is the app-role grant boundary", () => {
     );
   });
 
-  it("keeps the system role and the privileged root client able to use it", async () => {
+  it("leaves a system-only table to the owner connection: an elevation adds no grant", async () => {
     const viaRoot = await db.db.select({ label: scratch.label }).from(scratch);
     expect(viaRoot).toEqual([{ label: "raw" }]);
-    const viaSystem = await db.db.transaction((tx) =>
-      runWithSystemRole(tx, { sudoId: "policy-test" }, async (systemDb) => {
-        const rows = await systemDb.select({ label: scratch.label }).from(scratch);
-        await systemDb.insert(scratch).values({ id: randomUUID(), label: "system" });
-        return rows;
-      }),
+
+    // The old mechanism reached this table through a BYPASSRLS role. The impersonation points
+    // the GUCs at an account, which is not a grant: the query fails on privileges, not on RLS.
+    await expectPermissionDenied(
+      runWithPolicyScope(db, { tenantId: TENANT }, (tx) =>
+        runWithServiceAccount(tx, { account: ACCOUNT, sudoId: "policy-test" }, (elevated) =>
+          elevated.select({ label: scratch.label }).from(scratch),
+        ),
+      ),
     );
-    expect(viaSystem).toEqual([{ label: "raw" }]);
   });
 
   it("re-asserts the boundary: a leaked grant is revoked on the next run", async () => {
@@ -119,20 +128,20 @@ describe("RLS is the app-role grant boundary", () => {
     );
   });
 
-  it("keeps the membership that production needs for the audited SET ROLE", async () => {
-    const membership = await db.db.execute(
-      sql.raw("select pg_has_role('facilis_app', 'facilis_system', 'MEMBER') as member"),
+  it("provisions no second Postgres role and no membership to switch into", async () => {
+    const roles = await db.db.execute(
+      sql.raw("select rolname from pg_roles where rolname like 'facilis_%' order by rolname"),
     );
-    expect(membership.rows[0]).toEqual({ member: true });
+    expect(roles.rows).toEqual([{ rolname: "facilis_app" }]);
   });
 
-  it("lets a request elevate from the app role to the system role (the sudo path)", async () => {
+  it("lets a request impersonate a service account inside the app role", async () => {
     const rows = await runWithPolicyScope(db, { tenantId: TENANT }, (tx) =>
-      runWithSystemRole(tx, { sudoId: "app-to-system" }, (systemDb) =>
-        systemDb.select({ id: scratch.id }).from(scratch),
+      runWithServiceAccount(tx, { account: ACCOUNT, sudoId: "app-to-account" }, (elevated) =>
+        elevated.execute(sql.raw("select current_user as role")),
       ),
     );
-    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.rows[0]).toEqual({ role: "facilis_app" });
   });
 
   it("leaves a table created after provisioning closed until it enables RLS", async () => {

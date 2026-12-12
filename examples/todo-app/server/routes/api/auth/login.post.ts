@@ -37,7 +37,7 @@ export default defineAuthorizedHandler(
     rateLimit: { maxRequests: 10, windowMs: 60_000 },
     description: "Log in and start a session.",
   },
-  async (event, { body, db, log, system }) => {
+  async (event, { body, db, log, sudo }) => {
     const [user] = await db
       .select({
         id: users.id,
@@ -86,7 +86,7 @@ export default defineAuthorizedHandler(
       });
     }
     if (gate.action === "challenge") {
-      const challengeId = await beginTotpChallenge({ config: totp, db, system }, user.id);
+      const challengeId = await beginTotpChallenge({ config: totp, db, system: sudo }, user.id);
       setTotpChallengeCookie(event, challengeId);
       // The password factor succeeded; the login stays unfinished until the code verifies.
       log.audit({

@@ -76,6 +76,7 @@ function state(projectConfig: FacilisConfig | null): BootstrapState {
     tasks: null,
     workflows: null,
     storage: null,
+    serviceAccounts: null,
     logging: loggingApi,
     loggingConfig: DEFAULT_LOGGING_CONFIG,
   };

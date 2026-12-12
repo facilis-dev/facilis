@@ -7,6 +7,7 @@ import {
   defineConfig,
   type FacilisEventContext,
 } from "@facilis.dev/core";
+import type { ServiceAccount } from "@facilis.dev/db";
 
 import type { BootstrapState } from "../runtime/bootstrap.ts";
 import type { ResolvedLogSettings } from "../runtime/logging/log-settings.ts";
@@ -21,6 +22,17 @@ import handler, { firstForwardedFor } from "./context.ts";
 
 const DB = { driver: "pglite" } as unknown as BootstrapState["db"];
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{8,128}$/;
+const SYSTEM_ACCOUNT: ServiceAccount = {
+  userId: "11111111-1111-1111-1111-111111111111",
+  email: "system@facilis.invalid",
+  roles: ["admin"],
+  permissions: [],
+};
+const JOBS_ACCOUNT: ServiceAccount = {
+  ...SYSTEM_ACCOUNT,
+  userId: "22222222-2222-2222-2222-222222222222",
+  email: "jobs@facilis.invalid",
+};
 
 function state(overrides: Partial<BootstrapState> = {}): BootstrapState {
   return {
@@ -33,6 +45,7 @@ function state(overrides: Partial<BootstrapState> = {}): BootstrapState {
     tasks: null,
     workflows: null,
     storage: null,
+    serviceAccounts: null,
     logging: NOOP_LOGGING_API,
     loggingConfig: DEFAULT_LOGGING_CONFIG,
     ...overrides,
@@ -83,9 +96,25 @@ describe("facilis-context middleware", () => {
     // intentionally not exported from @facilis.dev/core.
     expect(harness.context.facilis).not.toHaveProperty("db");
     expect(harness.context.facilis?.defaultTenantId).toEqual(expect.any(String));
+    // No accounts resolved at boot: the elevation fails closed instead of acting as nobody.
+    expect(harness.context.facilis?.serviceAccounts).toBeUndefined();
     expect(harness.context.facilis?.client).toBeUndefined();
     // The CSRF gate needs an allow-list on every request, config default included.
     expect(harness.context.security).toEqual({ trustedOrigins: [] });
+  });
+
+  it("exposes the boot-resolved service accounts", async () => {
+    bootstrapMock.getBootstrap.mockResolvedValue(
+      state({ serviceAccounts: { system: SYSTEM_ACCOUNT, jobs: JOBS_ACCOUNT } }),
+    );
+    const harness = makeEvent();
+
+    await handler(harness.event);
+
+    expect(harness.context.facilis?.serviceAccounts).toEqual({
+      system: SYSTEM_ACCOUNT,
+      jobs: JOBS_ACCOUNT,
+    });
   });
 
   it("echoes a valid inbound x-request-id", async () => {

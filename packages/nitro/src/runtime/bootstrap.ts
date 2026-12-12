@@ -8,7 +8,11 @@ import jobModules from "#facilis/jobs";
 import workflowModules from "#facilis/workflows";
 
 import { toAuthConfig } from "./config.ts";
-import { bootstrapDevelopmentDatabase, describe } from "./db-bootstrap.ts";
+import {
+  bootstrapDevelopmentDatabase,
+  describe,
+  resolveBootServiceAccounts,
+} from "./db-bootstrap.ts";
 import { resolveDbTarget } from "./db-target.ts";
 import {
   devDbSnapshotPath,
@@ -94,6 +98,7 @@ async function bootstrap(): Promise<BootstrapState> {
       tasks: null,
       workflows: null,
       storage: null,
+      serviceAccounts: null,
       ...loggingFields,
     };
   }
@@ -120,11 +125,14 @@ async function bootstrap(): Promise<BootstrapState> {
       tasks: null,
       workflows: null,
       storage,
+      serviceAccounts: null,
       ...loggingFields,
     };
   }
   const target = resolved.target;
   const usesPglite = target.driver === "pglite";
+  // One tenant for the seed, the request scope and the boot resolution (O-003).
+  const tenantId = readDefaultTenantId(runtime);
 
   // Dev-only persistence (D-052): an in-memory PGlite cluster is restored from one snapshot
   // file in the project. A postgres target has no snapshot to read, and must not restore one.
@@ -166,6 +174,7 @@ async function bootstrap(): Promise<BootstrapState> {
         tasks: null,
         workflows: null,
         storage,
+        serviceAccounts: null,
         ...loggingFields,
       };
     }
@@ -199,6 +208,7 @@ async function bootstrap(): Promise<BootstrapState> {
         tasks: null,
         workflows: null,
         storage,
+        serviceAccounts: null,
         ...loggingFields,
       };
     }
@@ -208,7 +218,7 @@ async function bootstrap(): Promise<BootstrapState> {
   // (D-052). A real Postgres is provisioned out of band by the deploy step; the runtime may
   // even connect as facilis_app, which can neither create roles nor run schema changes.
   if (usesPglite) {
-    await bootstrapDevelopmentDatabase(db, projectConfig, warnings);
+    await bootstrapDevelopmentDatabase(db, projectConfig, warnings, tenantId);
   } else {
     warnings.push(
       warning(
@@ -228,6 +238,9 @@ async function bootstrap(): Promise<BootstrapState> {
     }
   }
 
+  // The elevation identities the request context and the job executor impersonate: seeded in
+  // dev above, applied by the deploy step in production.
+  const serviceAccounts = await resolveBootServiceAccounts(db, projectConfig, warnings, tenantId);
   let snapshotter: DevDbSnapshotter | null = null;
   if (devPersistenceEnabled) {
     snapshotter = installDevDbSnapshotter({
@@ -253,7 +266,8 @@ async function bootstrap(): Promise<BootstrapState> {
   // (D-107, D-135); a failure in any of them is a warning and a null service, not a 500.
   const { jobs, tasks, workflows } = await bootRuntimes({
     db,
-    tenantId: readDefaultTenantId(runtime),
+    tenantId,
+    jobsAccount: serviceAccounts?.jobs ?? null,
     projectConfig,
     jobModules,
     workflowModules,
@@ -275,6 +289,7 @@ async function bootstrap(): Promise<BootstrapState> {
     tasks,
     workflows,
     storage,
+    serviceAccounts,
     ...loggingFields,
   };
 }

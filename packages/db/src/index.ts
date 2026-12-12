@@ -109,14 +109,14 @@ export {
   type ViewMetadata,
 } from "./views.ts";
 export {
-  ensureSystemRole,
-  runAsSystem,
-  runWithSystemRole,
+  assertServiceAccount,
+  runAsServiceAccount,
+  runWithServiceAccount,
   SUDO_ID_GUC,
-  SYSTEM_ROLE,
-  type RunAsSystemOptions,
-  type RunWithSystemRoleOptions,
+  type RunAsServiceAccountOptions,
+  type RunWithServiceAccountOptions,
 } from "./sudo.ts";
+export type { ServiceAccount } from "./service-account.ts";
 export {
   FACILIS_JOB_STATUSES,
   facilisJobs,

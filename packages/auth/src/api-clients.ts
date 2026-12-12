@@ -3,7 +3,8 @@ import { and, eq, isNull, lt, or } from "drizzle-orm";
 import type { PolicyScopedDatabase } from "@facilis.dev/db";
 
 import { constantTimeEqual, randomToken, sha256Hex } from "./crypto.ts";
-import { apiClients, apiTokens, roles, userRoles, users } from "./tables.ts";
+import type { AuthConfig } from "./roles.ts";
+import { apiClients, apiTokens, userRoles, users } from "./tables.ts";
 
 /**
  * Programmatic API clients (V3a): a service user plus a hashed secret, and short-lived
@@ -90,13 +91,13 @@ export interface ValidatedApiToken {
 export async function createApiClient(
   db: PolicyScopedDatabase,
   input: CreateApiClientInput,
+  config: Pick<AuthConfig, "roles">,
 ): Promise<CreatedApiClient> {
-  const knownRole = await db
-    .select({ name: roles.name })
-    .from(roles)
-    .where(eq(roles.name, input.role))
-    .limit(1);
-  if (knownRole.length === 0) throw new Error(`createApiClient: unknown role "${input.role}"`);
+  // The declared roles are the authority (SPEC §8.4.5): `roles` is a system-only projection
+  // of the config, so an elevation could not read it even if it wanted to.
+  if (!Object.hasOwn(config.roles, input.role)) {
+    throw new Error(`createApiClient: unknown role "${input.role}"`);
+  }
 
   const createdUser = await db
     .insert(users)

@@ -40,6 +40,8 @@ describe("bootJobs", () => {
       jobsConfig: { ...DEFAULT_JOBS_CONFIG, persist: true },
       modules: [validModule("ping")],
       tenantId: TENANT_ID,
+      // These cases only exercise the boot; a missing account fails attempts closed.
+      jobsAccount: null,
       warnings,
     });
     try {
@@ -58,6 +60,8 @@ describe("bootJobs", () => {
       jobsConfig: { ...DEFAULT_JOBS_CONFIG, persist: false },
       modules: [validModule("ping")],
       tenantId: TENANT_ID,
+      // These cases only exercise the boot; a missing account fails attempts closed.
+      jobsAccount: null,
       warnings,
     });
     try {
@@ -79,6 +83,8 @@ describe("bootJobs", () => {
         validModule("ping"),
       ],
       tenantId: TENANT_ID,
+      // These cases only exercise the boot; a missing account fails attempts closed.
+      jobsAccount: null,
       warnings,
     });
     try {
@@ -96,6 +102,8 @@ describe("bootJobs", () => {
       jobsConfig: { ...DEFAULT_JOBS_CONFIG, persist: false },
       modules: [],
       tenantId: TENANT_ID,
+      // These cases only exercise the boot; a missing account fails attempts closed.
+      jobsAccount: null,
       warnings,
     });
     try {
