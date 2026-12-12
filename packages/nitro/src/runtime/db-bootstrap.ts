@@ -1,14 +1,9 @@
 import { join } from "node:path";
 
-import {
-  applyStatements,
-  applyViews,
-  ensureAppRole,
-  runWithPolicyScope,
-  type FacilisDb,
-} from "@facilis.dev/db";
+import { applyStatements, applyViews, ensureAppRole, type FacilisDb } from "@facilis.dev/db";
 import { parseSchemaApprovals, SCHEMA_APPROVALS_PATH } from "@facilis.dev/core";
 import {
+  ensureIdentityFunctions,
   resolveServiceAccounts,
   seedStatements,
   ServiceAccountError,
@@ -67,6 +62,20 @@ export async function bootstrapDevelopmentDatabase(
     );
   }
 
+  // The definer surface the session middleware reads before a request has an identity
+  // (D-20261212-authentication-reads-are-a-definer-surface). Ordering: after the reconcile (it
+  // names the auth tables) and after ensureAppRole (the grant names facilis_app).
+  try {
+    await ensureIdentityFunctions(db);
+  } catch (error) {
+    warnings.push(
+      warning(
+        "identity_functions_failed",
+        `Could not provision the authentication definer functions: ${describe(error)}`,
+      ),
+    );
+  }
+
   // Views are code (D-097): create/replace them after the app role exists, because the
   // security_invoker view must be granted to that role. A broken view is a warning, never a
   // failed boot, and the endpoint returns the same failures on demand.
@@ -89,22 +98,22 @@ export async function bootstrapDevelopmentDatabase(
  * Boot step: resolve the deployment's service accounts, the identities `ctx.sudo` and the
  * job executor impersonate (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role).
  *
- * Runs for every driver, after the seed in dev and after the deploy step in production. A
- * failure is a manifest warning, never a failed boot: without an account the elevation fails
- * closed, so the app degrades to "no escalation" instead of crashing.
+ * Runs for every driver, after the seed in dev and after the deploy step in production. The
+ * read goes through the authentication definer surface
+ * (D-20261212-authentication-reads-are-a-definer-surface-not-an-elevation), so it works before a
+ * request has an identity and needs no policy scope. A failure is a manifest warning, never a
+ * failed boot: without an account the elevation fails closed, so the app degrades to "no
+ * escalation" instead of crashing.
  */
 export async function resolveBootServiceAccounts(
   db: FacilisDb,
   projectConfig: FacilisConfig,
   warnings: ManifestWarning[],
-  tenantId: string,
 ): Promise<ResolvedServiceAccounts | null> {
   try {
-    // The read is tenant-scoped: production connects as facilis_app, and the users policy
-    // answers no rows without app.tenant_id (D-040/D-136).
-    return await runWithPolicyScope(db, { tenantId }, (tx) =>
-      resolveServiceAccounts(tx, toAuthConfig(projectConfig.auth)),
-    );
+    // The definer surface answers before a request has an identity, so the boot read works on
+    // a runtime connection that is already facilis_app (D-20261212-authentication-reads-...).
+    return await resolveServiceAccounts(db.db, toAuthConfig(projectConfig.auth));
   } catch (error) {
     if (error instanceof ServiceAccountError) {
       warnings.push(

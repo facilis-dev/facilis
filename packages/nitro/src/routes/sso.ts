@@ -4,8 +4,8 @@ import {
   fail,
   type FacilisConfig,
   type FacilisHandlerEvent,
+  type SudoHandler,
 } from "@facilis.dev/core";
-import type { PolicyScopedDatabase } from "@facilis.dev/db";
 
 import { getBootstrap } from "../runtime/bootstrap.ts";
 import { jsonResult, parseRequestUrl, toResponse } from "../runtime/http.ts";
@@ -143,16 +143,31 @@ function callbackGetInput(url: URL): CallbackGetInput {
   return { input: { method: "GET", code, state }, error: null };
 }
 
+/**
+ * Creates the session after the callback resolved the account. The resolution already ran in
+ * the audited `system:sso` elevation; the session insert needs its own because `sessions`
+ * inherits the parent `users` row and the request is still anonymous
+ * (D-20261212-authentication-reads-are-a-definer-surface).
+ */
 async function finishLogin(
   event: FacilisHandlerEvent,
   config: FacilisConfig,
-  db: PolicyScopedDatabase,
+  sudo: SudoHandler,
   result: CompleteLoginResult,
 ): Promise<Response> {
-  const session = await createSession(db, result.userId, { ttlMs: config.auth.sessionDurationMs });
+  const ttlMs = config.auth.sessionDurationMs;
+  const session = await sudo(
+    {
+      actor: "system:sso",
+      operation: "auth:sso:session",
+      reason: "The SSO callback resolved the account before a session exists.",
+      tables: ["users", "sessions"],
+    },
+    (elevatedDb) => createSession(elevatedDb, result.userId, { ttlMs }),
+  );
   // h3 stages the Set-Cookie on the event response; a cookie on a returned Response is dropped
   // in the in-VM path (D-038), so the framework helper is the only correct surface.
-  setSessionCookie(event, session.id, { ttlMs: config.auth.sessionDurationMs });
+  setSessionCookie(event, session.id, { ttlMs });
   return redirect(result.redirectTo);
 }
 
@@ -215,7 +230,7 @@ export default defineAuthorizedHandler(
         return failure(config, parsed.error ?? new SsoError("sso_exchange_failed"));
       try {
         const result = await completeSsoLogin(context, providerId, parsed.input);
-        return await finishLogin(event, config, ctx.db, result);
+        return await finishLogin(event, config, ctx.sudo, result);
       } catch (error) {
         return failure(config, error);
       }
@@ -237,7 +252,7 @@ export default defineAuthorizedHandler(
           samlResponse: form.samlResponse,
           relayState: form.relayState,
         });
-        return await finishLogin(event, config, ctx.db, result);
+        return await finishLogin(event, config, ctx.sudo, result);
       } catch (error) {
         return failure(config, error);
       }

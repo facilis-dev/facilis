@@ -240,7 +240,7 @@ async function bootstrap(): Promise<BootstrapState> {
 
   // The elevation identities the request context and the job executor impersonate: seeded in
   // dev above, applied by the deploy step in production.
-  const serviceAccounts = await resolveBootServiceAccounts(db, projectConfig, warnings, tenantId);
+  const serviceAccounts = await resolveBootServiceAccounts(db, projectConfig, warnings);
   let snapshotter: DevDbSnapshotter | null = null;
   if (devPersistenceEnabled) {
     snapshotter = installDevDbSnapshotter({

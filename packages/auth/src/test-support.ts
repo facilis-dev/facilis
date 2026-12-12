@@ -8,6 +8,7 @@ import {
   type FacilisDb,
 } from "@facilis.dev/db";
 
+import { ensureIdentityFunctions } from "./identity-functions.ts";
 import {
   authPasskeyChallenges,
   authPasskeyRecoveryCodes,
@@ -214,12 +215,15 @@ function authSchemaStatements(): readonly string[] {
 }
 
 /**
- * Boots an in-memory PGlite db with the auth schema, its RLS policies and the app role:
- * `ensureAppRole` then grants only the RLS-enabled tables and revokes the system-only pair.
+ * Boots an in-memory PGlite db with the auth schema, its RLS policies, the app role and the
+ * authentication definer surface. `ensureAppRole` grants only the RLS-enabled tables and
+ * revokes the system-only pair; `ensureIdentityFunctions` then grants the two definer
+ * functions to the same role.
  */
 export async function createAuthTestDb(): Promise<FacilisDb> {
   const db = await createDb();
   await applyStatements(db, authSchemaStatements());
   await ensureAppRole(db);
+  await ensureIdentityFunctions(db);
   return db;
 }

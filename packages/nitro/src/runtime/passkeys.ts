@@ -1,10 +1,8 @@
-import { eq } from "drizzle-orm";
 import type { FacilisConfig } from "@facilis.dev/core";
 import {
   activatePasskeyOnly,
   createAuthenticationOptions,
   createRegistrationOptions,
-  createSession,
   deletePasskeyCredential,
   disablePasskeyOnly,
   issueRecoveryEmailToken,
@@ -15,7 +13,6 @@ import {
   startEmailPasskeyRecovery,
   startPasskeyRecovery,
   summarizePasskeyCredential,
-  users,
   verifyPasskeyLogin,
   verifyPasskeyRecovery,
   verifyPasskeyRegistration,
@@ -25,10 +22,13 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
   type RegistrationResponseJSON,
 } from "@facilis.dev/auth";
-import type { PolicyScopedDatabase } from "@facilis.dev/db";
 
-import { setSessionCookie } from "../session-cookie.ts";
 import { isProductionEnvironment } from "./env.ts";
+import {
+  issuePasskeySession,
+  loadPasskeyUser,
+  type PasskeySessionUser,
+} from "./passkeys-session.ts";
 import { passkeyDeps, type PasskeyRequestContext } from "./passkeys-http.ts";
 import { passkeyEmailWebhook, sendPasskeyEmail } from "./passkeys-email.ts";
 
@@ -53,36 +53,7 @@ export {
 } from "./passkeys-http.ts";
 export type { PasskeyRequestContext } from "./passkeys-http.ts";
 
-export interface PasskeySessionUser {
-  readonly id: string;
-  readonly email: string;
-}
-
-async function loadSessionUser(
-  db: PolicyScopedDatabase,
-  userId: string,
-): Promise<PasskeySessionUser> {
-  const rows = await db
-    .select({ id: users.id, email: users.email })
-    .from(users)
-    .where(eq(users.id, userId))
-    .limit(1);
-  const user = rows[0];
-  if (user === undefined) throw new PasskeyError("passkey_user_not_found");
-  return user;
-}
-
-/** Creates the session and stages its cookie on the event response (D-038). */
-async function issueSession(
-  context: PasskeyRequestContext,
-  userId: string,
-): Promise<PasskeySessionUser> {
-  const user = await loadSessionUser(context.db, userId);
-  const ttlMs = context.config.auth.sessionDurationMs;
-  const session = await createSession(context.db, userId, { ttlMs });
-  setSessionCookie(context.event, session.id, { ttlMs });
-  return user;
-}
+export type { PasskeySessionUser };
 
 export function listCredentials(
   context: PasskeyRequestContext,
@@ -124,7 +95,7 @@ export async function startRegistration(
   userId: string,
 ): Promise<IssuedRegistrationOptions> {
   const deps = passkeyDeps(context);
-  const user = await loadSessionUser(deps.db, userId);
+  const user = await loadPasskeyUser(deps.db, userId);
   const credentials = await loadPasskeyDescriptors(deps.db, userId);
   return createRegistrationOptions(deps, deps.db, {
     userId: user.id,
@@ -173,7 +144,7 @@ export async function finishLogin(
 ): Promise<PasskeySessionUser> {
   const deps = passkeyDeps(context);
   const result = await verifyPasskeyLogin(deps, { challengeId, response });
-  return issueSession(context, result.user.id);
+  return issuePasskeySession(context, result.user.id);
 }
 
 export interface RecoveryOptionsInput {
@@ -199,7 +170,7 @@ export async function finishRecovery(
     response: input.response,
     ...(input.label === undefined ? {} : { label: input.label }),
   });
-  const user = await issueSession(context, recovered.user.id);
+  const user = await issuePasskeySession(context, recovered.user.id);
   context.log.audit({ operation: "passkey.recovered", details: { userId: recovered.user.id } });
   return user;
 }

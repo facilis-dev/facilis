@@ -12,14 +12,24 @@ const TENANT_U = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 
 describe("users RLS", () => {
   let db: FacilisDb;
+  let tenantTUser: string;
+  let tenantUUser: string;
 
   beforeAll(async () => {
     db = await createAuthTestDb();
-    await db.db.insert(users).values([
-      { email: "t-one@example.com", tenantId: TENANT_T },
-      { email: "t-two@example.com", tenantId: TENANT_T },
-      { email: "u-one@example.com", tenantId: TENANT_U },
-    ]);
+    const inserted = await db.db
+      .insert(users)
+      .values([
+        { email: "t-one@example.com", tenantId: TENANT_T },
+        { email: "t-two@example.com", tenantId: TENANT_T },
+        { email: "u-one@example.com", tenantId: TENANT_U },
+      ])
+      .returning({ id: users.id, tenantId: users.tenantId });
+    const inT = inserted.find((row) => row.tenantId === TENANT_T);
+    const inU = inserted.find((row) => row.tenantId === TENANT_U);
+    if (inT === undefined || inU === undefined) throw new Error("failed to insert user fixtures");
+    tenantTUser = inT.id;
+    tenantUUser = inU.id;
   }, 30_000);
 
   afterAll(async () => {
@@ -45,22 +55,38 @@ describe("users RLS", () => {
   });
 
   it("isolates users by tenant under the non-superuser app role", async () => {
-    await expect(visibleEmails({ tenantId: TENANT_T })).resolves.toEqual([
+    await expect(visibleEmails({ tenantId: TENANT_T, userId: tenantTUser })).resolves.toEqual([
       "t-one@example.com",
       "t-two@example.com",
     ]);
-    await expect(visibleEmails({ tenantId: TENANT_U })).resolves.toEqual(["u-one@example.com"]);
+    await expect(visibleEmails({ tenantId: TENANT_U, userId: tenantUUser })).resolves.toEqual([
+      "u-one@example.com",
+    ]);
+  });
+
+  it("returns zero rows to an anonymous tenant scope and the tenant's users to an identified one", async () => {
+    // The issue #340 contract: an anonymous route can no longer enumerate the tenant's users.
+    await expect(visibleEmails({ tenantId: TENANT_T })).resolves.toEqual([]);
+    await expect(visibleEmails({ tenantId: TENANT_T, userId: tenantTUser })).resolves.toEqual([
+      "t-one@example.com",
+      "t-two@example.com",
+    ]);
   });
 
   it("returns no rows without a tenant scope", async () => {
     await expect(visibleEmails({})).resolves.toEqual([]);
+    await expect(visibleEmails({ userId: tenantTUser })).resolves.toEqual([]);
   });
 
   it("queries as facilis_app, proving superuser RLS bypass is not in play", async () => {
-    const identity = await runWithPolicyScope(db, { tenantId: TENANT_T }, async (tx) => {
-      const result = await tx.execute(sql`select current_user as role`);
-      return result.rows[0];
-    });
+    const identity = await runWithPolicyScope(
+      db,
+      { tenantId: TENANT_T, userId: tenantTUser },
+      async (tx) => {
+        const result = await tx.execute(sql`select current_user as role`);
+        return result.rows[0];
+      },
+    );
     expect(identity).toEqual({ role: "facilis_app" });
   });
 });
