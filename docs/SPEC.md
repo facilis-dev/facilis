@@ -1913,7 +1913,7 @@ interface AuthContext {
   userId: string
   roles: string[]
   permissions: string[]                       // already expanded from roles
-  sessionHash?: string                        // SHA-256 of the session id (sudo audit, D-099)
+  sessionHash?: string                        // SHA-256 of the session id (sudo audit, D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role)
   // No tenant: it is the deployment's, set as app.tenant_id for every request and
   // enforced by RLS (D-040), so neither the session nor the request can widen it.
 }
@@ -3114,7 +3114,7 @@ belong to the deploy (O-019). Development log files live under `.facilis/`, whic
 gitignored.
 
 **Audit is fail-closed; the rest is best-effort.** A broken audit destination throws and the
-elevation is refused (D-099). A broken access/error/app destination is contained (a one-time
+elevation is refused (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role). A broken access/error/app destination is contained (a one-time
 `console.error` fallback) and never fails a request.
 
 **Verification.** The core suite pins the access entry on 401/403/400/503/success/throw and the

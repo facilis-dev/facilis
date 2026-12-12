@@ -92,13 +92,16 @@ against the `roles` table, which is system-only, and an elevation can no longer 
 validates against the declared config instead, and a route that creates clients does so from the
 bootstrap path. *The service accounts do not count as the human admin*: the seed gives them
 `admin`, which would have silently disabled the operator's one-time initial-admin bootstrap
-(D-150), so `registerInitialAdmin` counts only users with `is_service = false`. D-099's own file carries
-status `superseded` until the epic that implements this closes (#334), and is deleted then, as the
-reading guide requires.
+(D-150), so `registerInitialAdmin` counts only users with `is_service = false`. D-099's file is
+deleted with this change, as the reading guide requires; the log's resolved list keeps the ID
+resolvable for the documents that cite it as history.
 
-**Verification.** Documentation-only: `pnpm lint` (which runs the decision checks) and
-`pnpm decisions:index` on a clean tree. The behaviour lands in #336-#341, which are reviewed
-against this decision.
+**Verification.** The contract and its implementation land together (#334): `pnpm lint`,
+`pnpm typecheck`, `pnpm test` (182 db, 213 auth, 349 core, 894 nitro, 308 IDE test files) and
+`pnpm build` are green on the epic branch. The db suites assert the mechanism directly: the GUCs
+point at the account, RLS follows them, a policy that ignores roles is not widened, the identity is
+restored on success and by the savepoint on failure, a system-only table stays unreachable, and the
+audit is written before any GUC changes.
 
 ---
 
