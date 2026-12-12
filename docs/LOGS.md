@@ -118,7 +118,8 @@ anything outside the rotated files it owns.
 Failures are asymmetric by design:
 
 - **Audit fails closed.** If the audit destination is not writable the write throws, sudo refuses
-  to escalate (D-099) and a route's `ctx.log.audit` fails the request. An audit trail with holes
+  to escalate (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role) and a route's
+  `ctx.log.audit` fails the request. An audit trail with holes
   is not an audit trail.
 - **Access/error/app are best effort.** A broken file or stdout must never fail a request: those
   entries are dropped and the runtime reports the broken sink once on `console.error`. A broken

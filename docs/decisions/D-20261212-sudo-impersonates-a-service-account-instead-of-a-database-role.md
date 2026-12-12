@@ -30,14 +30,16 @@ Three principals, and only three:
 | Service account | `facilis_app` under RLS | a `users` row with `is_service = true`; roles from `user_roles` | `ctx.sudo` |
 | Operator | the owner connection, outside the runtime | the release artifact and its seed statements | the deploy step |
 
-**One API, no second method.** `ctx.sudo` is the only elevation. With a session it takes
-`{ operation, reason, tables }` and impersonates the caller's own account (its roles are the
-target); passing `actor` is an error. Without a session — registration, email verification, the
-SSO/SAML callbacks, TOTP verification, jobs — it takes `{ actor, operation, reason, tables }`, where
-`actor` names the service account to impersonate; omitting it fails closed with
-`sudo_requires_actor` before the audit is written. `ctx.system` is removed: two names for one
-audited operation taught the wrong model and split every call site, analyzer fact and paragraph of
-documentation in two.
+**One API, no second method.** `ctx.sudo` is the only elevation, and it always impersonates the
+deployment's `system` account: a request never names the identity it acts as. With a session it
+takes `{ operation, reason, tables }`, records the human as the actor and rejects `actor`. Without
+a session — registration, email verification, the SSO/SAML callbacks, TOTP verification — it takes
+the same call plus `actor`, the `system:<purpose>` label the entry records, and omitting it fails
+closed with `sudo_requires_actor` before the audit is written. `ctx.system` is removed: two names
+for one audited operation taught the wrong model and split every call site, analyzer fact and
+paragraph of documentation in two. Jobs are the exception that proves the rule: their elevation is
+not a request, so `runAsServiceAccount` gives them the `jobs` account and keeps the job name as the
+actor.
 
 **What survives from D-099, unchanged.** The audit entry is appended before the switch, and an
 unwritable sink refuses the escalation. The block runs in a SAVEPOINT of the request transaction
@@ -46,9 +48,11 @@ subset of the route's `dbTables` (jobs: possibly `[]`, D-162). The runtime guard
 declaration and audits the observed relations. An elevation can never nest. A failure entry carries
 `errorCode: handler_failed` and never the internal message. The trail is an append-only JSON Lines
 stream (`facilis:sudo {…}`, default sink stdout, O-014) and never a database table, so it survives
-the rollback it describes. The entry gains `serviceAccount` (the impersonated `users` row) next to
-`actor`, `actorUserId`, `sessionHash`, `roles`, `tenant`, `route`/`method`, the route's declared
-permission, `operation`, `reason`, `tables`, `requestId`, `outcome`, `errorCode` and `duration`.
+the rollback it describes. The entry gains `serviceUserId` (the impersonated `users` row) and
+`actorRoles` (the caller's own roles), while `roles` now means the effective roles inside the
+block, next to `actor`, `actorUserId`, `sessionHash`, `tenant`, `route`/`method`, the route's
+declared permission, `operation`, `reason`, `tables`, `requestId`, `outcome`, `errorCode` and
+`duration`.
 
 **Service accounts are ordinary users.** An `is_service` row carries no password hash, no passkey
 and no recovery material, and `createSession` refuses it (D-142's rule now covers the framework's
@@ -80,7 +84,15 @@ app role can reach. Service accounts are visible in user listings and in any `us
 runs, because they are users — hiding them would need a third visibility rule, and an operator
 seeing them is correct. The security model loses its last engine-level escape hatch by design: a
 future cross-tenant need is a policy or a job, never a new sudo. Service accounts are single-tenant
-in this model (one deployment, one set), like everything else (O-003). D-099's own file carries
+in this model (one deployment, one set), like everything else (O-003).
+
+Two consequences showed up while implementing it, and both are the model working as intended.
+*Provisioning an API client is deployment-time work*: `createApiClient` used to validate the role
+against the `roles` table, which is system-only, and an elevation can no longer read it — so it
+validates against the declared config instead, and a route that creates clients does so from the
+bootstrap path. *The service accounts do not count as the human admin*: the seed gives them
+`admin`, which would have silently disabled the operator's one-time initial-admin bootstrap
+(D-150), so `registerInitialAdmin` counts only users with `is_service = false`. D-099's own file carries
 status `superseded` until the epic that implements this closes (#334), and is deleted then, as the
 reading guide requires.
 

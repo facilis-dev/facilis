@@ -851,7 +851,7 @@ Exports:
 - `createSession()`, `destroySession()`, `validateSession()` — the `sessions` row key is
   `sha256(cookie id)`; the raw id exists only in the cookie, so a tenant-wide read of the table
   cannot be replayed as a session (D-144)
-- API clients (D-142): `createApiClient()`, `listApiClients()`, `revokeApiClient()`, `issueApiToken()`, `validateApiToken()` — a client is a service user (`users.isService`) plus a hashed secret and a fixed role; the framework-owned `POST /api/auth/token` exchanges the client id + secret for a short-lived Bearer token (no refresh token), rate-limited per client id (D-143, `auth.apiClients.rateLimit` → `429 too_many_requests` with `retry-after`), and the session middleware resolves `Authorization: Bearer` before the cookie
+- API clients (D-142): `createApiClient(db, input, config)`, `listApiClients()`, `revokeApiClient()`, `issueApiToken()`, `validateApiToken()` — a client is a service user (`users.isService`) plus a hashed secret and a fixed role, validated against the declared roles because `roles` itself is system-only, so provisioning a client is deployment-time work (an elevation cannot read the table); the framework-owned `POST /api/auth/token` exchanges the client id + secret for a short-lived Bearer token (no refresh token), rate-limited per client id (D-143, `auth.apiClients.rateLimit` → `429 too_many_requests` with `retry-after`), and the session middleware resolves `Authorization: Bearer` before the cookie
 - `hasPermission(user, permission)` — RBAC check helper
 - `expandRoles(roles, roleMap)` — expands roles to permission set (pure function, reads config)
 - `db` — re-export of the auth tables (`users`, `sessions`, `roles`, `role_permissions`, `user_roles`, `api_clients`, `api_tokens`)
@@ -2829,10 +2829,11 @@ system-only table stays unreachable (it has no grant for `facilis_app`, and impe
 none). The audit entry is appended **before** the switch (fail closed): if the sink is unwritable
 the escalation is refused. `tables` must be a non-empty subset of the route's `dbTables`, and
 nesting is rejected. With a session the call takes `{ operation, reason, tables }` and impersonates
-the caller's own account (passing `actor` is an error); a public/bootstrap route with no session
-(registration, email verification, the SSO/SAML callbacks, TOTP verification) takes the same call
-plus `actor`, which names the service account to impersonate, and omitting it fails closed with
-`sudo_requires_actor` before the audit is written. There is no second API: `ctx.system` is gone,
+the deployment's `system` account, recording the caller as the actor (passing `actor` is an error);
+a public/bootstrap route with no session (registration, email verification, the SSO/SAML
+callbacks, TOTP verification) takes the same call plus `actor`, the label its entry records, and
+omitting it fails closed with `sudo_requires_actor` before the audit is written. The impersonated
+account is a deployment constant either way: a request never names it. There is no second API: `ctx.system` is gone,
 because two names for one audited operation split every call site, analyzer fact and paragraph of
 documentation in two. Background jobs use the db-level counterpart `runAsServiceAccount` (D-107):
 it opens its own transaction instead of joining a request, records `system:job:<name>` as the
@@ -2841,9 +2842,10 @@ actor, impersonates the `jobs` account, and guards the elevated client with the 
 relations; `ctx.sudo` still requires a non-empty subset of the route's `dbTables`. The trail is a
 dedicated append-only log, never a database table, so it survives the rollback it describes; the
 default sink is one JSON line on stdout (`facilis:sudo …`), replaceable by the deploy (O-014).
-Entries carry the actor, the impersonated `serviceAccount`, the session hash (never the raw cookie),
-roles, tenant, route/method, the route's permission, operation, reason, tables, request id and
-outcome.
+Entries carry the actor (`user:<id>` or the passed `system:<purpose>`), the impersonated
+`serviceUserId`, the effective `roles` the block had, the caller's own `actorRoles` when there is a
+session, the session hash (never the raw cookie), tenant, route/method, the route's permission,
+operation, reason, tables, request id and outcome.
 
 **The request DB is bounded; escalation is explicit.** `defineAuthorizedHandler` opens the
 transaction as `facilis_app` with the session GUCs (RLS is the row boundary) and hands the

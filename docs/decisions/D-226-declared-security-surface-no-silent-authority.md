@@ -5,8 +5,8 @@
 has reported an unwrapped route for a while — but the report was advisory: the Vite plugin only
 warned, Nitro still mounted the file, and the request reached a handler that could read
 `event.context.facilis.db`. That object was the root Drizzle client: a superuser in the dev PGlite,
-and in production `facilis_app`, which can set the `app.*` GUCs and `SET ROLE facilis_system`
-(BYPASSRLS) because `ensureSystemRole` grants the membership. `server/plugins` and
+and in production `facilis_app`, which can rewrite the `app.*` identity GUCs by hand — the GUCs,
+not a second role, are what the policies read. `server/plugins` and
 `server/middleware` were outside every rule entirely; the 23-rule validator only inspects AI
 patches, and the D-154 gate covers only the examples in this repository.
 
@@ -43,12 +43,11 @@ in the IDE, and exported for the security review.** No silent authority.
 3. **No ambient authority.** `FacilisEventContext.facilis.db` is removed. The request client is
    attached by the Nitro context middleware through core's module-private WeakMap
    (`attachRequestDatabase`) and read only by the wrapper and the transaction it opens. A handler
-   sees `ctx.db` (guarded, policy-scoped), `ctx.rawDb` (declared, audited), `ctx.sudo` and
-   `ctx.system` (audited elevations). A raw route has no `ctx.db` at all. `rawDb` returns the
-   request transaction with the app role; it does not add a new privilege boundary, and because
-   `facilis_app` is a member of `facilis_system` (so the audited elevations can `SET ROLE`), a
-   rawDb caller could also set the system role inside that transaction. The declaration and its
-   audit entry are the control, exactly as for a declared extension.
+   sees `ctx.db` (guarded, policy-scoped), `ctx.rawDb` (declared, audited) and `ctx.sudo` (audited
+   elevation). A raw route has no `ctx.db` at all. `rawDb` returns the request transaction with the
+   app role; it does not add a new privilege boundary, and because the identity GUCs are ordinary
+   settings a rawDb caller could also impersonate an account inside that transaction. The
+   declaration and its audit entry are the control, exactly as for a declared extension.
 4. **One fact set.** `Analysis.surface` and each `RouteFact.surface` feed the IDE graph, the mount
    allowlist, the build gate and the release export. Nothing re-classifies a site.
 5. **Mount only what is declared.** The Nitro module filters `handlers`, `scannedHandlers`,

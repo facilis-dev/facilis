@@ -79,7 +79,7 @@ entry.
 7. **Boundaries.** `vite build` stays the only build command — run manifests unchanged.
    Prerender output is build output (`dist/`), never a release artifact: the DB-only release
    contract (D-158/D-159) and hosting stay out of scope. The pass runs with no session and no
-   system identity; a 401/403/error data response fails the build — an error body is never
+   service account; a 401/403/error data response fails the build — an error body is never
    written as a page. `defineAuthorizedHandler` and every SPEC §8 invariant are untouched;
    `permission: []` semantics are unchanged (D-116). The analyzer stays zero-execution
    (D-092). AI write scope is unchanged (rule 11, D-167): `facilis.config.ts` is writable in

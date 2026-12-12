@@ -11,7 +11,7 @@ is only reachable through the session id" was an app-level convention, not a pri
 
 **Decision.** Every table in `public` is exactly one of two classes: app-scoped (RLS enabled, the
 app role holds DML, the policies decide the rows) or system-only (no RLS, no table privilege for
-the app role; reachable only through the privileged owner connection and `facilis_system`). A
+the app role; reachable only through the privileged owner connection, never from a request). A
 table is system-only because RLS is off — never because some list names it.
 
 **Mechanism.** `ensureAppRole` reads `pg_class.relrowsecurity` after migrations and reconciles:
@@ -21,10 +21,10 @@ partition children, materialized or foreign tables), then grants DML on RLS tabl
 default privilege is removed (and explicitly revoked on old clusters), so a table created now
 stays closed until its RLS is on and provisioning runs again; the first query fails closed with
 `permission denied`. Sequences stay granted: USAGE cannot read or write a table, and serial /
-identity columns need it. The app role becomes `NOINHERIT`: its `facilis_system` membership
-exists only so a deployment whose connection already is `facilis_app` can `SET ROLE` for the
-audited elevation (D-099), and inheriting that role's grants would reopen every system-only table
-— `SET ROLE` itself still works.
+identity columns need it. The app role is the only Postgres identity, and the audited elevation
+adds no grant: it impersonates a service account by rewriting the identity GUCs
+(D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role), so a system-only
+table stays out of reach from a request even inside a sudo block.
 
 **Framework tables.** `sessions` and `user_roles` become app-scoped with an `EXISTS` policy over
 `users` (the D-053 inheritance pattern) instead of a tenant column: the session middleware needs
@@ -43,12 +43,13 @@ or the AI validator alone (a warning does not close a privilege).
 **Consequences.** A migration that adds or changes tables must be followed by `ensureAppRole`
 (the deploy step in POSTGRES §4 already owns provisioning); a table without RLS is visible in the
 graph as system-only (the badge said "no RLS" until D-137 renamed it). Sessions and role assignments are visible exactly when
-their user is visible in the current tenant scope. The app-role connection in production is
-`NOINHERIT`; nothing else changes for handlers, which still only see `ctx.db`.
+their user is visible in the current tenant scope. The app role in production holds DML on RLS
+tables only, with no second role to inherit; nothing else changes for handlers, which still only
+see `ctx.db`.
 
 **Verification.** `packages/db/src/policy.test.ts` (classification, denial, leaked-grant
 re-assertion, a table created after provisioning stays closed), `packages/db/src/production-identity.test.ts`
-(a real `facilis_app` session via `SET SESSION AUTHORIZATION`: boundary holds, `SET ROLE` still
-elevates and restores), `packages/auth/src/access.test.ts` (sessions/user_roles tenant isolation,
+(a real `facilis_app` session via `SET SESSION AUTHORIZATION`: the boundary holds),
+`packages/auth/src/access.test.ts` (sessions/user_roles tenant isolation,
 cross-tenant write refusal, system-only roles), `policy-postgres.test.ts` (the same table stays
 closed over the wire until RLS plus a re-run), plus `pnpm test`/`typecheck`/`lint`/`build`.

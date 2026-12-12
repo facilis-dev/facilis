@@ -4,7 +4,7 @@
 Invariant 8 (D-158/D-204) makes `role_permissions` a seed-only projection: its rows are written
 only by the release artifact's seed statements, applied by the operator. `roles`, `user_roles`
 and `sessions` are the rest of the system-only auth set, written only by the framework's audited
-auth paths. `ctx.sudo`/`ctx.system` plus `rawSql: true` can still reach them at runtime, and
+auth paths. `ctx.sudo` plus `rawSql: true` can still reach the app-scoped ones at runtime, and
 the audit records it — but nothing flagged the statement before it reached disk. The runtime
 wrapper and the audit stay the security authority; this is the additive early-warning layer
 the epic asks for.

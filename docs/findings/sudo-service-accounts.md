@@ -1,12 +1,15 @@
 # Audited elevation v3: sudo as a service-account impersonation
 
-**Status:** proposal (analysis only, not implemented). It keeps the contract of D-099
-(the audited elevation) and replaces its mechanism: no `facilis_system` Postgres role, no
-`BYPASSRLS`, no `SET ROLE`. The elevation becomes "act as the service account of this
-tenant", inside the same savepoint, with the same audit entries.
+**Status:** the analysis that produced
+`D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role`, now in force. It keeps
+the contract of D-099 (the audited elevation) and replaces its mechanism: no `facilis_system`
+Postgres role, no `BYPASSRLS`, no `SET ROLE`. The elevation becomes "act as the service account
+of this tenant", inside the same savepoint, with the same audit entries. §2 and §7 are the
+inventory and the plan at the time; the target stated below is the decision's.
 
-Supersedes the *mechanism* of D-099; the decision to record at the end of the work is
-`D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role`.
+Supersedes the *mechanism* of D-099; the decision in force is
+`D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role`: one API, `actor` required
+only without a session, `system` for requests and `jobs` for job attempts.
 
 ---
 
@@ -17,7 +20,7 @@ Three principals, only one of them a Postgres role.
 | Principal | Postgres identity | How it is represented | Who can reach it |
 |---|---|---|---|
 | Request caller | `facilis_app` under RLS | `app.tenant_id`, `app.user_id`, `app.roles` from the session | any handler through `ctx.db` |
-| Service account | `facilis_app` under RLS | a real `users` row with `is_service = true`; its roles come from `user_roles` | the elevation, one method: `ctx.sudo` |
+| Service account | `facilis_app` under RLS | a real `users` row with `is_service = true`; its roles come from `user_roles` | `ctx.sudo`, which impersonates `system` (requests) or `jobs` (job attempts) |
 | Operator | the owner/admin connection, outside the runtime | release artifact + seed statements | the deploy step only |
 
 Consequences:
@@ -162,10 +165,10 @@ This is the one breaking API change for generated projects: `ctx.system({…})` 
 - **Identity:** a `users` row with `is_service = true`, no password, no passkey, no
   recovery; login, passkey and SSO already refuse it (`session.ts:83`,
   `passkeys/recovery-email.ts:58`).
-- **Roles:** normal `user_roles` rows. The proposal is one account per consumer, each with
-  the `admin` role the user asked for: `system` for anonymous framework routes and
-  `jobs` for the executor, so a compromised queue credential is not the same credential
-  used by the login route.
+- **Roles:** normal `user_roles` rows carrying the framework's `admin` role. Two accounts ship:
+  the deployment's `system` for every request elevation — session or anonymous, because a
+  request never names the identity it acts as — and `jobs` for the executor, so a compromised
+  queue credential is not the same credential used by the login route.
 - **Addressing:** by email (`svc-system@<tenant-domain>`, `svc-jobs@<tenant-domain>`) in
   `facilis.config.ts`, resolved once at boot and cached; the unique `lower(email)` index
   makes the lookup unambiguous. A fixed UUID in config was rejected: the operator would have
@@ -183,18 +186,19 @@ This is the one breaking API change for generated projects: `ctx.system({…})` 
 |---|---|---|---|
 | `roles`, `role_permissions` | system-only | system-only (operator-only) | the runtime never reads them; permissions come from config |
 | `users`, `sessions`, `user_roles`, `api_clients`, `api_tokens` | app-scoped | unchanged | reached by routes |
-| `auth_passkeys`, `auth_passkey_challenges`, `auth_sso_states`, `auth_identities` | app-scoped | unchanged | reached pre-session through `ctx.system` |
-| `auth_totp_*` | app-scoped | unchanged | enrollment post-session through `ctx.db`; verify through `ctx.system` |
+| `auth_passkeys`, `auth_passkey_challenges`, `auth_sso_states`, `auth_identities` | app-scoped | unchanged | reached pre-session through `ctx.sudo` with an `actor` |
+| `auth_totp_*` | app-scoped | unchanged | enrollment post-session through `ctx.db`; verify through `ctx.sudo` |
 | `facilis_jobs`, `facilis_tasks`, `facilis_workflows`, `facilis_files` | app-scoped (permission-gated) | unchanged | the service accounts carry the roles |
 
 The `users` policy can now be tightened from "tenant present" to "identity present" if we
-want anonymous reads to be impossible without the elevation; that is the change that makes
-`ctx.system` structurally necessary for login rather than merely useful.
+want anonymous reads to be impossible without the elevation; that is the change that makes the
+`ctx.sudo` elevation (with an `actor`) structurally necessary for login rather than merely useful.
 
 ## 6. Jobs, tasks, workflows
 
-`executor.ts` currently opens `runAsSystem({ actor: "system:job:<name>", dbTables })`. After
-the change the attempt runs as the `jobs` service account: the queue policies keyed on
+`executor.ts` opens `runAsSystem({ actor: "system:job:<name>", dbTables })` today. After the
+change the attempt runs as the `jobs` service account through `runAsServiceAccount`, and the
+job name stays the audit actor: the queue policies keyed on
 `app.permissions` keep working (the account's roles carry `jobs:read`/`jobs:exec`), the
 guard keeps checking the job's declaration, and the audit records a real `user_id` instead
 of a synthetic string. Tasks and workflows inherit the same scope through their dispatchers.

@@ -2,7 +2,10 @@
 
 **Status:** accepted and implemented (2026-11-07) as **D-098** (views) and **D-099** (sudo).
 This document is the design record; §0 records the implementation deviations and the follow-ups
-(O-014 audit pipeline, O-015 definer-view read auditing).
+(O-014 audit pipeline, O-015 definer-view read auditing). The sudo mechanism recorded here was
+superseded on 2026-12-12: one Postgres identity, and an elevation that impersonates a service
+account (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role); §3 below
+describes what is in force.
 
 Decisions from the user:
 
@@ -15,7 +18,7 @@ Decisions from the user:
   table. The goal is that any server-side DB access beyond the user's own permissions is
   recorded together with the user session that caused it.
 - **Sudo API.** `ctx.sudo({ operation, reason, tables }, fn)`, explained in §3 and implemented
-  as described there; a session is required (jobs use `runAsSystem`).
+  as described there; without a session it also takes `actor` (jobs use `runAsServiceAccount`).
 
 ---
 
@@ -31,22 +34,24 @@ Implemented as specified, with four deliberate deviations:
   `verifyAuditLog` yet: the log pipeline/retention is **O-014**.
 - **Started + succeeded/failed only.** The `committed`/`rolled_back` entries after the enclosing
   request transaction (design §3.3 step 6) are not implemented; they belong to O-014. The
-  started entry is written before the role switch, so a crash or a rollback still leaves a trace.
-- **Sudo requires a session; public routes use `ctx.system`.** Anonymous callers are refused
-  with `401` before the audit/role switch. Public/bootstrap routes that legitimately have no
-  session (registration, initial admin) use `ctx.system({ actor: "system:<job>", … })` — the same
-  audited flow with the system actor recorded and no user/session hash; jobs and seeds use
-  `runAsSystem`.
+  started entry is written before the identity switch, so a crash or a rollback still leaves a
+  trace.
+- **A session is optional; the actor is not.** A caller without a session names one
+  (`system:<purpose>`), and omitting it fails closed with `sudo_requires_actor` before the
+  audit is written. Public/bootstrap routes that legitimately have no session (registration,
+  initial admin) use `ctx.sudo({ actor: "system:<purpose>", … })` — the same audited flow with
+  the explicit actor recorded and no user/session hash; jobs and seeds use
+  `runAsServiceAccount`.
 - **The handler DB is bounded.** The handler receives a `FacilisHandlerEvent` whose
   `facilis` carries only `defaultTenantId`: the root client is captured by the wrapper and is
-  not reachable from the handler. `ctx.db` is policy-scoped; escalation is only
-  `ctx.sudo`/`ctx.system`. The analyzer warns `route-direct-db` for code that tries the raw
+  not reachable from the handler. `ctx.db` is policy-scoped; escalation is only `ctx.sudo`.
+  The analyzer warns `route-direct-db` for code that tries the raw
   client (`facilis.db`, `createDb`), making the not-recommended path visible.
 
 Also as implemented: `AuthContext.sessionHash` (SHA-256 hex, WebCrypto, never the cookie),
 `app.sudo_id` set for the duration of the block, no DB audit table and no provenance column.
 The example's registration does the duplicate read on `ctx.db` and the writes through
-`ctx.system`. The view metadata exposes `permission`/`access` for the manifest; the analyzer
+`ctx.sudo` with an `actor`. The view metadata exposes `permission`/`access` for the manifest; the analyzer
 still has no view facts or sudo call-site facts (O-013/O-014 follow-ups), but it does emit the
 `route-direct-db` warning.
 
@@ -63,7 +68,7 @@ still has no view facts or sudo call-site facts (O-013/O-014 follow-ups), but it
 | Roles | app roles are never Postgres roles; policies read `app.roles` | SPEC §8.4.5 |
 
 Production connects as `facilis_app`; dev/PGlite connects as a superuser and still switches
-to `facilis_app` for routes. The sudo design builds on exactly that difference.
+to `facilis_app` for routes. The sudo design builds on the identity GUCs, not on a second role.
 
 ---
 
@@ -160,19 +165,21 @@ query decides the real result set. This matches D-097 and avoids pretending to p
 
 ---
 
-## 3. Sudo (D-099)
+## 3. Sudo (D-099; mechanism since D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role)
 
 ### 3.1 The model in one paragraph
 
 A sudo call is **not** a second request, a separate connection, or a login as someone else. It
 is a block of server code, inside the current request and the current transaction, during which
-the same database transaction runs as `facilis_system` (a framework Postgres role with
-`BYPASSRLS` and DML grants, no DDL, no login). The user session is the actor: the log records
-`userId`, a hash of the session id, roles, route and permission, operation, reason, tables and
-outcome. The log is written **before** the role switch (so an escalation cannot happen without
-a trace) and updated **after** the block, to a dedicated append-only sink outside the database.
-The route's own permission check is unchanged; sudo is for operations the business rule
-requires but the user's permissions/RLS must not allow directly.
+the transaction impersonates a service account (a `users` row with `is_service = true` and
+ordinary `user_roles`) by rewriting `app.user_id`, `app.roles` and `app.sudo_id` inside a
+savepoint. Its power is exactly what that account's roles grant in the policies that mention
+`app.roles`; a policy that ignores roles is not widened. The session is the actor: the log
+records `userId`, a hash of the session id, roles, route and permission, operation, reason,
+tables and outcome. The log is written **before** the identity switch (so an escalation cannot
+happen without a trace) and updated **after** the block, to a dedicated append-only sink outside
+the database. The route's own permission check is unchanged; sudo is for operations the business
+rule requires but the user's permissions/RLS must not allow directly.
 
 ### 3.2 API and example
 
@@ -214,19 +221,19 @@ export default defineAuthorizedHandler(
 What the developer sees:
 
 - `sudo(opts, fn)` returns exactly what `fn` returns (typed, awaited).
-- `systemDb` is a Drizzle client for the **same transaction**, with the system identity. It is
+- `systemDb` is a Drizzle client for the **same transaction**, with the service account's identity. It is
   a distinct object, so the normal `ctx.db` cannot be used by mistake inside the block.
 - Errors from `fn` propagate. The escalated block sits in a SAVEPOINT, so its writes roll
   back independently; the route may map the error (e.g. unique violation → 409) or let it
   bubble and roll the whole request back.
 - The audit log is invisible to the handler: appending happens inside `sudo`; the developer
   cannot turn it off, edit it or write it by hand.
-- Works the same in a job/CLI context through `runAsSystem({ actor: "system:<job>", ... })`,
-  where the actor is the system label instead of a user session.
+- Works the same in a job/CLI context through `runAsServiceAccount`, where the actor is the
+  job name instead of a user session.
 
 What it is not: not a way to run arbitrary SQL from user input (the callback is code), not a
 read path for the UI (use a view), not a permission bypass (the route still needs its
-`permission`), not DDL (the role has no schema grants).
+`permission`), not DDL (the account has no schema grants).
 
 ### 3.3 Execution sequence
 
@@ -235,11 +242,11 @@ read path for the UI (use a view), not a permission bypass (the route still need
 2. Append the **started** audit entry (actor, session hash, route, operation, reason, tables,
    request id, id). If the sink is unwritable, throw `sudo_audit_unavailable` and stop — no
    untraced escalation.
-3. Open a nested transaction (SAVEPOINT), `SET LOCAL ROLE facilis_system`, set
-   `app.sudo_id` to the audit id, run `fn`.
-4. On success: `SET LOCAL ROLE facilis_app` (explicitly; `RESET ROLE` would return to the
-   session user, a superuser in dev), append **succeeded**, release the savepoint, return.
-5. On error: the savepoint rollback restores the role; append **failed** with the canonical
+3. Open a nested transaction (SAVEPOINT), rewrite `app.user_id`/`app.roles` to the impersonated
+   account, set `app.sudo_id` to the audit id, run `fn`.
+4. On success: restore the three identity GUCs to their previous values (explicitly; there is
+   no role to reset), append **succeeded**, release the savepoint, return.
+5. On error: the savepoint rollback restores the GUCs; append **failed** with the canonical
    error code, rethrow.
 6. Deferred to O-014: after the request transaction resolves, append **committed** or
    **rolled_back** for the sudo ids seen, so the log distinguishes "executed" from "persisted".
@@ -263,7 +270,7 @@ of O-014.
   appends. The device-level immutability (hash chain, HMAC key, external WORM retention) is
   O-014; today the guarantee is "never rewritten by the framework", not "tamper-proof on the
   host".
-- **Fail closed**: a sink that throws aborts the sudo before the role switch.
+- **Fail closed**: a sink that throws aborts the sudo before the identity switch.
 - **No DB audit table**, per the decision. No provenance column either; `app.sudo_id` is set
   inside the block if a future opt-in correlation is wanted.
 
@@ -284,15 +291,15 @@ must survive the rollback it describes.
 - `operation`, `reason`: AST literal strings (analyzer/validator rule), never user input.
 - `tables`: subset of the route's `dbTables` (runtime + analyzer); `dbTables` stays accurate.
 - No nesting; a second `sudo` inside the callback throws.
-- **A session is required**: an anonymous/public route gets `401` before any audit entry or
-  role switch; jobs and seeds use `runAsSystem` instead.
-- The system role is never assigned to users, never used in policies, and only reachable
-  through the wrappers. SPEC §8.4.5's "no Postgres roles" rule gets one named exception.
+- **The actor is required**: a caller with no session names `system:<purpose>` or fails with
+  `sudo_requires_actor` before any audit entry; jobs and seeds use `runAsServiceAccount`.
+- The service account is never a login, never a policy's subject, and only reachable through
+  the wrappers, so SPEC §8.4.5's "no Postgres roles" rule needs no exception.
 - **Fail closed**: if the audit sink is not writable/configured, sudo refuses to run. A
   production boot without a sink logs a warning and every sudo call throws
   `sudo_audit_unavailable`.
-- The role and the sink are provisioned by the deploy step (like migrations/views); the
-  runtime may connect as `facilis_app` and cannot create roles.
+- The service accounts and the sink are provisioned by the deploy step (like migrations/views);
+  the runtime may connect as `facilis_app` and cannot create roles.
 
 ### 3.7 Not covered by this change
 
@@ -313,7 +320,7 @@ must survive the rollback it describes.
    and `committed`/`rolled_back` events are O-014.
 3. **Sudo read scope**: allowed; the log covers the whole block.
 4. **Provenance**: no `sudoStamp()` column; the log id and `app.sudo_id` are the handles.
-5. **Jobs**: `runAsSystem` ships for cron/seed.
+5. **Jobs**: `runAsServiceAccount` ships for cron/seed.
 6. **Definer-view read auditing**: not implemented (O-015).
 
 ## 5. Verification (2026-11-07)
@@ -325,6 +332,10 @@ the existing plain-view leak test still proves the invoker rule. `@facilis.dev/n
 tests (endpoint accepts a declared permission, 400 `invalid_permission` otherwise, boot
 validation). IDE 83 files / **654 tests** (selector, exact codegen with/without `permission`,
 client payload).
+
+_The sudo paragraph below is the 2026-11-07 record of D-099's role switch;
+D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role replaced the
+mechanism, so its role assertions no longer describe the elevation._
 
 Sudo — `@facilis.dev/db` 8 sudo tests + 4 audit tests; `@facilis.dev/core` 14 files / **109 tests**
 (8 `ctx.sudo`, 8 `ctx.system`, handler-event safety): role attributes and app-role membership;

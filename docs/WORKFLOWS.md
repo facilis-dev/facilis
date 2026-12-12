@@ -25,15 +25,15 @@ flag changes. Derived requirements:
 3. State survives the dev-server worker reload / process restart (PGlite snapshot) and never
    blocks the single PGlite connection.
 4. The runtime writes as `facilis_app` under the tenant (like the queue); step bodies run as
-   `facilis_system` through the jobs executor. Both tables are RLS-scoped (D-136), so there are
-   no system-only tables and no elevation cascade; the app-owned routes enforce the session
-   permissions (`tasks:read`/`tasks:decide`) on every decision.
+   the deployment's `jobs` service account through the jobs executor. Both tables are RLS-scoped
+   (D-136), so there are no system-only tables and no elevation cascade; the app-owned routes
+   enforce the session permissions (`tasks:read`/`tasks:decide`) on every decision.
 5. Minimal surface: two tables, one runtime tick, no new package, no HTTP endpoint owned by the
    framework.
 
 ## 2. The constraint that shapes the design: a job cannot wait
 
-- A job body runs through `runAsSystem` inside its own transaction (JOBS.md §5, §7), on the
+- A job body runs through `runAsServiceAccount` inside its own transaction (JOBS.md §5, §7), on the
   single PGlite connection (JOBS.md §8). A suspended attempt would hold that connection and
   deadlock the app.
 - The browser host has no cross-process wake-up (no `LISTEN/NOTIFY` in PGlite) and the Nitro
@@ -274,9 +274,9 @@ pending task; completed steps are not compensated.
 ## 9. Security, audit, logging, i18n
 
 - Both tables are tenant-scoped with RLS (D-136: RLS is the app-role grant boundary); the runner
-  writes as `facilis_app` under the deployment tenant, like the queue. Step bodies run as
-  `facilis_system` through the jobs executor with the sudo audit (D-107) — workflows add no new
-  system surface.
+  writes as `facilis_app` under the deployment tenant, like the queue. Step bodies run as the
+  `jobs` service account through the jobs executor with the sudo audit (D-107) — workflows add
+  no new system surface.
 - `decide` is an app-scoped write behind an authorized route **and** the session's `tasks:decide`
   permission; RLS confines it to the tenant and `decided_by` comes from the context. An assigned
   task (`assigned_permission`) is filtered by the inbox and checked by the route against
