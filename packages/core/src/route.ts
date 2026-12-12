@@ -225,6 +225,9 @@ export function createAuthorizedRoute<
           dbTables: config.dbTables,
           tenantId: scope.tenantId,
           rawSql,
+          // Resolved at boot; a deployment without the account elevates into nobody, so the
+          // call fails closed instead of guessing an identity.
+          elevationAccount: event.context.facilis?.serviceAccounts?.system ?? null,
         });
         // The handler gets the guarded client; elevations keep the unguarded tx (D-157).
         const ctx: AuthorizedHandlerContext<B, Q, P, AuthContext | null, F> = {
@@ -242,7 +245,6 @@ export function createAuthorizedRoute<
             return db;
           },
           sudo: elevations.sudo,
-          system: elevations.system,
           jobs: requestJobs,
           tasks: requestTasks,
           workflows: requestWorkflows,

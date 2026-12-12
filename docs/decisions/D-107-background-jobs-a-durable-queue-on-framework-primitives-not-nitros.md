@@ -31,10 +31,12 @@ tarball the IDE template must vendor and another version to pin.
   `failed` with an `interrupted` error. Without the table the engine degrades to the in-memory
   store plus a `jobs_table_missing` warning; a runtime that cannot start is a
   `jobs_boot_failed` warning. Boot never fails because of jobs.
-- Every attempt runs through `runAsSystem` in its own transaction as `facilis_system`, with
-  actor `system:job:<name>`, operation `jobs:<name>`, the definition's `tables` and the same
-  audit sink as `ctx.sudo` (D-099). `runAsSystem` is relaxed to accept `tables: []` when a job
-  declares no audit tables; `ctx.sudo`/`ctx.system` keep the non-empty subset rule.
+- Every attempt runs through `runAsServiceAccount` in its own transaction as the `jobs` service
+  account, with actor `system:job:<name>`, operation `jobs:<name>`, the definition's `tables`
+  and the same audit sink as `ctx.sudo`
+  (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role).
+  `runAsServiceAccount` is relaxed to accept `tables: []` when a job declares no audit tables;
+  `ctx.sudo` keeps the non-empty subset rule.
 - `JobsApi` is exposed only as `ctx.jobs` on an authorized handler (and on the request event
   for framework middleware): enqueue/get/list/queue/running/cancel/stats. There is no HTTP
   surface behind it; a project writes its own `defineAuthorizedHandler` route with a permission,
@@ -54,7 +56,7 @@ is not duplicated here. In short: `runTask` dedupes by task name and returns the
 promise, so two independent instances cannot exist; no row/id/status/retry/timeout/cancellation
 exists, so there is nothing to inspect or stop; `scheduledTasks` is a static cron map, not "run at
 this instant"; `payload` and result are untyped with no schema; a task is an arbitrary function
-with no system role, transaction or audit; the `nitro-dev` preset mounts an unauthenticated
+with no elevation, transaction or audit; the `nitro-dev` preset mounts an unauthenticated
 `/_nitro/tasks/**` execution route with no origin allowlist (against §8.5/invariant 6); and
 `experimental.tasks` is process-local, so nothing survives the worker reloads the IDE triggers on
 every project edit. *A new `@facilis.dev/jobs` package*: more tarball/template churn for a seam the
@@ -82,13 +84,14 @@ retry delay, timeout via an injected `JobTimers`, queued/running cancellation, s
 stop/requeue, output-schema failure), `memory-store.test.ts`, `definitions.test.ts`
 (dedupe/warnings), `db-store.test.ts` + `db-store-recovery.test.ts` (PGlite + RLS claim
 round-trips, interrupted recovery, counts),
-`executor.test.ts` (system role reads a row RLS hides from `facilis_app`, audit actor/tables),
+`executor.test.ts` (the `jobs` service account reads a row RLS hides from the caller, audit
+actor/tables),
 `runtime.test.ts` (`runAt`/`delayMs` mapping, ISO records, `maxConcurrent` in stats,
 `bindScope` delegation), `engine-scoped.test.ts` (the scoped view shares scheduler state),
 `boot.test.ts` (store choice and warnings) plus `module.test.ts` (`#facilis/jobs`
 registration); `db-store.test.ts` also pins the request-transaction join (the nested-`BEGIN`
-deadlock regression); `@facilis.dev/db/src/sudo.test.ts` accepts `tables: []` for `runAsSystem` and
-still rejects an empty string. The example app exercises it end-to-end in
+deadlock regression); `@facilis.dev/db/src/sudo.test.ts` accepts `tables: []` for
+`runAsServiceAccount` and still rejects an empty string. The example app exercises it end-to-end in
 `examples/todo-app/scripts/verify-headless.sh`: enqueue with a future `runAt`, read it back
 `queued`, cancel it, read it back `cancelled`. The Lead's final root gates
 (`lint`/`typecheck`/`test`/`build`) are the release check.

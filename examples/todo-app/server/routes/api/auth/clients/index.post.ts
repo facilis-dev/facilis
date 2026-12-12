@@ -13,8 +13,9 @@ export default defineAuthorizedHandler(
     permission: ["api-clients:write"],
     body: createClientSchema,
     // The role must be declared in facilis.config.ts; the service user, its role assignment
-    // and the client row are framework auth state, so the create runs elevated.
-    dbTables: ["roles", "users", "user_roles", "api_clients"],
+    // and the client row are framework auth state. `roles` is not in the declaration: it is a
+    // system-only projection of the config, which is what the elevation validates against.
+    dbTables: ["users", "user_roles", "api_clients"],
     description: "Create an API client; the secret is returned once and never again.",
   },
   async (_event, { auth, body, log, sudo }) => {
@@ -31,15 +32,15 @@ export default defineAuthorizedHandler(
     const created = await sudo(
       {
         operation: "auth:api-clients:create",
-        reason: "roles is system-only and the service user is framework state",
-        tables: ["roles", "users", "user_roles", "api_clients"],
+        reason: "the service user and its client row are framework state",
+        tables: ["users", "user_roles", "api_clients"],
       },
-      (systemDb) =>
-        createApiClient(systemDb, {
-          name: body.name,
-          role: body.role,
-          createdBy: auth.userId,
-        }),
+      (elevatedDb) =>
+        createApiClient(
+          elevatedDb,
+          { name: body.name, role: body.role, createdBy: auth.userId },
+          config.auth,
+        ),
     );
 
     // The client id is public; the secret and its hash are credentials, so only the id and

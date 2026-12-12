@@ -12,11 +12,11 @@ const dbMock = vi.hoisted(() => {
     async (_db: unknown, scope: unknown, fn: (tx: unknown) => Promise<unknown>) =>
       fn({ scopedFor: scope }),
   );
-  const runWithSystemRole = vi.fn(
+  const runWithServiceAccount = vi.fn(
     async (_db: unknown, options: { sudoId: string }, fn: (tx: unknown) => Promise<unknown>) =>
-      fn(state.systemTx ?? { systemFor: options.sudoId }),
+      fn(state.systemTx ?? { elevatedFor: options.sudoId }),
   );
-  return { state, runWithPolicyScope, runWithSystemRole };
+  return { state, runWithPolicyScope, runWithServiceAccount };
 });
 
 // Only the db transaction runners are mocked: the guard, its error and the audit sink are real.
@@ -25,7 +25,7 @@ vi.mock("@facilis.dev/db", async (importOriginal) => {
   return {
     ...actual,
     runWithPolicyScope: dbMock.runWithPolicyScope,
-    runWithSystemRole: dbMock.runWithSystemRole,
+    runWithServiceAccount: dbMock.runWithServiceAccount,
   };
 });
 
@@ -63,7 +63,23 @@ function makeEvent(): FacilisRequestEvent {
   const event: FacilisRequestEvent = {
     context: {
       auth: AUTH,
-      facilis: { defaultTenantId: "tenant-1" },
+      facilis: {
+        defaultTenantId: "tenant-1",
+        serviceAccounts: {
+          system: {
+            userId: "00000000-0000-0000-0000-0000000000aa",
+            email: "system@facilis.invalid",
+            roles: ["admin"],
+            permissions: [],
+          },
+          jobs: {
+            userId: "00000000-0000-0000-0000-0000000000bb",
+            email: "jobs@facilis.invalid",
+            roles: ["admin"],
+            permissions: [],
+          },
+        },
+      },
     },
     req: { headers: new Headers(), url: "http://localhost/api/orders", method: "POST" },
   };
@@ -80,7 +96,7 @@ let audit: SudoAuditEvent[];
 beforeEach(() => {
   dbMock.state.systemTx = undefined;
   dbMock.runWithPolicyScope.mockClear();
-  dbMock.runWithSystemRole.mockClear();
+  dbMock.runWithServiceAccount.mockClear();
   audit = [];
   setSudoAuditSink((event) => audit.push(event));
 });

@@ -1,8 +1,19 @@
 import { join } from "node:path";
 
-import { applyStatements, applyViews, ensureAppRole, type FacilisDb } from "@facilis.dev/db";
+import {
+  applyStatements,
+  applyViews,
+  ensureAppRole,
+  runWithPolicyScope,
+  type FacilisDb,
+} from "@facilis.dev/db";
 import { parseSchemaApprovals, SCHEMA_APPROVALS_PATH } from "@facilis.dev/core";
-import { seedStatements } from "@facilis.dev/auth";
+import {
+  resolveServiceAccounts,
+  seedStatements,
+  ServiceAccountError,
+  type ResolvedServiceAccounts,
+} from "@facilis.dev/auth";
 import type { FacilisConfig, ManifestWarning } from "@facilis.dev/core";
 import { projectRoot } from "#facilis/config";
 import dbViewModules from "#facilis/db-views";
@@ -10,18 +21,19 @@ import dbViewModules from "#facilis/db-views";
 import { toAuthConfig } from "./config.ts";
 import { reconcileDeclaredSchema } from "./schema-reconcile.ts";
 import { readTextFile } from "./project-files.ts";
-import { provisionSystemRole } from "./system-role.ts";
 
 /**
- * Dev-only database bootstrap: declared schema -> seed -> app role -> system role -> views
- * (D-052/D-097/D-099/D-193). Split from `bootstrap.ts` to keep both modules under the
+ * Dev-only database bootstrap: declared schema -> seed -> app role -> views
+ * (D-052/D-097/D-193). Split from `bootstrap.ts` to keep both modules under the
  * file-length limit; a Postgres target skips this module entirely, because the deploy step
- * owns DDL.
+ * owns DDL. It also hosts the shared boot step that resolves the service accounts, which
+ * runs for every driver after the db exists.
  */
 export async function bootstrapDevelopmentDatabase(
   db: FacilisDb,
   projectConfig: FacilisConfig,
   warnings: ManifestWarning[],
+  tenantId: string,
 ): Promise<void> {
   // Order mandated by the Lead: declared schema -> seed (roles/role_permissions) -> app role.
   // D-193: the declared schema is the source of truth in dev; the reconcile creates what
@@ -40,7 +52,9 @@ export async function bootstrapDevelopmentDatabase(
   }
 
   try {
-    await applyStatements(db, seedStatements(toAuthConfig(projectConfig.auth)));
+    // The seed names the deployment tenant: users.tenant_id is NOT NULL and the release
+    // artifact is applied outside a request scope (there is no app.tenant_id GUC here).
+    await applyStatements(db, seedStatements(toAuthConfig(projectConfig.auth), tenantId));
   } catch (error) {
     warnings.push(warning("seed_failed", `Seeding roles/permissions failed: ${describe(error)}`));
   }
@@ -52,10 +66,6 @@ export async function bootstrapDevelopmentDatabase(
       warning("app_role_failed", `Could not provision the app role: ${describe(error)}`),
     );
   }
-
-  // D-099: the system role is the sudo identity; provision it after the app role so the
-  // membership grant can reference it.
-  await provisionSystemRole(db, warnings);
 
   // Views are code (D-097): create/replace them after the app role exists, because the
   // security_invoker view must be granted to that role. A broken view is a warning, never a
@@ -72,6 +82,46 @@ export async function bootstrapDevelopmentDatabase(
     }
   } catch (error) {
     warnings.push(warning("view_failed", `Views could not be applied: ${describe(error)}`));
+  }
+}
+
+/**
+ * Boot step: resolve the deployment's service accounts, the identities `ctx.sudo` and the
+ * job executor impersonate (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role).
+ *
+ * Runs for every driver, after the seed in dev and after the deploy step in production. A
+ * failure is a manifest warning, never a failed boot: without an account the elevation fails
+ * closed, so the app degrades to "no escalation" instead of crashing.
+ */
+export async function resolveBootServiceAccounts(
+  db: FacilisDb,
+  projectConfig: FacilisConfig,
+  warnings: ManifestWarning[],
+  tenantId: string,
+): Promise<ResolvedServiceAccounts | null> {
+  try {
+    // The read is tenant-scoped: production connects as facilis_app, and the users policy
+    // answers no rows without app.tenant_id (D-040/D-136).
+    return await runWithPolicyScope(db, { tenantId }, (tx) =>
+      resolveServiceAccounts(tx, toAuthConfig(projectConfig.auth)),
+    );
+  } catch (error) {
+    if (error instanceof ServiceAccountError) {
+      warnings.push(
+        warning(
+          "service_account_unavailable",
+          `Service accounts are unavailable (${error.code}): ${error.message}`,
+        ),
+      );
+      return null;
+    }
+    warnings.push(
+      warning(
+        "service_account_unavailable",
+        `Could not resolve the service accounts: ${describe(error)}`,
+      ),
+    );
+    return null;
   }
 }
 

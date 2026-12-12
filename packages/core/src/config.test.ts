@@ -56,6 +56,7 @@ const FULL_CONFIG: FacilisConfig = {
       emailRecovery: false,
     },
     totp: { enabled: false, enforcement: "off" },
+    serviceAccounts: { system: "system@facilis.invalid", jobs: "jobs@facilis.invalid" },
   },
   jobs: {
     maxConcurrent: 3,

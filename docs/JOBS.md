@@ -53,8 +53,8 @@ requirements above and rejected as the job runtime. Evidence is the pinned
 - **No serialization/validation contract.** `payload` is `Record<string, unknown>` and the
   result is `{ result?: RT }` with no schema, no JSON round-trip and no typed contract —
   requirement 3.
-- **No system context, no audit.** A task is an arbitrary function; there is no
-  `runAsSystem` wrapper, no `facilis_system` role and no sudo-audit entry, so a task that
+- **No elevated context, no audit.** A task is an arbitrary function; there is no
+  `runAsServiceAccount` wrapper, no service account and no sudo-audit entry, so a task that
   touches the DB runs as the connecting role — requirement 3/5.
 - **A dev HTTP surface we must not expose.** The `nitro-dev` preset mounts
   `/_nitro/tasks/**` unconditionally (`_presets.mjs`; handler in
@@ -68,7 +68,7 @@ requirements above and rejected as the job runtime. Evidence is the pinned
 **Decision.** Do not enable `experimental.tasks` and do not import `nitro/task`. Keep the
 one convention that fits this repo — **named, server-side definitions in a scanned folder, one
 default export per file** — and implement the queue on framework primitives (Drizzle,
-`runAsSystem`, Zod, config), which the requirements need anyway.
+`runAsServiceAccount`, Zod, config), which the requirements need anyway.
 
 ## 4. Config
 
@@ -106,7 +106,7 @@ export default defineJob({
   maxAttempts: 3,           // optional override of jobs.maxAttempts
   timeoutMs: 10_000,        // optional override of jobs.timeoutMs
   async run({ data, db, signal, jobId, attempt }) {
-    // db is the SYSTEM-scoped transaction (facilis_system, BYPASSRLS).
+    // db is the elevated transaction: it runs as the deployment's `jobs` service account.
     return { deleted: 0 };
   },
 });
@@ -121,12 +121,13 @@ export default defineJob({
   duplicate definition becomes a `job_definition_invalid` manifest warning and is skipped;
   it never breaks boot.
 - Every definition's required `dbTables` (tables and views; `[]` = no relation) is the
-  declaration the runtime **enforces**: `runAsSystem(db, { actor: "system:job:<name>",
-  operation: "jobs:<name>", reason, dbTables, rawSql }, fn)` opens the system transaction and
-  wraps it in `guardDatabase`, so an undeclared relation fails closed with `table_not_declared`
-  and `db.execute` without `rawSql: true` with `raw_sql_not_allowed` (D-157/D-162). Unlike a
-  route's elevation, `runAsSystem` accepts an empty declaration — a job may touch no relation —
-  while `ctx.sudo`/`ctx.system` keep requiring a non-empty subset of the route's `dbTables`.
+  declaration the runtime **enforces**: `runAsServiceAccount(db, { account: <jobs account>,
+  actor: "system:job:<name>", operation: "jobs:<name>", reason, dbTables, rawSql }, fn)` opens
+  the attempt's own transaction, impersonates that account and wraps the client in
+  `guardDatabase`, so an undeclared relation fails closed with `table_not_declared` and
+  `db.execute` without `rawSql: true` with `raw_sql_not_allowed` (D-157/D-162). Unlike a
+  route's elevation, it accepts an empty declaration — a job may touch no relation — while
+  `ctx.sudo` keeps requiring a non-empty subset of the route's `dbTables`.
 - A declaration violation is **terminal**: the attempt fails with the stable code and is not
   retried, and the audit `failed` entry records the code, never the relation name. The
   started/succeeded/failed entries record the declared set; the `succeeded` one adds the
@@ -174,7 +175,7 @@ interface JobsApi {
   the wrapper's own check. Both permissions are declared in `facilis.config.ts` like any other.
   There is no owner column: **which jobs a user sees is the endpoint's decision** (filter in the
   handler if the app needs per-user visibility). An anonymous route that must enqueue goes
-  through `ctx.system` with `tables: ["facilis_jobs"]` (audited).
+  through `ctx.sudo` with `actor: "system:jobs"` and `tables: ["facilis_jobs"]` (audited).
 - `ctx.jobs` is bound to the request's policy-scoped transaction (`bindScope`):
   queue calls join the transaction the handler already runs in, because PGlite has a single
   connection and a nested `BEGIN` would deadlock the request (see §8). This is framework
@@ -208,9 +209,10 @@ interface JobsApi {
   records a `timeout after <n>ms` failure. JavaScript cannot force-kill a running function,
   so a job that ignores the signal keeps running while the engine has already moved on — the
   signal is the contract, not a kill.
-- **System context.** The executor wraps the definition's `run` in `runAsSystem`; the
-  job body never sees a policy-free client, only the system-scoped transaction, and that client
-  is guarded by the definition's `dbTables` (D-162).
+- **Elevated context.** The executor wraps the definition's `run` in `runAsServiceAccount`
+  with the deployment's `jobs` account; the job body never sees a policy-free client, only the
+  impersonated transaction, and that client is guarded by the definition's `dbTables` (D-162).
+  A deployment whose `jobs` account did not resolve fails the attempt with a stable code.
 - **Independence.** The engine has no dependency graph and no parent/child link.
 
 ## 8. Persistence and recovery
@@ -262,7 +264,7 @@ packages/nitro/src/runtime/jobs/
   db-store.ts                       Drizzle-backed JobStore over facilis_jobs
   db-store-prune.ts                 retention SQL over facilis_jobs/workflows/tasks
   row-mapping.ts                    facilis_jobs row <-> StoredJob mapping shared with db-store
-  executor.ts                       runAsSystem-backed JobExecutor
+  executor.ts                       runAsServiceAccount-backed JobExecutor
   boot.ts                           registry + store choice + engine start, manifest warnings
   runtime.ts                        JobsApi adapter: enqueue validation + StoredJob -> ISO record
 packages/nitro/src/module.ts        registers #facilis/jobs (server/jobs/**/*.ts)

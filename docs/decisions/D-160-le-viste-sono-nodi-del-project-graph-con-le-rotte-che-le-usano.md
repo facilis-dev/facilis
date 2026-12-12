@@ -16,7 +16,7 @@ le rotte.
   fonte dei fatti; il grafo ne è la proiezione.
 - **Archi dalle rotte.** Una voce di `dbTables` che denota una vista produce un arco `route-view`
   (label `dbTables`, id `route-view:<route>:dbTables:<view>`), marcato `elevated` quando la vista è
-  in `options.tables` di un'elevazione `ctx.sudo`/`ctx.system`, come già per le tabelle. La fonte è la
+  in `options.tables` di un'elevazione `ctx.sudo`, come già per le tabelle. La fonte è la
   **dichiarazione**, non l'uso osservato dal pass delle relazioni: D-157 rende la dichiarazione
   verificata e garantita a runtime, quindi dichiarazione e accesso non possono divergere senza un
   errore. I `dbColumns` restano solo delle tabelle (le viste non hanno fatti colonna).

@@ -40,7 +40,7 @@ describe("generated starter contract", () => {
     expect(register).toContain("hashPassword(");
     // D-099: an anonymous caller has no permission on the auth tables; the writes are an
     // audited system operation, never direct DB access from the handler.
-    expect(register).toContain("system(");
+    expect(register).toContain("sudo(");
     expect(register).toContain('actor: "system:auth"');
     expect(register).toContain('operation: "user:register"');
     expect(register).not.toContain("facilis.db");

@@ -43,7 +43,7 @@ Release Preview (D-086); O-009 write scope (D-084/D-167); O-010 one auth schema 
 tables with a DB-side tenant default, DDL and seed rendered by the framework (D-040, D-158/D-193);
 O-012 the query console is developer-only (D-20261211-the-query-console-stays-a-developer-tool);
 O-014 the JSONL log pipeline (D-119); O-015 reads are not logged per query, pgaudit/log-statement
-is a deploy choice (D-099/D-119); O-016 the PTC runtime (D-101/D-103); O-017 the bounded queue —
+is a deploy choice (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role/D-119); O-016 the PTC runtime (D-101/D-103); O-017 the bounded queue —
 retries back off exponentially with jitter and finished job, workflow and task rows are pruned
 (D-20261211-jobs-retry-with-backoff-and-the-queue-is-pruned; the dev inspection endpoint is
 dropped and multi-instance workers remain out of scope, docs/JOBS.md §10); O-019 log tamper
@@ -54,6 +54,12 @@ second factor for password logins and a passkey login needs none
 SP-initiated, IdP-initiated SAML is declined, and SCIM and refresh/session sync remain separate
 future contracts); O-022 project `.env` loading
 (D-20261210-the-vendor-pin-follows-facilis-main).
+
+Superseded decisions stay resolvable here too: D-099 audited sudo (a `facilis_system` role with
+`BYPASSRLS`) is replaced by
+D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role — the elevation now
+impersonates a service account over the single connection identity, `facilis_app`. O-014 and O-015
+keep their scope: they cover the trail, not the mechanism.
 
 | ID | Question | Proposed default | Needed by |
 |---|---|---|---|

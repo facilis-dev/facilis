@@ -21,7 +21,7 @@ owner finché non serve).
 - **Scope del motore.** Il worker del motore passa `permissions: ["jobs:read","jobs:exec"]` nella
   propria transazione (`runWithPolicyScope`): sono permessi di framework, non di un utente. Le
   operazioni fatte da una route usano la transazione della richiesta, quindi i permessi della
-  sessione (o del client Bearer); il *body* del job resta `runAsSystem` audited, invariato.
+  sessione (o del client Bearer); il *body* del job resta `runAsServiceAccount` audited, invariato.
 - **Blueprint e config.** `facilis.config.ts` dichiara `jobs:read`/`jobs:exec` e li assegna ai
   ruoli (l'esempio li dà a `user` e `manager`; `admin` ha il wildcard). Le route dei job usano
   quei permessi al posto di `todos:read`/`todos:write`. Un progetto che abilita la coda senza
@@ -40,7 +40,7 @@ requisito: la decide l'endpoint, e resta additiva se servirà); ruoli Postgres p
 
 **Consequences.** I nomi `jobs:read`/`jobs:exec` entrano nel contratto della config quando un
 progetto espone la coda; un client API Bearer ha bisogno di un ruolo con quei permessi; una route
-anonima che vuole accodare deve passare da `ctx.system` (audited). Il costo è un predicato jsonb
+anonima che vuole accodare deve passare da `ctx.sudo` con `actor` (audited). Il costo è un predicato jsonb
 per riga, come per le viste con permesso. Il modello si estende a `facilis_tasks`/`facilis_workflows`
 senza cambiare la classe delle tabelle.
 

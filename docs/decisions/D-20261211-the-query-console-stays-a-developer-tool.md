@@ -16,8 +16,8 @@ the app, which already has the user's identity and the RLS policies. The warning
 and SPEC §11.2 records the decision instead of an open item. O-012 is closed.
 
 **Rejected.** *An impersonation selector on the console* — it would need a user picker, an
-app-scope picker and the same `SET ROLE` path the request runtime uses, and would still be wrong
-whenever the chosen identity or GUCs differ from the app's; the console would look like a
+app-scope picker and the same identity-GUC rewrite the request runtime uses, and would still be
+wrong whenever the chosen identity or GUCs differ from the app's; the console would look like a
 permissions preview while being a second, divergent implementation. *Removing the console* — it is
 the fastest way to inspect a dev database and it cannot write.
 

@@ -9,7 +9,7 @@ import {
   type FacilisConfig,
   type ManifestWarning,
 } from "@facilis.dev/core";
-import type { FacilisDb } from "@facilis.dev/db";
+import type { FacilisDb, ServiceAccount } from "@facilis.dev/db";
 
 import { bootJobs } from "./jobs/boot.ts";
 import type { JobModule } from "./jobs/contracts.ts";
@@ -30,15 +30,18 @@ export interface BootedRuntimes {
 export async function bootRuntimes(options: {
   readonly db: FacilisDb;
   readonly tenantId: string;
+  /** The `jobs` service account, resolved at boot; null fails every attempt closed. */
+  readonly jobsAccount: ServiceAccount | null;
   readonly projectConfig: FacilisConfig;
   readonly jobModules: readonly JobModule[];
   readonly workflowModules: readonly WorkflowModule[];
   readonly warnings: ManifestWarning[];
 }): Promise<BootedRuntimes> {
-  const { db, tenantId, projectConfig, jobModules, workflowModules, warnings } = options;
+  const { db, tenantId, jobsAccount, projectConfig, jobModules, workflowModules, warnings } =
+    options;
 
-  // The queue starts after the roles/views exist: its own writes run as facilis_app, while
-  // a job body escalates to facilis_system (D-107). A failure there is a warning, not a 500.
+  // The queue starts after the roles/views exist and its own writes run as facilis_app; each
+  // job body impersonates the `jobs` service account (D-107). A failure is a warning, not a 500.
   const jobs = await bootJobs({
     db,
     // isFacilisConfig deliberately does not require `jobs`, so an older virtual config can
@@ -46,6 +49,7 @@ export async function bootRuntimes(options: {
     jobsConfig: projectConfig.jobs ?? DEFAULT_JOBS_CONFIG,
     modules: jobModules,
     tenantId,
+    jobsAccount,
     warnings,
   });
 

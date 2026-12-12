@@ -21,7 +21,7 @@ Additive: no runtime boundary changes.
 
 - The route-relations walk records write sites additively: `RouteRelationsFact.writes`
   (insert/update/delete on `ctx.db`), `RouteElevationUsage.writes` (inside an audited
-  `ctx.sudo`/`ctx.system` callback) and `jobEnqueues` (`ctx.jobs.enqueue`/`cancel`).
+  `ctx.sudo` callback) and `jobEnqueues` (`ctx.jobs.enqueue`/`cancel`).
   `db.execute` sites were already recorded as `rawSql`. The `ctx.jobs` handle is tracked
   like the service handles (a `DbClient.jobs` marker), so forwarding it into a project-local
   helper is followed; a queue mutation belongs to the route even inside an elevation, because

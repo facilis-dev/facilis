@@ -21,7 +21,7 @@ schema diff immutabile, e il deploy applica artefatti con un ledger.
   un database e' cio' che dice il ledger: pending = artefatti fra la release del ledger e il target.
 - **Deploy.** Preflight digest(live) == artifact.fromDigest (altrimenti rifiuto tipizzato),
   fingerprint post-check, lock consultivo, una transazione per artefatto, post-step (seed,
-  ensureAppRole, ensureSystemRole, views). Nessun downgrade: si ripristina il backup o si spedisce
+  ensureAppRole, views). Nessun downgrade: si ripristina il backup o si spedisce
   un artefatto in avanti.
 - **Il catalogo live e' verifica, non generatore.** facilis db adopt registra la baseline di un DB
   senza ledger; facilis db repair e' la riconciliazione esplicita live -> dichiarato, con backup,

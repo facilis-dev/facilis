@@ -131,7 +131,7 @@
   fixtures plus the shipped-example assertion. §8.6/§9.3 follow.
 - v1.42 — Literal raw-SQL writes to seed-only auth tables are flagged (D-214, issue #172). The
   analyzer records the literal SQL of `db.execute` (string/template, including inside
-  `ctx.sudo`/`ctx.system`) and reports `raw-sql-system-write` when an INSERT/UPDATE/DELETE/DDL
+  `ctx.sudo`) and reports `raw-sql-system-write` when an INSERT/UPDATE/DELETE/DDL
   targets `role_permissions`, `roles`, `user_roles` or `sessions`; dynamic/interpolated SQL is
   skipped (the runtime audit remains the authority), SELECT via `sudo` is legitimate, and
   framework seed code is exempt. The AI validator gains rule 22 `raw-sql-system-table-write`,
@@ -826,18 +826,20 @@ Exports:
   Access is permission-gated at the database level (D-145): `SELECT` requires `jobs:read`,
   `INSERT`/`UPDATE`/`DELETE` require `jobs:exec`; the engine's own scope passes both as framework
   permissions, a request scope carries the session's (or Bearer client's). Only a job *body* runs as
-  `facilis_system` (see the audited-sudo bullet). Cross-user visibility within the tenant is the
-  endpoint's responsibility — the queue has no owner column.
+  the `jobs` service account (see the audited-sudo bullet). Cross-user visibility within the tenant
+  is the endpoint's responsibility — the queue has no owner column.
 - `ensureAppRole(db)` — provisions the non-superuser `facilis_app` role and reconciles its
   privileges with the live schema (§8.4.6, D-136): a table with RLS gets DML for the app role, a
   table without RLS gets none and is system-only. Returns the system-only table names.
-- `ensureSystemRole(db)`, `runWithSystemRole(db, { sudoId }, fn)`, `runAsSystem(db, opts, fn)`,
-  `writeSudoAudit` — the audited sudo identity and append-only trail behind `ctx.sudo`
-  (§7.4/§8.4.5, D-099). `facilis_system` is `NOLOGIN NOSUPERUSER BYPASSRLS` with DML grants only;
-  it is never assigned to users and never referenced by a policy. `runAsSystem`, the job/CLI
-  counterpart, takes the job's required `dbTables` (possibly `[]`, D-162) and the `rawSql` flag,
-  guards the elevated client with that declaration and audits the observed relations; `ctx.sudo`/
-  `ctx.system` still require a non-empty subset of the route's `dbTables`
+- `resolveServiceAccount(db, email)`, `runWithServiceAccount(db, { account, sudoId, tables }, fn)`,
+  `runAsServiceAccount(db, opts, fn)`, `writeSudoAudit` — the audited elevation and its append-only
+  trail behind `ctx.sudo` (§7.4/§8.4.5, D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role):
+  no second Postgres role and no `SET ROLE`; the block runs in a SAVEPOINT of the same transaction
+  with the identity GUCs (`app.user_id`, `app.roles`, `app.sudo_id`) pointing at the impersonated
+  service account, and they are restored in a `finally`. `runAsServiceAccount` is the job/CLI
+  counterpart with its own transaction: it takes the job's required `dbTables` (possibly `[]`,
+  D-162) and the `rawSql` flag, guards the elevated client with that declaration and audits the
+  observed relations; `ctx.sudo` still requires a non-empty subset of the route's `dbTables`
 
 ### 5.3 `@facilis.dev/auth`
 
@@ -845,15 +847,19 @@ Exports:
 
 - `sessionMiddleware` — Nitro middleware populating `event.context.user`; for a valid
   session it also sets `AuthContext.sessionHash` (SHA-256 hex of the session id), which the sudo
-  audit writes instead of the raw cookie (D-099)
+  audit writes instead of the raw cookie (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role)
 - `createSession()`, `destroySession()`, `validateSession()` — the `sessions` row key is
   `sha256(cookie id)`; the raw id exists only in the cookie, so a tenant-wide read of the table
   cannot be replayed as a session (D-144)
-- API clients (D-142): `createApiClient()`, `listApiClients()`, `revokeApiClient()`, `issueApiToken()`, `validateApiToken()` — a client is a service user (`users.isService`) plus a hashed secret and a fixed role; the framework-owned `POST /api/auth/token` exchanges the client id + secret for a short-lived Bearer token (no refresh token), rate-limited per client id (D-143, `auth.apiClients.rateLimit` → `429 too_many_requests` with `retry-after`), and the session middleware resolves `Authorization: Bearer` before the cookie
+- API clients (D-142): `createApiClient(db, input, config)`, `listApiClients()`, `revokeApiClient()`, `issueApiToken()`, `validateApiToken()` — a client is a service user (`users.isService`) plus a hashed secret and a fixed role, validated against the declared roles because `roles` itself is system-only, so provisioning a client is deployment-time work (an elevation cannot read the table); the framework-owned `POST /api/auth/token` exchanges the client id + secret for a short-lived Bearer token (no refresh token), rate-limited per client id (D-143, `auth.apiClients.rateLimit` → `429 too_many_requests` with `retry-after`), and the session middleware resolves `Authorization: Bearer` before the cookie
 - `hasPermission(user, permission)` — RBAC check helper
 - `expandRoles(roles, roleMap)` — expands roles to permission set (pure function, reads config)
 - `db` — re-export of the auth tables (`users`, `sessions`, `roles`, `role_permissions`, `user_roles`, `api_clients`, `api_tokens`)
 - `seedFromConfig(config)` — renders the `roles`/`role_permissions` seed statements from `FacilisConfig.auth`; they ship in the release artifact, and applying them is the operator's job (D-158/D-204)
+- `resolveServiceAccount(db, email)`, `SERVICE_ACCOUNTS` — the framework's own identities: an
+  `is_service` user seeded by the release artifact with ordinary `user_roles` (§8.4.2), resolved
+  by email, with the boot check that refuses a missing, non-service or roleless account
+  (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role)
 - `registerInitialAdmin()` — grants `admin` once, when the registration's canonical email matches `FACILIS_INITIAL_ADMIN` AND the caller presents the operator's `FACILIS_INITIAL_ADMIN_TOKEN` (D-150); the email alone is not a credential
 - `normalizeEmail(email)` — canonical email form (trim + lowercase) used by every auth lookup, insert and comparison; `users` carries a unique `lower(email)` index (D-150)
 - Email verification (D-156): `issueEmailVerification()`, `consumeEmailVerification()` and `markEmailVerified()` own the single-use token (`sha256(token)` in `auth_email_verifications`, TTL from `auth.verification.tokenTtlMs`) and the `users.email_verified_at` transition; delivery is the project's, never the framework's
@@ -930,7 +936,7 @@ export const userRoles = pgTable("user_roles", {
   assignedAt: timestamp("assigned_at").defaultNow(),
 }, () => [parentUserAccessPolicy("user_roles_user_access")]).enableRLS()
 
-// Single sign-on (D-120). Written only inside the audited ctx.system elevation.
+// Single sign-on (D-120). Written only inside the audited ctx.sudo elevation (actor system:sso).
 export const authIdentities = pgTable("auth_identities", {
   provider: text("provider").notNull(),       // auth.sso provider id
   subject: text("subject").notNull(),         // IdP subject / NameID
@@ -954,7 +960,7 @@ export const authSsoStates = pgTable("auth_sso_states", {
 }, () => [...rlsForTable({ tenantColumn: "tenant_id" }).policies])
 
 // Email verification links (D-156): one active token per user, sha256(token) as the key; written
-// and consumed inside the audited ctx.system elevation because no session exists yet.
+// and consumed inside the audited ctx.sudo elevation (actor system:auth) because no session exists.
 export const authEmailVerifications = pgTable("auth_email_verifications", {
   id: text("id").primaryKey(),                // sha256(token)
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -982,7 +988,7 @@ export const authTotpChallenges = pgTable("auth_totp_challenges", { /* id (sha25
 
 **Critical:** the `role_permissions` table is a **projection** of `facilis.config.ts`. It is seeded by the release artifact's seed statements and never written at runtime (D-158); applying the artifact is the operator's job (D-204).
 
-**Single sign-on (D-120).** A provider is declared in `auth.sso.providers` (OIDC, generic OAuth2 or SAML); the config names the ENV VAR that holds its secret, never the secret. The flow is authorization-code based: a single-use state row (plus PKCE verifier, OIDC nonce or SAML request id) is written before the redirect, the callback consumes it once, identity resolution and user/role/identity writes run inside the audited `ctx.system` elevation, and the session is created with `createSession` + the framework cookie helper. An unverified email never links to or provisions a user; `autoProvision` (default true) creates one with a null password hash and the provider's role. The public provider list hides a provider whose secret/certificate env var is missing. Email verification (D-156) decides the linking rule: a VERIFIED password account links (the mailbox is proven), while a pending one is claimed by the identity — its placeholder password is removed and the account marked verified — so an attacker who merely registered the address first cannot keep it. See `docs/SSO.md`.
+**Single sign-on (D-120).** A provider is declared in `auth.sso.providers` (OIDC, generic OAuth2 or SAML); the config names the ENV VAR that holds its secret, never the secret. The flow is authorization-code based: a single-use state row (plus PKCE verifier, OIDC nonce or SAML request id) is written before the redirect, the callback consumes it once, identity resolution and user/role/identity writes run inside the audited `ctx.sudo` elevation (actor `system:sso`), and the session is created with `createSession` + the framework cookie helper. An unverified email never links to or provisions a user; `autoProvision` (default true) creates one with a null password hash and the provider's role. The public provider list hides a provider whose secret/certificate env var is missing. Email verification (D-156) decides the linking rule: a VERIFIED password account links (the mailbox is proven), while a pending one is claimed by the identity — its placeholder password is removed and the account marked verified — so an attacker who merely registered the address first cannot keep it. See `docs/SSO.md`.
 
 ### 5.4 `@facilis.dev/blocks` — removed (D-131)
 
@@ -1223,13 +1229,15 @@ schedule it for a future instant, then read, inspect or cancel it. The design re
   a scheduler/store failure during a tick is a `jobs_runtime_error` warning. Boot never fails
   because of jobs, and a handler whose `ctx.jobs` is the unavailable fallback rejects every call
   with `JobError("job_unavailable")` instead of failing the route.
-- **System context and table declaration.** Every attempt runs through `runAsSystem` (actor
-  `system:job:<name>`, operation `jobs:<name>`) in its own `facilis_system` transaction. The
-  definition's required `dbTables` (tables and views; `[]` = none) is an applied declaration
-  (D-162): the system client is guarded by it, so an undeclared relation fails closed with
+- **Elevated context and table declaration.** Every attempt runs through `runAsServiceAccount`
+  (actor `system:job:<name>`, operation `jobs:<name>`) in its own transaction, impersonating the
+  `jobs` service account (`app.user_id`/`app.roles`,
+  D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role). The definition's
+  required `dbTables` (tables and views; `[]` = none) is an applied declaration (D-162): the
+  elevated client is guarded by it, so an undeclared relation fails closed with
   `table_not_declared` and `db.execute` without `rawSql: true` with `raw_sql_not_allowed`. The
   violation is terminal — the attempt is not retried and the job error stores the stable code.
-  The job body receives that guarded system client, never the app client.
+  The job body receives that guarded elevated client, never the request-scoped one.
 - **Audit and static checks.** The sudo trail records the declared `dbTables` on
   `started/succeeded/failed` and the relations actually observed on `succeeded`
   (`observedTables`); a failure entry carries the canonical code, never the relation name.
@@ -1864,7 +1872,7 @@ interface AuthorizedHandlerConfig<Body = void, Query = void, Params = void, Form
   rateLimit?: { windowMs: number; maxRequests: number } // per-client, per-route fixed window (D-152); skipped when no client address
 }
 
-**`dbTables` is enforced (D-157).** The array declares **every** relation the handler may touch through `ctx.db`, `ctx.sudo` and `ctx.system`: tables and views, by SQL name (a view is declared by its own name, D-097/D-098; a definer view keeps its declared permission as the gate). It is not documentation: `@facilis.dev/analyze` follows the handler's project-local helper calls and reports an undeclared relation as `route-table-undeclared` (error), a declared-but-unused one as `route-table-unused` (warning), an unresolvable/dynamic relation as `route-table-unresolved` (error) and `db.execute` without `rawSql: true` as `route-raw-sql` (error); the CI route gate (D-154) runs the pass on the shipped examples and the AI validator rule 18 `route-table-declared` rejects a patch that breaks it. At runtime the wrapper **guards** the scoped client and the elevation callbacks: a relation outside the declared set fails closed with `500 table_not_declared`, raw SQL without the flag with `500 raw_sql_not_allowed`, and the violation is audited (`route:table_access`); inside `ctx.sudo`/`ctx.system` the observed tables must also be within the elevation's `tables`, whose `succeeded` audit entry records the observed set. Package calls are opaque statically (the runtime is the authority). Service API calls (`ctx.tasks`, `ctx.workflows`) count as usage of their fixed table surface (`facilis_tasks`; `facilis_workflows` + `facilis_tasks`) for `route-table-unused`; the undeclared error and the runtime guard stay on `ctx.db`/`ctx.sudo`/`ctx.system` (D-199).
+**`dbTables` is enforced (D-157).** The array declares **every** relation the handler may touch through `ctx.db` and `ctx.sudo`: tables and views, by SQL name (a view is declared by its own name, D-097/D-098; a definer view keeps its declared permission as the gate). It is not documentation: `@facilis.dev/analyze` follows the handler's project-local helper calls and reports an undeclared relation as `route-table-undeclared` (error), a declared-but-unused one as `route-table-unused` (warning), an unresolvable/dynamic relation as `route-table-unresolved` (error) and `db.execute` without `rawSql: true` as `route-raw-sql` (error); the CI route gate (D-154) runs the pass on the shipped examples and the AI validator rule 18 `route-table-declared` rejects a patch that breaks it. At runtime the wrapper **guards** the scoped client and the elevation callbacks: a relation outside the declared set fails closed with `500 table_not_declared`, raw SQL without the flag with `500 raw_sql_not_allowed`, and the violation is audited (`route:table_access`); inside `ctx.sudo` the observed tables must also be within the elevation's `tables`, whose `succeeded` audit entry records the observed set. Package calls are opaque statically (the runtime is the authority). Service API calls (`ctx.tasks`, `ctx.workflows`) count as usage of their fixed table surface (`facilis_tasks`; `facilis_workflows` + `facilis_tasks`) for `route-table-unused`; the undeclared error and the runtime guard stay on `ctx.db`/`ctx.sudo` (D-199).
 
 interface AuthorizedHandlerContext<Body, Query, Params, Form = void> {
   auth: AuthContext | null                    // null only on permission: [] routes
@@ -1905,7 +1913,7 @@ interface AuthContext {
   userId: string
   roles: string[]
   permissions: string[]                       // already expanded from roles
-  sessionHash?: string                        // SHA-256 of the session id (sudo audit, D-099)
+  sessionHash?: string                        // SHA-256 of the session id (sudo audit, D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role)
   // No tenant: it is the deployment's, set as app.tenant_id for every request and
   // enforced by RLS (D-040), so neither the session nor the request can widen it.
 }
@@ -1960,11 +1968,11 @@ function defineServerExtension<T extends object>(
 ): T
 ```
 
-**No ambient client on the handler surface (D-099/D-226).** The context middleware attaches the
+**No ambient client on the handler surface (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role/D-226).** The context middleware attaches the
 root client through core's module-private WeakMap, and the wrapper reads it there; the event
 carries no database. The handler has exactly three DB surfaces: the policy-scoped `ctx.db`
 (session/tenant GUCs and RLS, table-guarded), the declared `ctx.rawDb` (the same transaction,
-no relation guard, audited per call) and the audited `ctx.sudo`/`ctx.system` elevation. Using
+no relation guard, audited per call) and the audited `ctx.sudo` elevation. Using
 `event.context.facilis.db` (removed) or importing `createDb` is reported by the analyzer: the
 former as `route-direct-db`, the latter as a forbidden surface import (§9.3 rule 24). A route that
 neither uses the wrapper nor declares `defineRawRoute` is not mounted.
@@ -1988,7 +1996,7 @@ duration, request id and the session hash — never a header, a cookie or a body
 failure is recorded server-side (name/message/stack) while the client still gets only
 `{ code: "internal_error" }`. Routes add their own lines and audit events through
 `ctx.log`; audit entries are never level-filtered and the sudo trail is bridged into the same
-sink from `@facilis.dev/db` (D-099). The output is JSON Lines files
+sink from `@facilis.dev/db` (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role). The output is JSON Lines files
 (`<project>/.facilis/logs/`) or stdout — **there is no HTTP endpoint that serves logs**
 (D-119).
 
@@ -2238,8 +2246,9 @@ interface ProjectRegistry {
 ### 7.9 Job API
 
 The background-job contract (D-107; design reference [`JOBS.md`](./JOBS.md)). A job is an
-independent, server-side unit of work: it receives serialized data, always runs in a system
-context (its own transaction as `facilis_system`, audited), and returns serialized data. The
+independent, server-side unit of work: it receives serialized data, always runs in an elevated
+context (its own transaction, impersonating the `jobs` service account, audited), and returns
+serialized data. The
 queue is reachable only from server code, so it is never an HTTP surface of its own.
 
 ```typescript
@@ -2266,7 +2275,7 @@ interface JobRunContext<Input> {
   attempt: number            // 1-based attempt number of this instance
   data: Input                // the parsed input
   signal: AbortSignal        // aborted on cancellation, timeout or shutdown
-  db: PolicyScopedDatabase   // system-scoped transaction (facilis_system)
+  db: PolicyScopedDatabase   // elevated transaction: the transaction's identity GUCs are the jobs account
 }
 
 interface JobDefinition<Input = unknown, Output = unknown> {
@@ -2358,9 +2367,9 @@ implementation itself is internal; only the code is public through `JobError`. T
 binds `ctx.jobs` to the request's policy-scoped transaction (`bindScope`, framework plumbing):
 PGlite is a single connection, so a queue call that opened its own transaction would deadlock the
 request waiting for it. A job attempt is the opposite case — it runs outside a request and opens
-its own system transaction. Every attempt runs through `runAsSystem` with actor
-`system:job:<name>` and the definition's `dbTables`/`rawSql`, so the job body always sees a
-system-scoped transaction **guarded** by its declaration (§8.4.5, §8.4.6). A declaration
+its own transaction. Every attempt runs through `runAsServiceAccount` with actor
+`system:job:<name>`, impersonating the `jobs` account, and the definition's `dbTables`/`rawSql`, so
+the job body always sees an elevated transaction **guarded** by its declaration (§8.4.5, §8.4.6). A declaration
 violation is terminal: the attempt fails with the stable code and is not retried.
 
 ### 7.10 Workflow and Manual-Task API
@@ -2688,6 +2697,21 @@ INSERT INTO role_permissions (role, permission) VALUES
   ('user', 'todos:read'),
   ('user', 'todos:write'),
   ('viewer', 'todos:read');
+
+-- Service accounts (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role):
+-- the framework's own identities are users, seeded like roles. The emails come from
+-- auth.serviceAccounts, the tenant from the deployment's tenantId (the single-tenant fallback
+-- when unset, O-003), and the id from the column default; every statement is idempotent, so a
+-- re-applied artifact changes nothing.
+INSERT INTO users (email, is_service, tenant_id)
+  VALUES ('system@<deployment>', true, '<deployment tenant>'),
+         ('jobs@<deployment>', true, '<deployment tenant>')
+  ON CONFLICT DO NOTHING;
+
+INSERT INTO user_roles (user_id, role)
+  SELECT u.id, 'admin' FROM users u
+  WHERE u.email IN ('system@<deployment>', 'jobs@<deployment>')
+  ON CONFLICT DO NOTHING;
 ```
 
 **Key invariant:** `role_permissions` is a **projection** of `facilis.config.ts`. It is written **only** by the release artifact's seed statements (D-158), applied by the release environment/operator (D-204).
@@ -2695,8 +2719,7 @@ INSERT INTO role_permissions (role, permission) VALUES
 **Deploy.** The framework ships no deploy applier: D-204 withdraws the unimplemented D-159
 CLI/ledger surface. The release pipeline generates the immutable artifact keyed by tag (D-158),
 and applying it to a production database is the release environment's/operator's job — including
-the seed statements it carries and the `ensureAppRole`/`ensureSystemRole` provisioning functions
-the framework ships. In the IDE the only schema path is the dev-boot reconcile of the live PGlite
+the seed statements it carries and the `ensureAppRole` provisioning function the framework ships. In the IDE the only schema path is the dev-boot reconcile of the live PGlite
 to the declared schema (D-193/D-201). drizzle-kit is not a deploy step nor a runtime dependency.
 
 #### 8.4.3 Phase 3 — Assignment (admin, runtime, data)
@@ -2793,32 +2816,42 @@ never names it either.
 
 **Only app roles.** No Postgres `CREATE ROLE` / `SET ROLE` / `TO manager_role`. All policies read `current_setting('app.roles')::jsonb`.
 
-**One framework exception: audited sudo (D-099).** A request may need a server-side operation
-that the user's permissions/RLS must not allow directly. `ctx.sudo({ operation, reason, tables },
-fn)` runs `fn` inside a SAVEPOINT of the request transaction as `facilis_system` — a framework
-Postgres role (`NOLOGIN NOSUPERUSER BYPASSRLS`, DML only, never assigned to users, never
-referenced by a policy, reachable only through the wrapper). The audit entry is appended **before**
-the role switch (fail closed): if the sink is unwritable the escalation is refused. `tables` must
-be a non-empty subset of the route's `dbTables`, the call requires a session, and nesting is
-rejected. Public/bootstrap routes that have no session (registration, initial admin) use the
-sibling `ctx.system({ actor: "system:<job>", operation, reason, tables }, fn)`: the same audited
-flow, with the system actor recorded instead of a user. Background jobs use the same audited
-flow through `runAsSystem` (D-107): the job/CLI counterpart opens its own transaction instead of
-joining a request, records `system:job:<name>`, and guards the elevated client with the job's
-required `dbTables` (possibly `[]`, D-162), whether `db.execute` is allowed by `rawSql`, and the
-observed relations; `ctx.sudo` and `ctx.system` keep requiring a non-empty subset of the route's
-`dbTables`. The
-trail is a dedicated append-only log, never a database table, so it survives the rollback it
-describes; the
+**One framework exception: audited sudo
+(D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role).** A request may need a
+server-side operation that the user's permissions/RLS must not allow directly.
+The elevation is not a role switch: the runtime has one connection identity, `facilis_app`
+(§8.4.6), and `ctx.sudo` **impersonates a service account** — a `users` row with `is_service = true`
+and ordinary rows in `user_roles`. Inside a SAVEPOINT of the request transaction it points the
+identity GUCs at that account (`app.user_id`, `app.roles`, `app.sudo_id`), runs the callback and
+restores them in a `finally`; RLS then evaluates exactly as it would for any user with those roles,
+so the elevated power is what the policies reading `app.roles` grant and nothing more, and a
+system-only table stays unreachable (it has no grant for `facilis_app`, and impersonation adds
+none). The audit entry is appended **before** the switch (fail closed): if the sink is unwritable
+the escalation is refused. `tables` must be a non-empty subset of the route's `dbTables`, and
+nesting is rejected. With a session the call takes `{ operation, reason, tables }` and impersonates
+the deployment's `system` account, recording the caller as the actor (passing `actor` is an error);
+a public/bootstrap route with no session (registration, email verification, the SSO/SAML
+callbacks, TOTP verification) takes the same call plus `actor`, the label its entry records, and
+omitting it fails closed with `sudo_requires_actor` before the audit is written. The impersonated
+account is a deployment constant either way: a request never names it. There is no second API: `ctx.system` is gone,
+because two names for one audited operation split every call site, analyzer fact and paragraph of
+documentation in two. Background jobs use the db-level counterpart `runAsServiceAccount` (D-107):
+it opens its own transaction instead of joining a request, records `system:job:<name>` as the
+actor, impersonates the `jobs` account, and guards the elevated client with the job's required
+`dbTables` (possibly `[]`, D-162), whether `db.execute` is allowed by `rawSql`, and the observed
+relations; `ctx.sudo` still requires a non-empty subset of the route's `dbTables`. The trail is a
+dedicated append-only log, never a database table, so it survives the rollback it describes; the
 default sink is one JSON line on stdout (`facilis:sudo …`), replaceable by the deploy (O-014).
-Entries carry the acting user or system actor, the session hash (never the raw cookie), roles,
-tenant, route/method, the route's permission, operation, reason, tables, request id and outcome.
+Entries carry the actor (`user:<id>` or the passed `system:<purpose>`), the impersonated
+`serviceUserId`, the effective `roles` the block had, the caller's own `actorRoles` when there is a
+session, the session hash (never the raw cookie), tenant, route/method, the route's permission,
+operation, reason, tables, request id and outcome.
 
 **The request DB is bounded; escalation is explicit.** `defineAuthorizedHandler` opens the
 transaction as `facilis_app` with the session GUCs (RLS is the row boundary) and hands the
 handler a `FacilisHandlerEvent` that does **not** carry the root client (`context.facilis` has
-only `defaultTenantId`). `ctx.db` is therefore the only default DB surface; any operation that
-needs the system role must go through `ctx.sudo`/`ctx.system`. Code that tries the raw client
+only `defaultTenantId`). `ctx.db` is therefore the only default DB surface; any operation the
+caller's own roles must not allow goes through `ctx.sudo`. Code that tries the raw client
 (`event.context.facilis.db`, or importing `createDb`) does not type-check in a handler and is
 reported by the analyzer as `route-direct-db` (warning, "not recommended").
 
@@ -2873,11 +2906,13 @@ Every table in the `public` schema is exactly one of two classes (D-136):
 | Class | RLS | `facilis_app` | Reachable from |
 |---|---|---|---|
 | **App-scoped** | enabled, with its policies | `SELECT/INSERT/UPDATE/DELETE` | routes through `ctx.db`, filtered by the policies |
-| **System-only** | off | no table privilege at all | the privileged owner connection and `facilis_system` (`ctx.sudo`/`ctx.system`/`runAsSystem`): boot, release-artifact application, the dev console |
+| **System-only** | off | no table privilege at all | the owner connection, outside the runtime: boot, release-artifact application, the dev console — never a request, an elevation included |
 
 RLS is the grant boundary, not optional hardening. A table without RLS is **not** open to everyone
 and **not** denied to everyone — it is unreachable for the request identity, and that is exactly
-what makes it system-only.
+what makes it system-only. There is no runtime escape: the elevation impersonates a user inside the
+same grant set, so it reaches exactly what that user's roles reach (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role). A
+project that needs runtime writes declares the table app-scoped with a policy, not system-only.
 
 **Enforcement.** `ensureAppRole(db)` ships as a provisioning function: the release environment
 runs it after applying the artifacts, and dev boot runs it after the PGlite reconcile
@@ -2888,20 +2923,21 @@ children, materialized or foreign tables), then re-grants only the RLS tables �
 `pg_class.relrowsecurity` decides, so a table keeps DML only while RLS is enabled and every other
 table is `REVOKE`d from `facilis_app` and `PUBLIC`. No table default privilege is installed, so a
 table an artifact creates stays closed until its RLS is on and the function runs again — the first
-query fails closed with `permission denied`. Sequences remain granted (USAGE cannot read or write a
-table), and the role is `NOINHERIT`: it is a member of `facilis_system` only so a deployment whose
-connection already is `facilis_app` can `SET ROLE` for the audited elevation, and inheriting that
-membership's grants would reopen every system-only table.
+query fails closed with `permission denied`. Sequences remain granted (USAGE cannot read or write
+a table). The role is `NOSUPERUSER NOBYPASSRLS` and stays `NOINHERIT`, so a future `GRANT
+other_role TO facilis_app` cannot silently widen the runtime — there is no second role to inherit
+from today.
 
 **Route declarations (D-157).** The route-level counterpart is `dbTables`: a route declares every table or
-view it reaches through `ctx.db`/`ctx.sudo`/`ctx.system`, the analyzer/validator check the declaration
+view it reaches through `ctx.db`/`ctx.sudo`, the analyzer/validator check the declaration
 against the code, and the runtime guard refuses an undeclared relation before the query (fail-closed). A
-system-only table is still reachable only through the audited elevation, and the elevation's own `tables`
-are checked against what the callback observed.
+system-only table is not reachable from a route at all, so declaring one in `dbTables` is the
+analyzer's `route-system-table` warning (D-137), and the elevation's own `tables` are checked
+against what the callback observed.
 
-**Job declarations (D-162).** Jobs extend the same declaration to the system client their `run(ctx)`
-receives: `defineJob` requires `dbTables` (tables and views by SQL name, `[]` = no relation) and
-accepts `rawSql: true` for `db.execute`. `runAsSystem` wraps the elevated transaction in the same
+**Job declarations (D-162).** Jobs extend the same declaration to the elevated client their
+`run(ctx)` receives: `defineJob` requires `dbTables` (tables and views by SQL name, `[]` = no
+relation) and accepts `rawSql: true` for `db.execute`. `runAsServiceAccount` wraps that client in the same
 `guardDatabase`, so an undeclared relation fails closed with `table_not_declared` and raw SQL
 without the flag with `raw_sql_not_allowed`. A violation is terminal (the attempt is not retried) and
 the job error stores the canonical code; the audit entries record the declared set and, on
@@ -2977,7 +3013,8 @@ the email-verification link GET (D-156) and the framework read-only blueprint GE
   `415 unsupported_media_type` for any other media type — so `SameSite=Lax` is defense in depth,
   not the only barrier. `crossSite: true` is an exposure declaration for public routes, never a
   CSRF defense; login/logout/register are covered because they write cookies.
-- API service accounts cannot log in (D-142): `users.is_service` marks them, `createSession`
+- Service accounts cannot log in (D-142): `users.is_service` marks them — the framework's own
+  `system`/`jobs` accounts included — `createSession`
   throws and `validateSession` refuses one, SSO never links/provisions one and the template login
   route rejects it. The framework-owned `POST /api/auth/token` is their only credential path
   (client id + secret → short-lived Bearer, no refresh token); it answers 404 when
@@ -2996,7 +3033,7 @@ the email-verification link GET (D-156) and the framework read-only blueprint GE
 - Literal raw SQL never writes a seed-only auth table (D-214): `role_permissions`, `roles`,
   `user_roles` and `sessions` are written only by the release seed and the framework's audited
   auth paths. The analyzer records the literal SQL of `db.execute` on
-  `ctx.db`/`ctx.sudo`/`ctx.system` (string, template and `sql` tagged literals) and reports
+  `ctx.db`/`ctx.sudo` (string, template and `sql` tagged literals) and reports
   `raw-sql-system-write`; AI validator rule 22 `raw-sql-system-table-write` blocks the same
   write for AI patches. Dynamic/interpolated SQL is skipped (the runtime audit remains the
   authority), SELECT via `sudo` is legitimate, and framework seed code is exempt.
@@ -3013,11 +3050,13 @@ the email-verification link GET (D-156) and the framework read-only blueprint GE
 - AI never receives PATs or secrets
 - Superuser query results are **never** persisted or sent to LLM
 - Query console is read-only by construction
-- Sudo is the only way to run application SQL as `facilis_system`; every call is audited before
-  the role switch and fails closed when the audit sink is unavailable (D-099). The system role is
-  a framework exception to §8.4.5, not an app role
+- Sudo is the only elevation, and it impersonates a service account inside the one connection
+  identity instead of switching Postgres role; every call is audited before the switch and fails
+  closed when the audit sink is unavailable (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role). The
+  impersonation is a framework exception to §8.4.5, not an app role, and it cannot reach a
+  system-only table
 - The handler-visible event carries no raw database client: `ctx.db` is policy-scoped and
-  escalation is only `ctx.sudo`/`ctx.system`. The analyzer warns `route-direct-db` when route
+  escalation is only `ctx.sudo`. The analyzer warns `route-direct-db` when route
   code reaches for the raw client (`facilis.db`, `createDb`), so direct policy-free DB access is
   visibly not a recommended practice
 - A permission view is definer and bypasses the base tables' RLS: its SQL and its declared
@@ -3030,12 +3069,13 @@ the email-verification link GET (D-156) and the framework read-only blueprint GE
   Lines files in `<project>/.facilis/logs/` (dev) or stdout (production); **no HTTP endpoint
   serves them**, not even a dev-only one
 - An audit entry is never filtered by the diagnostic level and audit writes fail closed: if the
-  sink is not writable, sudo refuses to escalate (D-099). Access/error/app writes are
+  sink is not writable, sudo refuses to escalate (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role). Access/error/app writes are
   best-effort and cannot fail a response
 - Single sign-on is framework auth (D-120): providers are declared in `facilis.config.ts` with
   secrets named by env var only; an unverified email never links to or provisions an account;
-  `auth_identities` and `auth_sso_states` are written only inside the audited `ctx.system`
-  elevation; the routes live under the framework-owned `/api/auth/sso/**` namespace
+  `auth_identities` and `auth_sso_states` are written only inside the audited `ctx.sudo`
+  elevation (`actor: "system:sso"`); the routes live under the framework-owned
+  `/api/auth/sso/**` namespace
 
 ### 8.7 Logging & Audit Trail
 
@@ -3045,7 +3085,7 @@ the email-verification link GET (D-156) and the framework read-only blueprint GE
 |---|---|---|
 | `access` | `defineAuthorizedHandler`, every exit path | `requestId`, `method`, `path` (pathname only), `status`, `durationMs`, `userId`, `sessionHash`, `tenantId`, optional `ip`/`userAgent` |
 | `error` | the wrapper on an unexpected failure | `requestId`, `code`, `name`, `message`, `stack`, `method`, `path` |
-| `audit` | sudo/system (D-099), SSO (D-120) and `ctx.log.audit` | `event`, `actor`, `operation`, `outcome`, `errorCode`, `durationMs`, `reason`, `tables`, `roles`, `details` |
+| `audit` | sudo (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role), SSO (D-120) and `ctx.log.audit` | `event`, `actor`, `serviceAccount`, `operation`, `outcome`, `errorCode`, `durationMs`, `reason`, `tables`, `roles`, `details` |
 | `app` | `ctx.log.debug/info/warn/error` | `message`, `data` (redacted), `requestId` |
 
 **Destination is a deployment concern.** `FACILIS_LOG_SINK` = `auto|stdout|file|both`;
@@ -3074,7 +3114,7 @@ belong to the deploy (O-019). Development log files live under `.facilis/`, whic
 gitignored.
 
 **Audit is fail-closed; the rest is best-effort.** A broken audit destination throws and the
-elevation is refused (D-099). A broken access/error/app destination is contained (a one-time
+elevation is refused (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role). A broken access/error/app destination is contained (a one-time
 `console.error` fallback) and never fails a request.
 
 **Verification.** The core suite pins the access entry on 401/403/400/503/success/throw and the
@@ -3257,11 +3297,11 @@ Rules the AI must obey:
 | 15 | `destructive-confirmed` | error | Destructive schema → `requires_confirmation: true` |
 | 16 | `role-config-sync` | error | If patch modifies `facilis.config.ts` roles/permissions, the schema must stay renderable and consistent: the seed is generated at release, never authored |
 | 17 | `route-description` | warning | Every patched, valid route has a one-sentence English `description` (≤120 chars ≈ two lines), refreshed when its contract (permissions, inputs, `dbTables`/`dbColumns`) changed |
-| 18 | `route-table-declared` | error | Every relation used through `ctx.db`/`ctx.sudo`/`ctx.system` (following project-local helper calls) is declared in `dbTables` — tables and views; a dynamic/unresolvable relation and `db.execute` without `rawSql: true` are errors; a declared-but-unused relation is a warning (D-157); `db.execute` requires `rawSql: { reason }` (D-226) |
+| 18 | `route-table-declared` | error | Every relation used through `ctx.db`/`ctx.sudo` (following project-local helper calls) is declared in `dbTables` — tables and views; a dynamic/unresolvable relation and `db.execute` without `rawSql: true` are errors; a declared-but-unused relation is a warning (D-157); `db.execute` requires `rawSql: { reason }` (D-226) |
 | 19 | `job-table-declared` | error | Every relation used through a job's system-scoped `db` (following project-local helper calls) is declared in the definition's `dbTables` — tables and views; a dynamic/unresolvable relation, `db.execute` without `rawSql: true` and an unreadable declaration are errors; a declared-but-unused relation is a warning. Covers all effective jobs, not only patched ones (D-157/D-162) |
 | 20 | `table-class-declared` | error | Every project table in the resulting `db/schema.ts` declares its access class (invariant 4, D-136): `.enableRLS()` + a policy, or an explicit `// system-only` comment on the line above the declaration. RLS with zero policies and an unreadable marker are warnings; framework re-exports are exempt (D-211) |
-| 21 | `get-side-effect-free` | error | A GET (or method-less ALL) route is side-effect free (§8.6): no insert/update/delete/execute on `ctx.db`/`ctx.sudo`/`ctx.system` and no job-queue mutation, following project-local helper calls. A proven write is an error; an opaque/uninspectable handler body is a warning, never a guessed error; pinned exemptions: the SSO GET/ACS write pair (D-120), the email-verification link GET (D-156) and the framework read-only blueprint GETs. Covers all effective GET-like routes (D-212) |
-| 22 | `raw-sql-system-table-write` | error | Literal raw SQL passed to `db.execute` on `ctx.db`/`ctx.sudo`/`ctx.system` does not write a seed-only auth table: `role_permissions`, `roles`, `user_roles`, `sessions` are written only by the release seed and the framework auth paths (invariant 8, D-158/D-204). Conservative verb+table matching (insert/update/delete/DDL); dynamic/interpolated SQL is skipped and SELECT via `sudo` is legitimate; framework seed code is exempt. Covers all effective routes and jobs, not only patched ones (D-214) |
+| 21 | `get-side-effect-free` | error | A GET (or method-less ALL) route is side-effect free (§8.6): no insert/update/delete/execute on `ctx.db`/`ctx.sudo` and no job-queue mutation, following project-local helper calls. A proven write is an error; an opaque/uninspectable handler body is a warning, never a guessed error; pinned exemptions: the SSO GET/ACS write pair (D-120), the email-verification link GET (D-156) and the framework read-only blueprint GETs. Covers all effective GET-like routes (D-212) |
+| 22 | `raw-sql-system-table-write` | error | Literal raw SQL passed to `db.execute` on `ctx.db`/`ctx.sudo` does not write a seed-only auth table: `role_permissions`, `roles`, `user_roles`, `sessions` are written only by the release seed and the framework auth paths (invariant 8, D-158/D-204). Conservative verb+table matching (insert/update/delete/DDL); dynamic/interpolated SQL is skipped and SELECT via `sudo` is legitimate; framework seed code is exempt. Covers all effective routes and jobs, not only patched ones (D-214) |
 | 23 | `reserved-route-prefix` | error | A project route does not shadow a framework-owned path (invariant 6, D-107/D-116/D-120): `/__facilis/**` (manifest, health, dev consoles, telemetry), `/_openapi.json`, `/_facilis/openapi.json`, `/api/auth/sso/**` and `/api/auth/token`. A route file under `server/{routes,api}/__facilis/**` fails on its location; the pinned list is derived from `@facilis.dev/nitro`'s route constants and drift-guarded, while `/api/files/**` and `/api/jobs/**` are the app's own trees (D-215) |
 | 24 | `surface-declared` | error | Every capability in a patched file is declared with a non-empty reason (D-226): a raw route with `defineRawRoute`, a server plugin/middleware/module/task with `defineServerExtension`, `rawSql: { reason }`/`ctx.rawDb({ reason })` for database escapes, and a `// dynamic-code: <reason>` marker for `eval`/`new Function`/computed `import()`. `createDb`/`runAs*`/`ensure*` imports are always errors. A declared site also produces a `SurfaceRequest` for the IDE's confirmation card, never a silent write |
 
@@ -3698,7 +3738,7 @@ in the `data` activity view on the left.
   metadata, never in the route declaration.
 - **Project graph (D-160).** Each view is a `view:<name>` node carrying its invoker/definer mode,
   permission and declared base tables; a route that declares the view in `dbTables` gets a
-  `route-view` edge (elevated inside an audited `ctx.sudo`/`ctx.system`) and the declared base tables
+  `route-view` edge (elevated inside an audited `ctx.sudo`) and the declared base tables
   get `view-base` edges, so "which route uses which view" is visible in the graph. The declaration,
   not the observed AST use, is the source: D-157 makes it verified and enforced at runtime.
 - **Provisioning**: dev boot re-applies `db/views/**` after the PGlite reconcile (a broken view

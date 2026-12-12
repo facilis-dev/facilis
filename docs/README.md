@@ -60,7 +60,7 @@ Start with one of these three, depending on the question:
 | Doc | Role |
 |---|---|
 | [findings/ast-dsl-contract.md](./findings/ast-dsl-contract.md) | Live design reference for the browser analyzer. |
-| [findings/access-escalation.md](./findings/access-escalation.md) | Design record behind views and audited elevation (D-098/D-099). |
+| [findings/access-escalation.md](./findings/access-escalation.md) | Design record behind views and audited elevation (D-098/D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role). |
 | [findings/security-audit.md](./findings/security-audit.md) | Static audit evidence; SEC-10 is still open (D-155). |
 | [findings/prerender-hydration.md](./findings/prerender-hydration.md) | In-VM prerender + hydration spike behind D-202 (issue #80, epic #79). |
 | [findings/dev-boot-reload-stall.md](./findings/dev-boot-reload-stall.md) | Measured boot profile of a data-carrying project reload (issue #36). |

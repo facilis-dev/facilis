@@ -63,10 +63,11 @@ boot never crashes (the framework's contract).
 ## 3. Least privilege: the runtime connects as `facilis_app`
 
 In production the app connects with the **application role** `facilis_app` — `NOSUPERUSER`,
-`NOBYPASSRLS` — not as the database owner. Managed Postgres (Neon, Supabase, RDS) cannot even
-create a `BYPASSRLS` role, so a privileged runtime would not be portable; and with an
-unprivileged connection every query the app makes is RLS-enforced, including the ones written
-by mistake.
+`NOBYPASSRLS` — not as the database owner, and it is the **only** role the runtime uses. With an
+unprivileged connection every query the app makes is RLS-enforced, including the ones written by
+mistake, and the audited elevation needs no second identity: it impersonates a service account
+inside the same transaction (SPEC §8.4.5), so a managed host that cannot create extra roles is a
+supported deployment rather than a degraded one.
 
 `runWithPolicyScope` still does `SET LOCAL ROLE facilis_app` before setting
 `app.tenant_id`/`app.user_id`/`app.roles`. When the session is already that role the
@@ -91,15 +92,14 @@ The grant list is derived from the catalog, so a table an artifact creates stays
 runtime until its RLS is enabled and the post-step runs. It also removes the table default
 privilege, so there is no window in which the table an artifact just created is app-readable.
 
-`ensureSystemRole` creates `facilis_system` (`NOLOGIN NOSUPERUSER BYPASSRLS`) and makes
-`facilis_app` a member of it. `CREATE ROLE … BYPASSRLS` is a superuser operation, so this step
-needs the owner/superuser connection; a managed host that cannot provision such a role (§3) must
-skip it, and the runtime then has no elevation path — `ctx.sudo`/`ctx.system`/`runAsSystem` fail
-closed. The membership is what the `NOINHERIT` note below is about.
+`ensureAppRole` is the whole provisioning: there is no second role, no `BYPASSRLS` and no
+`SET ROLE`. The elevation impersonates a **service account** — a `users` row with
+`is_service = true` and ordinary `user_roles`, seeded by the release artifact (§4, SPEC §8.4.2) —
+by pointing the session GUCs at it inside a savepoint, so it grants exactly what that account's
+roles grant in the policies and never more (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role).
 
-The role is `NOINHERIT` on purpose: it is a member of `facilis_system` only so the runtime can
-`SET ROLE` for the audited sudo (D-099), and membership must not hand the system grants to the
-request identity.
+The role is `NOINHERIT` on purpose: nothing is granted through membership today, and the attribute
+keeps a future `GRANT other_role TO facilis_app` from silently widening the runtime.
 
 Then give the role a login and let the runtime use it:
 

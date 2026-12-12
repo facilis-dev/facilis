@@ -5,18 +5,17 @@ import {
   applyStatements,
   createDb,
   ensureAppRole,
-  ensureSystemRole,
   resetSudoAuditSink,
-  runWithPolicyScope,
   setSudoAuditSink,
   TableAccessError,
   type FacilisDb,
   type PolicyScopedDatabase,
+  type ServiceAccount,
   type SudoAuditEvent,
 } from "@facilis.dev/db";
 
 import type { StoredJob } from "./contracts.ts";
-import { createSystemJobExecutor } from "./executor.ts";
+import { createServiceAccountJobExecutor } from "./executor.ts";
 
 interface TestRunContext {
   readonly jobId: string;
@@ -33,6 +32,18 @@ const documents = pgTable("documents", {
   id: text("id").primaryKey(),
   title: text("title").notNull(),
 });
+
+/** The deployment's jobs identity: an ordinary user row with roles, never a Postgres role. */
+const JOBS_ACCOUNT: ServiceAccount = {
+  userId: "33333333-3333-3333-3333-333333333333",
+  email: "jobs@facilis.invalid",
+  roles: ["admin"],
+  permissions: ["reports:read"],
+};
+
+const IDENTITY_SQL =
+  "select current_user as role, current_setting('app.user_id', true) as user_id, " +
+  "current_setting('app.roles', true) as roles, current_setting('app.sudo_id', true) as sudo_id";
 
 interface DefinitionOptions {
   readonly dbTables?: readonly string[];
@@ -76,7 +87,7 @@ function storedJob(name: string, attempts = 1): StoredJob {
   };
 }
 
-describe("createSystemJobExecutor", () => {
+describe("createServiceAccountJobExecutor", () => {
   let db: FacilisDb;
   let audit: SudoAuditEvent[];
 
@@ -84,12 +95,9 @@ describe("createSystemJobExecutor", () => {
     db = await createDb();
     await applyStatements(db, [
       "CREATE TABLE documents (id text PRIMARY KEY, title text NOT NULL)",
-      // RLS with no policy: facilis_app sees nothing, facilis_system (BYPASSRLS) sees the row.
-      "ALTER TABLE documents ENABLE ROW LEVEL SECURITY",
       "INSERT INTO documents (id, title) VALUES ('doc-1', 'secret')",
     ]);
     await ensureAppRole(db);
-    await ensureSystemRole(db);
   }, 30_000);
 
   afterAll(async () => {
@@ -105,41 +113,48 @@ describe("createSystemJobExecutor", () => {
     setSudoAuditSink((event) => audit.push(event));
   }
 
-  it("sees RLS-hidden rows through the system context and audits the job identity", async () => {
+  it("impersonates the jobs account and audits the job identity", async () => {
     captureAudit();
+    // The connection identity is the one Postgres role; the elevation only points the GUCs
+    // at the service account, so `current_user` must stay unchanged.
+    const before = await db.db.execute("select current_user as role");
     const definition = jobDefinition(
       "read-documents",
-      async ({ db: systemDb }) => {
-        const rows = await systemDb.execute("select id, title from documents order by id");
-        const identity = await systemDb.execute("select current_user as role");
-        return { rows: rows.rows, role: identity.rows[0] };
+      async ({ db: serviceDb }) => {
+        const rows = await serviceDb.execute("select id, title from documents order by id");
+        const identity = await serviceDb.execute(IDENTITY_SQL);
+        return { rows: rows.rows, identity: identity.rows[0] };
       },
       { dbTables: ["documents"], rawSql: true },
     );
 
-    const result = await createSystemJobExecutor(db)({
+    const result = (await createServiceAccountJobExecutor(
+      db,
+      JOBS_ACCOUNT,
+    )({
       definition,
       data: {},
       job: storedJob("read-documents"),
       signal: new AbortController().signal,
-    });
+    })) as {
+      rows: Array<{ id: string; title: string }>;
+      identity: Record<string, unknown>;
+    };
 
-    expect(result).toEqual({
-      rows: [{ id: "doc-1", title: "secret" }],
-      role: { role: "facilis_system" },
+    expect(result.rows).toEqual([{ id: "doc-1", title: "secret" }]);
+    expect(result.identity).toMatchObject({
+      role: before.rows[0]?.["role"],
+      user_id: JOBS_ACCOUNT.userId,
+      roles: JSON.stringify(JOBS_ACCOUNT.roles),
     });
-
-    // The same read as the app role is filtered: the escalation is what makes it visible.
-    const hidden = await runWithPolicyScope(db, {}, async (tx) => {
-      const count = await tx.execute("select count(*)::int as count from documents");
-      return count.rows[0];
-    });
-    expect(hidden).toEqual({ count: 0 });
+    // The audit id is exposed for correlation inside the elevation.
+    expect(result.identity["sudo_id"]).toEqual(expect.any(String));
 
     expect(audit.map((entry) => entry.event)).toEqual(["started", "succeeded"]);
     expect(audit[0]).toMatchObject({
       actor: "system:job:read-documents",
-      roles: [],
+      serviceUserId: JOBS_ACCOUNT.userId,
+      roles: JOBS_ACCOUNT.roles,
       operation: "jobs:read-documents",
       reason: expect.stringContaining('Background job "read-documents" (attempt 1)'),
       tables: ["documents"],
@@ -154,8 +169,8 @@ describe("createSystemJobExecutor", () => {
     const job = storedJob("append-log", 2);
     const definition = jobDefinition(
       "append-log",
-      async ({ db: systemDb, attempt, jobId, signal }) => {
-        await systemDb.execute(
+      async ({ db: serviceDb, attempt, jobId, signal }) => {
+        await serviceDb.execute(
           "insert into documents (id, title) values ('doc-2', 'written') returning id",
         );
         observed.push({ attempt, jobId, sameSignal: signal === aborter.signal });
@@ -165,7 +180,15 @@ describe("createSystemJobExecutor", () => {
     );
 
     await expect(
-      createSystemJobExecutor(db)({ definition, data: {}, job, signal: aborter.signal }),
+      createServiceAccountJobExecutor(
+        db,
+        JOBS_ACCOUNT,
+      )({
+        definition,
+        data: {},
+        job,
+        signal: aborter.signal,
+      }),
     ).resolves.toEqual({ ok: true });
     expect(observed).toEqual([{ attempt: 2, jobId: job.id, sameSignal: true }]);
 
@@ -180,15 +203,20 @@ describe("createSystemJobExecutor", () => {
     captureAudit();
     const definition = jobDefinition(
       "failing",
-      async ({ db: systemDb }) => {
-        await systemDb.execute("insert into documents (id, title) values ('doc-3', 'rolled-back')");
+      async ({ db: serviceDb }) => {
+        await serviceDb.execute(
+          "insert into documents (id, title) values ('doc-3', 'rolled-back')",
+        );
         throw new Error("boom");
       },
       { dbTables: ["documents"], rawSql: true },
     );
 
     await expect(
-      createSystemJobExecutor(db)({
+      createServiceAccountJobExecutor(
+        db,
+        JOBS_ACCOUNT,
+      )({
         definition,
         data: {},
         job: storedJob("failing"),
@@ -210,14 +238,17 @@ describe("createSystemJobExecutor", () => {
     captureAudit();
     const definition = jobDefinition(
       "list-documents",
-      async ({ db: systemDb }) => {
-        const rows = await systemDb.select().from(documents);
+      async ({ db: serviceDb }) => {
+        const rows = await serviceDb.select().from(documents);
         return { count: rows.length };
       },
       { dbTables: ["documents"] },
     );
 
-    const result = await createSystemJobExecutor(db)({
+    const result = await createServiceAccountJobExecutor(
+      db,
+      JOBS_ACCOUNT,
+    )({
       definition,
       data: {},
       job: storedJob("list-documents"),
@@ -235,12 +266,15 @@ describe("createSystemJobExecutor", () => {
 
   it("fails closed on an undeclared relation and audits the stable code, never the name", async () => {
     captureAudit();
-    const definition = jobDefinition("purge", async ({ db: systemDb }) =>
-      systemDb.select().from(documents),
+    const definition = jobDefinition("purge", async ({ db: serviceDb }) =>
+      serviceDb.select().from(documents),
     );
 
     await expect(
-      createSystemJobExecutor(db)({
+      createServiceAccountJobExecutor(
+        db,
+        JOBS_ACCOUNT,
+      )({
         definition,
         data: {},
         job: storedJob("purge"),
@@ -261,12 +295,16 @@ describe("createSystemJobExecutor", () => {
     captureAudit();
     const denied = jobDefinition(
       "count-denied",
-      async ({ db: systemDb }) => systemDb.execute("select count(*)::int as count from documents"),
+      async ({ db: serviceDb }) =>
+        serviceDb.execute("select count(*)::int as count from documents"),
       { dbTables: ["documents"] },
     );
 
     await expect(
-      createSystemJobExecutor(db)({
+      createServiceAccountJobExecutor(
+        db,
+        JOBS_ACCOUNT,
+      )({
         definition: denied,
         data: {},
         job: storedJob("count-denied"),
@@ -278,15 +316,18 @@ describe("createSystemJobExecutor", () => {
     captureAudit();
     const allowed = jobDefinition(
       "count-allowed",
-      async ({ db: systemDb }) => {
-        const result = await systemDb.execute("select count(*)::int as count from documents");
+      async ({ db: serviceDb }) => {
+        const result = await serviceDb.execute("select count(*)::int as count from documents");
         return result.rows[0];
       },
       { dbTables: ["documents"], rawSql: true },
     );
 
     await expect(
-      createSystemJobExecutor(db)({
+      createServiceAccountJobExecutor(
+        db,
+        JOBS_ACCOUNT,
+      )({
         definition: allowed,
         data: {},
         job: storedJob("count-allowed"),
@@ -294,5 +335,29 @@ describe("createSystemJobExecutor", () => {
       }),
     ).resolves.toEqual({ count: expect.any(Number) });
     expect(audit[1]).toMatchObject({ event: "succeeded", observedTables: [] });
+  });
+
+  it("fails every attempt closed when the jobs account was not resolved", async () => {
+    captureAudit();
+    let ran = false;
+    const definition = jobDefinition("no-account", async () => {
+      ran = true;
+      return { ok: true };
+    });
+
+    // The engine stores this message as the job error; the queue keeps running.
+    await expect(
+      createServiceAccountJobExecutor(
+        db,
+        null,
+      )({
+        definition,
+        data: {},
+        job: storedJob("no-account"),
+        signal: new AbortController().signal,
+      }),
+    ).rejects.toThrow("service_account_unavailable");
+    expect(ran).toBe(false);
+    expect(audit).toEqual([]);
   });
 });

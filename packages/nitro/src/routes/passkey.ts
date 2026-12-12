@@ -254,7 +254,7 @@ export default defineAuthorizedHandler(
       config,
       runtime: ctx.runtime,
       db: ctx.db,
-      system: ctx.system,
+      sudo: ctx.sudo,
       log: ctx.log,
     };
     try {
