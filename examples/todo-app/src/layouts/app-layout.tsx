@@ -6,7 +6,7 @@ import { Button } from "../components/ui/button.tsx";
 import { LocaleSwitch } from "../components/locale-switch.tsx";
 import { ThemeToggle } from "../components/theme-toggle.tsx";
 import { rememberedEmail, useSession } from "../lib/session.tsx";
-import { cn } from "../lib/utils.ts";
+import { cn } from "@facilis.dev/frontend";
 
 /**
  * Project-owned A shell: sidebar (brand, workspace nav, identity footer) plus a topbar with

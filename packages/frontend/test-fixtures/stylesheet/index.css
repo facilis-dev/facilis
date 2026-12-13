@@ -1,0 +1,6 @@
+/*
+ * The stylesheet contract's probe (src/styles.test.ts): this directory contains no utility
+ * classes, so every rule in the emitted CSS comes from the package's compiled sources through
+ * the stylesheet's `@source` registration.
+ */
+@import "../../styles.css";

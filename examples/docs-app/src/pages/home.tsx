@@ -1,4 +1,4 @@
-import { ArrowRight, FileText, GitBranch, Zap } from "lucide-react";
+import { ArrowRight, FileText, GitBranch, Zap } from "@facilis.dev/frontend";
 import { Link } from "react-router-dom";
 import { buttonClass } from "../components/ui/button.tsx";
 import { docTree } from "../lib/docs.ts";

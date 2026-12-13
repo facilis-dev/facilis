@@ -1,4 +1,4 @@
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "@facilis.dev/frontend";
 import { t } from "../lib/i18n.tsx";
 import { useTheme } from "../lib/theme.ts";
 import { Button } from "./ui/button.tsx";

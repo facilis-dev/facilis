@@ -76,12 +76,12 @@ or repeats the literal. Everything below follows both halves.
 
 ### 4.2 `styles.css`
 
-```css
-@import "tailwindcss";
-@import "@fontsource-variable/geist";
-@import "@fontsource-variable/geist-mono";
+The Tailwind import, the Geist fonts and the `data-theme` dark variant come from the frontend
+package's stylesheet (D-20261213); the project's own `styles.css` imports it first and keeps its
+`@theme` mapping and both theme blocks.
 
-@custom-variant dark (&:is([data-theme="dark"] *));
+```css
+@import "@facilis.dev/frontend/styles.css";
 
 @theme inline {
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;

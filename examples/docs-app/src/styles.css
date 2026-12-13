@@ -4,11 +4,9 @@
  * variable set and no component names a colour. .doc-prose styles the rendered Markdown/MDX
  * content with the same tokens.
  */
-@import "tailwindcss";
-
-/* lib/theme.ts writes data-theme="light"|"dark" on <html>, so the dark variant keys off that
-   attribute. */
-@custom-variant dark (&:is([data-theme="dark"] *));
+/* The UI stack's Tailwind import, fonts and theme hooks come from the frontend package
+   (D-20261213); the theme below stays project-local. */
+@import "@facilis.dev/frontend/styles.css";
 
 @theme inline {
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;

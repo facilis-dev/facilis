@@ -82,13 +82,19 @@ describe("generated project config", () => {
     expect(devDependencies["@tailwindcss/oxide-wasm32-wasi"]).toBe(tailwindcss);
   });
 
-  it("never ships a UI kit tarball in the generated package.json", () => {
+  it("ships no UI kit, only the frontend dependency surface", () => {
     // Template v2 copies its shadcn-style primitives into src/components/ui, so the kit is
     // neither a dependency nor a vendored tarball: there is nothing to install or fetch.
+    // The UI stack's libraries arrive through @facilis.dev/frontend — dependencies and a
+    // stylesheet, not components (D-20261213) — which is why @base-ui/react is no longer a
+    // direct dependency of the generated project.
     const pkg = parse<PackageJson>("package.json");
     expect(pkg.dependencies["@facilis.dev/ui"]).toBeUndefined();
     expect(JSON.stringify(pkg)).not.toContain("facilis-ui-");
-    expect(Object.keys(pkg.dependencies)).toContain("@base-ui/react");
+    expect(pkg.dependencies["@facilis.dev/frontend"]).toBeDefined();
+    expect(pkg.dependencies["@base-ui/react"]).toBeUndefined();
+    // The components themselves still ship, copied into the project.
+    expect(files["src/components/ui/button.tsx"]).toContain("BaseButton");
   });
 
   it("keeps the VM npm flags and adds no registry for the open profile", () => {

@@ -1,6 +1,5 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, cn } from "@facilis.dev/frontend";
 import { LOCALES, t, useLocale } from "../lib/i18n.tsx";
-import { cn } from "../lib/utils.ts";
 
 const LABELS = { en: "locale.en", it: "locale.it" } as const;
 

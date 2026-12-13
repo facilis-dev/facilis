@@ -1,0 +1,33 @@
+/*
+ * The frontend stack's stylesheet entry (D-20261213): the Tailwind import, the fonts and the
+ * theme hooks every Facilis project shares. A project's own src/styles.css imports this file
+ * first and keeps its theme (the @theme mapping, the palettes, the base layer) project-local.
+ *
+ * `@source` is load-bearing. Tailwind v4 does not scan node_modules, so the classes written in
+ * this package's compiled sources are invisible to a project's build unless this file
+ * registers them. The package's utilities (`toast-surface`) exist only here and in
+ * src/toast.ts: without the registration they silently vanish from the emitted CSS, which is
+ * what src/styles.test.ts checks.
+ */
+@import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+
+@source "./dist";
+
+/*
+ * A project's lib/theme.ts writes data-theme="light"|"dark" on <html>, so the dark variant
+ * keys off that attribute in every template.
+ */
+@custom-variant dark (&:is([data-theme="dark"] *));
+
+/*
+ * The toast surface's role tokens. The copied Toaster applies this class instead of a style
+ * object, so a theme's tokens reach sonner's CSS variables.
+ */
+@utility toast-surface {
+  --normal-bg: var(--popover);
+  --normal-text: var(--popover-foreground);
+  --normal-border: var(--border);
+  --border-radius: var(--radius);
+}

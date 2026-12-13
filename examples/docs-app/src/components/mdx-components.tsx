@@ -1,9 +1,8 @@
-import { Info, TriangleAlert } from "lucide-react";
+import { Info, TriangleAlert, cn } from "@facilis.dev/frontend";
 import type { ReactNode } from "react";
 import { t } from "../lib/i18n.tsx";
 import { slugHeading } from "../lib/markdown.ts";
 import { mdxPlainText, type MdxComponents } from "../lib/mdx.ts";
-import { cn } from "../lib/utils.ts";
 
 /**
  * The component map MDX content renders with (issue #163). Headings carry the same slug

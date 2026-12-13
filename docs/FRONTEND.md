@@ -41,9 +41,8 @@ src/
 │   ├── session.tsx       session provider/hooks + guards
 │   ├── theme.ts          data-theme persistence + hook
 │   ├── i18n.tsx          catalogue boot + locale state + hook
-│   ├── dates.ts          project-level date formatting on top of @facilis.dev/time
-│   └── utils.ts          cn() — clsx + tailwind-merge
-├── styles.css            Tailwind entry: @import "tailwindcss" + @theme + theme blocks
+│   └── dates.ts          project-level date formatting on top of @facilis.dev/time
+├── styles.css            @import "@facilis.dev/frontend/styles.css" + @theme + theme blocks
 └── styles/               optional app-specific layout CSS
 
 ```
@@ -60,8 +59,9 @@ Rules:
   is no separate component package to promote to: customise by editing the file, and build
   app-specific pieces beside it.
 - **Tailwind utilities are the styling API**, with `cn()` for conditional classes and `cva` for
-  variant surfaces (as in `button.tsx`). A component that needs more than that gets a small
-  local wrapper or a `styles.css` rule; there is no second utility layer.
+  variant surfaces (as in `button.tsx`); both come from `@facilis.dev/frontend`, which also carries
+  the primitives (`BaseButton`…), the icons and the toast hooks. A component that needs more than
+  that gets a small local wrapper or a `styles.css` rule; there is no second utility layer.
 - **lib** is framework-free where possible: pure helpers take their inputs (locale, dates,
   storage values) so they are unit-testable without a DOM.
 - Named exports only; kebab-case files; React components PascalCase; files ≤ 300 lines.
@@ -165,8 +165,13 @@ export function resolveTheme(stored: string | null, prefersDark: boolean): Theme
 
 - `localStorage["facilis.theme"]`; `document.documentElement.dataset.theme = theme`.
 - No component knows the values; adding a project theme means another `[data-theme] block`
-  in `styles.css`, not component edits. `@custom-variant dark (&:is([data-theme="dark"] *))`
-  is what makes the `dark:` utilities follow the attribute.
+  in `styles.css`, not component edits. The `@custom-variant dark (&:is([data-theme="dark"] *))`
+  that makes the `dark:` utilities follow the attribute now lives in the package stylesheet, next
+  to the Tailwind import and the Geist fonts; `src/styles.css` starts with
+  `@import "@facilis.dev/frontend/styles.css"` and keeps its own `@theme` mapping and palettes.
+- The package's own utilities (the `toast-surface` role tokens the copied `Toaster` applies)
+  reach the build through that stylesheet's `@source "./dist"`: Tailwind v4 does not scan
+  `node_modules`, so a project file does not redeclare them.
 - Rebranding is editing the variables (direction A's greens, radii and densities are already
   there); deeper changes are Tailwind classes or a copied component.
 - The visual system behind those variables — token set, type scale, motion recipes, page

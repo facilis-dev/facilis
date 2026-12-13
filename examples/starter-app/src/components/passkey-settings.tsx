@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { toast } from "sonner";
+import { toast } from "@facilis.dev/frontend";
 import { t } from "@facilis.dev/core/i18n";
 import { Alert } from "./ui/alert.tsx";
 import { Button } from "./ui/button.tsx";

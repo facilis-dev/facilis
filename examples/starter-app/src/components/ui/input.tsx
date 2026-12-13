@@ -1,5 +1,4 @@
-import { Input as InputPrimitive } from "@base-ui/react/input";
-import { cn } from "../../lib/utils.ts";
+import { BaseInput as InputPrimitive, cn } from "@facilis.dev/frontend";
 
 function Input({ className, type, ...props }: InputPrimitive.Props) {
   return (

@@ -77,11 +77,14 @@ describe("docs template", () => {
     expect(paths.some((path) => path.startsWith("server/"))).toBe(false);
     expect(paths.some((path) => path.startsWith("db/"))).toBe(false);
     expect(paths).not.toContain("facilis.config.ts");
-    // D-202/D-168 amendment: the runtime stays framework-free, but the static template carries
-    // exactly one build-time-only devDependency — the prerender Vite plugin entry.
-    expect(Object.keys(pkg.dependencies).some((name) => name.startsWith("@facilis.dev/"))).toBe(
-      false,
-    );
+    // D-202/D-168 amendment: the runtime stays framework-free (no server, no db, no config),
+    // but the UI stack itself is a framework dependency (D-20261213): the static template
+    // carries the frontend surface and exactly one build-time-only devDependency, the
+    // prerender Vite plugin entry.
+    expect(
+      Object.keys(pkg.dependencies).filter((name) => name.startsWith("@facilis.dev/")),
+    ).toEqual(["@facilis.dev/frontend"]);
+    expect(pkg.dependencies["@facilis.dev/frontend"]).toMatch(/^[0-9]+\.[0-9]+\.[0-9]+$/);
     expect(
       Object.keys(pkg.devDependencies).filter((name) => name.startsWith("@facilis.dev/")),
     ).toEqual(["@facilis.dev/nitro"]);

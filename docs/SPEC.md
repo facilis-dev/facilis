@@ -1,11 +1,18 @@
 # 📘 Facilis — Full Specification
 
-**Version:** 1.57 (The example dependency surface is the framework's install surface, D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface)
+**Version:** 1.58 (The frontend dependency and stylesheet surface, D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface)
 **Status:** Phases 0–4 are complete and verified (headless suites + the browser harness, `pnpm ide:smoke`); Phase 5 is retired (D-131) and Phase 6 (polish + demo) is in progress; Phase 7+ is the post-MVP backlog. The current state is in [`STATUS.md`](./STATUS.md); the phase table is §12.
 **Purpose:** Single source of truth for development
 
 **Changelog:**
 
+- v1.58 — `@facilis.dev/frontend` ships the UI stack's dependency and stylesheet surface
+  (epic #347). The root entry re-exports `cn`/`clsx`/`twMerge`/`cva`, the Base UI parts the
+  templates copy (under a `Base` prefix), the icon surface and the toast hooks; `./styles.css`
+  is the single route to the Tailwind import, the Geist fonts, the `data-theme` dark variant and
+  the `@utility` hooks, and its `@source "./dist"` is what keeps the package's own utilities in
+  the emitted CSS — Tailwind v4 does not scan `node_modules`. The four examples no longer declare
+  any UI library, the `cn()` copy or the font packages; §5.12 and docs/FRONTEND.md §1/§5 follow.
 - v1.57 — The examples' dependency list is the product's install surface
   (D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface, epic #347). A generated project declares only `@facilis.dev/*`,
   `react`, `react-dom` and `vite`, plus a closed exception list — `typescript`, `vitest`,
@@ -1470,6 +1477,33 @@ values are explicit (`null`/unknown entries, never defaults), the DSL is forced 
 `defineAuthorizedHandler`/`defineConfig`/`pgTable`/`api()`/`t()` contract, and the runtime
 wrapper remains the security boundary. Used by the IDE project graph and patch validation, the
 AI validator, and the Nitro manifest/OpenAPI facts. The browser IDE supplies the installed framework declarations it would otherwise lack by inlining `@facilis.dev/auth` and `@facilis.dev/db`'s source at build time (D-130), so re-exported framework tables and their edges reach the graph without a `node_modules` crawl. It also reports `import-cycle` (warning) once per strongly connected component of the project's static import/re-export graph, naming a representative cycle path capped at eight entries; framework and `node_modules` overlays are excluded, and a self-import is a one-node cycle (D-217).
+
+### 5.12 `@facilis.dev/frontend`
+
+The UI stack's **dependency and stylesheet surface** — not a component kit and not a resurrection of
+the v1 `@facilis.dev/ui` (D-096): the components stay copied into the project's
+`src/components/ui` (D-090). A generated project declares this package instead of
+`@base-ui/react`, `clsx`, `tailwind-merge`, `class-variance-authority`, `lucide-react`,
+`sonner`, the Geist fontsource packages and `tailwindcss` (D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface).
+
+Exports:
+
+- Root: `cn` plus `clsx`, `twMerge`, `cva` and their types (`ClassValue`, `VariantProps`); the
+  Base UI parts the templates copy under a `Base` prefix (`BaseButton`, `BaseCheckbox`,
+  `BaseDialog`, `BaseInput`, `BaseSelect`, whose type namespaces carry through — `BaseDialog.Popup.Props`
+  resolves); the icon surface the templates use (`ArrowLeft`…`Zap`, plus the `LucideIcon` type);
+  and the toast hooks (`toast`, `Toaster`, `ToasterProps`, `toastClassNames`).
+- `./styles.css`: the single route to `@import "tailwindcss"` for a project. It also imports the
+  Geist fonts, defines the `data-theme` dark variant (`@custom-variant dark`), the
+  `@utility toast-surface` role-token hook the copied `Toaster` applies, and registers
+  `@source "./dist"`.
+
+`@source` is load-bearing: Tailwind v4 does not scan `node_modules`, so a class written only in this
+package reaches a project's CSS only through that registration. `packages/frontend/src/styles.test.ts`
+builds a fixture and turns red when it breaks or drifts. `react` stays an optional peer, so the project
+keeps the single React instance it declares, and the package owns `tailwindcss`'s exact version (§4.2).
+A project's own `src/styles.css` imports the package entry first and keeps its `@theme` mapping,
+palettes and base layer local.
 
 ## 6. The `/__facilis/manifest` Endpoint
 

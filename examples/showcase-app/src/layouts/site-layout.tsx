@@ -6,7 +6,7 @@ import { SiteNav } from "../components/site-nav.tsx";
 import { ThemeToggle } from "../components/theme-toggle.tsx";
 import { buttonClass } from "../components/ui/button.tsx";
 import { t } from "../lib/i18n.tsx";
-import { cn } from "../lib/utils.ts";
+import { cn } from "@facilis.dev/frontend";
 
 /** The site shell: sticky header with the shared controls, then the routed page and footer. */
 export function SiteLayout() {

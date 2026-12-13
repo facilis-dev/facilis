@@ -1,7 +1,7 @@
 import { NavLink } from "react-router-dom";
 import { docTree, type DocEntry, type DocSection } from "../lib/docs.ts";
 import { t } from "../lib/i18n.tsx";
-import { cn } from "../lib/utils.ts";
+import { cn } from "@facilis.dev/frontend";
 
 /**
  * The sidebar is generated from the content tree (issue #163): directories become

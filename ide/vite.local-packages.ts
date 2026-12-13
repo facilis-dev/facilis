@@ -74,7 +74,9 @@ function packageFiles(pkg: LocalPackage): string[] {
     }
   };
   walk("");
-  for (const extra of ["README.md", "LICENSE"]) {
+  // Files the package root exports next to dist/: a stylesheet entry is referenced by
+  // "./styles.css" in the exports map, so it must travel with the copy (@facilis.dev/frontend).
+  for (const extra of ["README.md", "LICENSE", "styles.css"]) {
     if (fs.existsSync(path.join(pkg.dir, extra))) files.push(extra);
   }
   return files;

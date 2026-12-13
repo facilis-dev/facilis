@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@facilis.dev/frontend";
 import { Link } from "react-router-dom";
 import { CtaBand } from "../components/cta-band.tsx";
 import { FeatureCard } from "../components/feature-card.tsx";

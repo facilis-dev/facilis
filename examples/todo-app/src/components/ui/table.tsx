@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { cn } from "../../lib/utils.ts";
+import { cn } from "@facilis.dev/frontend";
 
 /** The wrapper owns horizontal scroll so a wide table never pushes the page sideways. */
 function Table({ className, ...props }: ComponentProps<"table">) {
