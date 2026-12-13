@@ -46,6 +46,7 @@ function configDefaults(): ConfigFacts {
   return {
     parsed: false,
     source: null,
+    declaredSections: [],
     permissions: [],
     roles: {},
     defaultRole: null,
@@ -247,6 +248,9 @@ export function buildConfigFacts(graph: ModuleGraph): ConfigResult {
   const facts: ConfigFacts = {
     parsed: true,
     source: at,
+    // The declared section names, so a drift check can tell "declares i18n/jobs/workflows"
+    // from "never used the surface".
+    declaredSections: [...root.fields.keys()],
     permissions: auth === null ? [] : stringArrayField(auth, "permissions", [], unknown, authRef),
     roles: auth === null ? {} : rolesField(auth, unknown, authRef),
     defaultRole: auth === null ? null : stringField(auth, "defaultRole", null, unknown, authRef),

@@ -14,15 +14,13 @@ import type { ModuleGraph, ProjectFile } from "../module-graph.ts";
 import { evaluateStatic } from "../static-eval.ts";
 import type { PageFact, PageLink, PagePreview, ScreenFacts } from "../types.ts";
 import { elementName, jsxAttribute, jsxAttributeValue } from "./jsx.ts";
+import { componentFileOf } from "./route-element-files.ts";
 import { buildRouteTable, type RouteEntry } from "./route-table.ts";
 import { buildPagePreview, pageComponentName, type PreviewRoot } from "./screen-preview.ts";
 
 function resolvePage(graph: ModuleGraph, originFile: string, name: string): string | null {
-  const local = name.includes(".") ? name.slice(0, name.indexOf(".")) : name;
-  const binding = graph.resolveBinding(originFile, local);
-  if (binding === null) return null;
-  const file = graph.file(binding.file);
-  return file !== undefined && file.path.startsWith(PROJECT_LAYOUT.client.pages) ? file.path : null;
+  const file = componentFileOf(graph, originFile, name);
+  return file !== null && file.startsWith(PROJECT_LAYOUT.client.pages) ? file : null;
 }
 
 /** First component in a route element that resolves to a file under src/pages/. */

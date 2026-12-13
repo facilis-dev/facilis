@@ -27,6 +27,7 @@ import { buildViewFacts } from "./passes/views.ts";
 import { buildWorkflowFacts } from "./passes/workflows.ts";
 import { buildWorkflowTableFacts } from "./passes/workflow-tables.ts";
 import { buildProjectGraph, type GraphInput } from "./graph.ts";
+import { layoutDriftDiagnostics } from "./passes/layout-drift.ts";
 import { buildGraphDiagnostics } from "./graph-diagnostics.ts";
 import { createModuleGraph, type ModuleGraph } from "./module-graph.ts";
 import type { PathAlias } from "./path-resolver.ts";
@@ -143,6 +144,20 @@ export function analyzeProject(input: AnalyzeInput): Analysis {
       ...workflows.diagnostics,
       ...workflowTables.diagnostics,
       ...surface.diagnostics,
+      // D-20261213 (#349): a moved tree, an unresolved entry or a declared-but-empty set is
+      // an error, so the vacuous green project cannot survive a rename.
+      ...layoutDriftDiagnostics({
+        graph,
+        config: config.facts,
+        // The enriched facts: a route's relations (job enqueues, service calls) are what the
+        // jobs/workflows drift checks read.
+        routes: routeRelations.routes,
+        tables: schema.tables,
+        views: views.views,
+        jobs: jobs.jobs,
+        workflows: workflows.workflows,
+        locales: locales.locales,
+      }),
     ].filter(
       // Framework sources are shipped code: their facts stay, but their lint-style
       // diagnostics are not the project's. Project files start outside node_modules/.
