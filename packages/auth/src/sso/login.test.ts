@@ -45,6 +45,8 @@ const SAML: SamlProviderConfig = {
 
 let db: FacilisDb;
 let system: SystemRunner;
+/** The system account the elevation impersonates; the tightened users policy needs it. */
+let systemUserId: string;
 let privateKey: Awaited<ReturnType<typeof generateKeyPair>>["privateKey"];
 let jwks: ReturnType<typeof createLocalJWKSet>;
 let fetchHandler: (url: string) => FetchResponse;
@@ -118,7 +120,14 @@ async function signIdToken(nonce: string, claims: Record<string, unknown> = {}):
 
 beforeAll(async () => {
   db = await createAuthTestDb();
-  system = (_options, fn) => runWithPolicyScope(db, { tenantId: TENANT_ID }, fn);
+  const [actor] = await db.db
+    .insert(users)
+    .values({ email: "system@facilis.invalid", tenantId: TENANT_ID, isService: true })
+    .returning({ id: users.id });
+  if (actor === undefined) throw new Error("failed to insert the system actor fixture");
+  systemUserId = actor.id;
+  system = (_options, fn) =>
+    runWithPolicyScope(db, { tenantId: TENANT_ID, userId: systemUserId }, fn);
   await db.db.insert(roles).values([{ name: "user" }, { name: "admin" }]);
   const pair = await generateKeyPair("RS256");
   privateKey = pair.privateKey;

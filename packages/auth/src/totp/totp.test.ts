@@ -50,6 +50,9 @@ const ORIGIN = "https://app.example.com";
 let db: FacilisDb;
 let system: TotpDeps["system"];
 let clock: Date;
+/** One signed-in identity per tenant: the tightened users policy needs a non-empty app.user_id. */
+let actorInTenant: string;
+let actorInOtherTenant: string;
 
 function config(overrides: Partial<TotpConfigLike> = {}): TotpConfigLike {
   return { enabled: true, enforcement: "off", ...overrides };
@@ -63,7 +66,11 @@ function scoped<T>(
   fn: (scopedDb: PolicyScopedDatabase) => Promise<T>,
   tenantId = TENANT_ID,
 ): Promise<T> {
-  return runWithPolicyScope(db, { tenantId }, fn);
+  return runWithPolicyScope(
+    db,
+    { tenantId, userId: tenantId === OTHER_TENANT_ID ? actorInOtherTenant : actorInTenant },
+    fn,
+  );
 }
 
 async function insertUser(
@@ -135,7 +142,8 @@ function passkeyDeps(): PasskeyDeps {
 
 beforeAll(async () => {
   db = await createAuthTestDb();
-  system = (_options, fn) => runWithPolicyScope(db, { tenantId: TENANT_ID }, fn);
+  system = (_options, fn) =>
+    runWithPolicyScope(db, { tenantId: TENANT_ID, userId: actorInTenant }, fn);
 });
 
 afterAll(async () => {
@@ -145,6 +153,20 @@ afterAll(async () => {
 beforeEach(async () => {
   clock = new Date("2026-12-11T12:00:00.000Z");
   await db.db.delete(users);
+  // The fixtures the scoped transactions act as. The policy only needs an identity in the
+  // tenant; the real flow's identity is the request user (enrollment) or the system account.
+  const actors = await db.db
+    .insert(users)
+    .values([
+      { email: "system@facilis.invalid", tenantId: TENANT_ID, isService: true },
+      { email: "system+other@facilis.invalid", tenantId: OTHER_TENANT_ID, isService: true },
+    ])
+    .returning({ id: users.id, tenantId: users.tenantId });
+  const own = actors.find((row) => row.tenantId === TENANT_ID);
+  const other = actors.find((row) => row.tenantId === OTHER_TENANT_ID);
+  if (own === undefined || other === undefined) throw new Error("failed to insert actor fixtures");
+  actorInTenant = own.id;
+  actorInOtherTenant = other.id;
 });
 
 describe("enrollment", () => {
@@ -356,9 +378,7 @@ describe("challenge verification", () => {
     const userId = await insertUser(EMAIL, { password: "correct horse" });
     const enrolled = await enroll(userId);
     const login = await passwordLogin(userId);
-    await scoped((scopedDb) =>
-      disableTotp(scopedDb, { userId, password: "correct horse" }),
-    );
+    await scoped((scopedDb) => disableTotp(scopedDb, { userId, password: "correct horse" }));
     const code = await totpCode(enrolled.secret, clock.getTime());
     await expect(
       verifyTotpLogin(deps(), { challengeId: login.challengeId ?? null, code }),
@@ -422,9 +442,7 @@ describe("disabling", () => {
     ).rejects.toMatchObject({ code: "invalid_password" });
     expect(await totpStatus(db.db, userId)).toMatchObject({ enabled: true });
 
-    await scoped((scopedDb) =>
-      disableTotp(scopedDb, { userId, password: "correct horse" }),
-    );
+    await scoped((scopedDb) => disableTotp(scopedDb, { userId, password: "correct horse" }));
     expect(await loadTotpCredential(db.db, userId)).toBeNull();
     const codes = await db.db
       .select({ id: authTotpRecoveryCodes.id })

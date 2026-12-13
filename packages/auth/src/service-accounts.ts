@@ -9,10 +9,9 @@
  * of D-142), so the only way to act as one is an audited `ctx.sudo`.
  */
 
-import { sql } from "drizzle-orm";
-
 import type { PolicyScopedDatabase, ServiceAccount } from "@facilis.dev/db";
 
+import { resolveServiceAccountIdentity } from "./identity-functions.ts";
 import { expandRoles, type AuthConfig } from "./roles.ts";
 
 /**
@@ -33,9 +32,9 @@ export const DEFAULT_SERVICE_ACCOUNT_EMAILS = {
 } as const;
 
 /**
- * What the resolution needs: a transaction that can run SQL. It must be **tenant-scoped**
- * (`runWithPolicyScope`), because production connects as `facilis_app` and the `users` policy
- * answers no rows without `app.tenant_id` (D-040/D-136).
+ * What the resolution needs: a client that can run SQL. The read goes through the definer
+ * surface (`resolveServiceAccountIdentity`), so it works before a request has an identity and
+ * does not need a tenant scope (D-20261212-authentication-reads-are-a-definer-surface).
  */
 export type ServiceAccountReader = Pick<PolicyScopedDatabase, "execute">;
 
@@ -91,19 +90,8 @@ export async function resolveServiceAccount(
   config: AuthConfig,
 ): Promise<ServiceAccount> {
   const canonical = email.trim().toLowerCase();
-  const result = await db.execute(sql`
-    select u.id, u.email, u.is_service, u.tenant_id,
-           coalesce(
-             json_agg(ur.role order by ur.role) filter (where ur.role is not null),
-             '[]'::json
-           ) as roles
-    from users u
-    left join user_roles ur on ur.user_id = u.id
-    where lower(u.email) = ${canonical}
-    group by u.id, u.email, u.is_service, u.tenant_id
-  `);
-  const row = result.rows[0] as Record<string, unknown> | undefined;
-  if (row === undefined) {
+  const identity = await resolveServiceAccountIdentity(db, canonical);
+  if (identity === null) {
     throw new ServiceAccountError(
       "service_account_missing",
       "No user row for the service account " +
@@ -111,13 +99,13 @@ export async function resolveServiceAccount(
         ". Apply the release artifact's seed statements.",
     );
   }
-  if (row["is_service"] !== true) {
+  if (!identity.isService) {
     throw new ServiceAccountError(
       "service_account_not_service",
       "The user " + canonical + " exists but is not a service account (is_service = false).",
     );
   }
-  const roles = readStringArray(row["roles"]);
+  const roles = [...identity.roles];
   if (roles.length === 0) {
     throw new ServiceAccountError(
       "service_account_without_roles",
@@ -125,23 +113,9 @@ export async function resolveServiceAccount(
     );
   }
   return {
-    userId: String(row["id"]),
-    email: String(row["email"]),
+    userId: identity.userId,
+    email: identity.email,
     roles,
     permissions: expandRoles(roles, config),
   };
-}
-
-/** PGlite returns json aggregates as arrays; a wire-text driver may return the JSON text. */
-function readStringArray(value: unknown): string[] {
-  if (Array.isArray(value)) return value.map((entry) => String(entry));
-  if (typeof value === "string") {
-    try {
-      const parsed: unknown = JSON.parse(value);
-      if (Array.isArray(parsed)) return parsed.map((entry) => String(entry));
-    } catch {
-      return [];
-    }
-  }
-  return [];
 }

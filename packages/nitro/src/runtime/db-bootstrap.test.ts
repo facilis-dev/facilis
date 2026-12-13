@@ -1,19 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const resolveServiceAccounts = vi.hoisted(() => vi.fn());
-const runWithPolicyScope = vi.hoisted(() => vi.fn());
 
 vi.mock("#facilis/config", () => ({ projectRoot: "/tmp/facilis-db-bootstrap-test" }));
 vi.mock("#facilis/db-views", () => ({ default: [] }));
 vi.mock("@facilis.dev/auth", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@facilis.dev/auth")>();
   return { ...actual, resolveServiceAccounts };
-});
-// The resolution runs inside a tenant-scoped transaction (production connects as facilis_app),
-// so the boot step is what opens it: the fake hands the resolver a stand-in transaction.
-vi.mock("@facilis.dev/db", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@facilis.dev/db")>();
-  return { ...actual, runWithPolicyScope };
 });
 
 import { defineConfig, type FacilisConfig, type ManifestWarning } from "@facilis.dev/core";
@@ -22,9 +15,10 @@ import type { FacilisDb, ServiceAccount } from "@facilis.dev/db";
 
 import { resolveBootServiceAccounts } from "./db-bootstrap.ts";
 
-const FAKE_DB = { driver: "pglite" } as unknown as FacilisDb;
-const SCOPED_TX = { scoped: true };
-const TENANT = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+// The boot resolver reads through the definer surface, so it takes the root client, not a
+// policy-scoped transaction (D-20261212-authentication-reads-are-a-definer-surface).
+const ROOT_CLIENT = { root: true };
+const FAKE_DB = { driver: "pglite", db: ROOT_CLIENT } as unknown as FacilisDb;
 
 const PROJECT_CONFIG: FacilisConfig = defineConfig({
   auth: { defaultRole: "user", roles: { admin: [], user: [] } },
@@ -45,10 +39,6 @@ const ACCOUNTS: ResolvedServiceAccounts = { system: SYSTEM_ACCOUNT, jobs: JOBS_A
 
 beforeEach(() => {
   resolveServiceAccounts.mockReset();
-  runWithPolicyScope.mockReset();
-  runWithPolicyScope.mockImplementation(
-    (_db: unknown, _scope: unknown, fn: (tx: unknown) => Promise<unknown>) => fn(SCOPED_TX),
-  );
 });
 
 describe("resolveBootServiceAccounts", () => {
@@ -56,18 +46,13 @@ describe("resolveBootServiceAccounts", () => {
     resolveServiceAccounts.mockResolvedValue(ACCOUNTS);
     const warnings: ManifestWarning[] = [];
 
-    await expect(
-      resolveBootServiceAccounts(FAKE_DB, PROJECT_CONFIG, warnings, TENANT),
-    ).resolves.toEqual(ACCOUNTS);
-    // The resolver runs in the tenant scope and sees the normalised auth config,
-    // with both emails defaulted.
-    expect(runWithPolicyScope).toHaveBeenCalledWith(
-      FAKE_DB,
-      { tenantId: TENANT },
-      expect.any(Function),
+    await expect(resolveBootServiceAccounts(FAKE_DB, PROJECT_CONFIG, warnings)).resolves.toEqual(
+      ACCOUNTS,
     );
+    // The resolver runs on the root client through the definer surface and sees the
+    // normalised auth config, with both emails defaulted.
     expect(resolveServiceAccounts).toHaveBeenCalledWith(
-      SCOPED_TX,
+      ROOT_CLIENT,
       expect.objectContaining({
         defaultRole: "user",
         serviceAccounts: { system: "system@facilis.invalid", jobs: "jobs@facilis.invalid" },
@@ -83,9 +68,7 @@ describe("resolveBootServiceAccounts", () => {
     const warnings: ManifestWarning[] = [];
 
     // Never a failed boot: the elevation fails closed, the request keeps serving.
-    await expect(
-      resolveBootServiceAccounts(FAKE_DB, PROJECT_CONFIG, warnings, TENANT),
-    ).resolves.toBeNull();
+    await expect(resolveBootServiceAccounts(FAKE_DB, PROJECT_CONFIG, warnings)).resolves.toBeNull();
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toMatchObject({
       code: "service_account_unavailable",
@@ -98,9 +81,7 @@ describe("resolveBootServiceAccounts", () => {
     resolveServiceAccounts.mockRejectedValue(new Error("connection refused"));
     const warnings: ManifestWarning[] = [];
 
-    await expect(
-      resolveBootServiceAccounts(FAKE_DB, PROJECT_CONFIG, warnings, TENANT),
-    ).resolves.toBeNull();
+    await expect(resolveBootServiceAccounts(FAKE_DB, PROJECT_CONFIG, warnings)).resolves.toBeNull();
     expect(warnings[0]).toMatchObject({
       code: "service_account_unavailable",
       message: expect.stringContaining("connection refused"),

@@ -34,6 +34,15 @@ import { startSsoLogin, completeSsoLogin } from "../runtime/sso.ts";
 import handler from "./sso.ts";
 
 const TENANT_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+// The session insert runs in the audited elevation, so the context must carry the boot
+// service account (D-20261212-authentication-reads-are-a-definer-surface).
+const SYSTEM_ACCOUNT = {
+  userId: "11111111-1111-1111-1111-111111111111",
+  email: "system@facilis.invalid",
+  roles: ["admin"],
+  permissions: [],
+} as const;
+const JOBS_ACCOUNT = { ...SYSTEM_ACCOUNT, userId: "22222222-2222-2222-2222-222222222222" };
 
 const config: FacilisConfig = defineConfig({
   auth: {
@@ -75,7 +84,7 @@ function state(): BootstrapState {
     tasks: null,
     workflows: null,
     storage: null,
-    serviceAccounts: null,
+    serviceAccounts: { system: SYSTEM_ACCOUNT, jobs: JOBS_ACCOUNT },
     logging: NOOP_LOGGING_API,
     loggingConfig: DEFAULT_LOGGING_CONFIG,
   };
@@ -92,7 +101,13 @@ function makeEvent(
     ...(options.body === undefined ? {} : { body: options.body }),
   });
   const event: FacilisRequestEvent = {
-    context: { facilis: { defaultTenantId: TENANT_ID } },
+    context: {
+      facilis: {
+        defaultTenantId: TENANT_ID,
+        // The context middleware normally attaches these; the session elevation needs them.
+        serviceAccounts: { system: SYSTEM_ACCOUNT, jobs: JOBS_ACCOUNT },
+      },
+    },
     req: request,
     res: { headers: resHeaders },
   };

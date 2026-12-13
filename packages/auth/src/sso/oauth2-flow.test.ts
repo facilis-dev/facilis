@@ -35,6 +35,8 @@ const USERINFO = { id: "user-1", email: "oauth2@example.com" };
 
 let db: FacilisDb;
 let system: SystemRunner;
+/** The system account the elevation impersonates; the tightened users policy needs it. */
+let systemUserId: string;
 let calls: { url: string; body?: string; headers?: Record<string, string> }[];
 let status = 200;
 
@@ -84,7 +86,14 @@ async function stateRow(state: string) {
 
 beforeAll(async () => {
   db = await createAuthTestDb();
-  system = (_options, fn) => runWithPolicyScope(db, { tenantId: TENANT_ID }, fn);
+  const [actor] = await db.db
+    .insert(users)
+    .values({ email: "system@facilis.invalid", tenantId: TENANT_ID, isService: true })
+    .returning({ id: users.id });
+  if (actor === undefined) throw new Error("failed to insert the system actor fixture");
+  systemUserId = actor.id;
+  system = (_options, fn) =>
+    runWithPolicyScope(db, { tenantId: TENANT_ID, userId: systemUserId }, fn);
   await db.db.insert(roles).values([{ name: "user" }]);
 });
 

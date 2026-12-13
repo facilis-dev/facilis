@@ -57,15 +57,7 @@ export default defineAuthorizedHandler(
     rateLimit: { maxRequests: 5, windowMs: 60_000 },
     description: "Register a user with the default role.",
   },
-  async (event, { body, db, sudo, log, runtime }) => {
-    // The duplicate/pending check is a read on the anonymous, policy-scoped client so RLS still
-    // decides what this caller may see.
-    const [existing] = await db
-      .select({ id: users.id, emailVerifiedAt: users.emailVerifiedAt })
-      .from(users)
-      .where(eq(users.email, body.email))
-      .limit(1);
-
+  async (event, { body, sudo, log, runtime }) => {
     // Hashing is CPU work and runs for every attempt (duplicate or not), so the response time
     // does not reveal whether the email is already registered.
     const passwordHash = await hashPassword(body.password);
@@ -81,6 +73,14 @@ export default defineAuthorizedHandler(
         tables: ["users", "user_roles"],
       },
       async (elevatedDb): Promise<Registration | null> => {
+        // The duplicate/pending check runs inside the same elevation: the tightened users
+        // policy makes the anonymous read return zero rows
+        // (D-20261212-authentication-reads-are-a-definer-surface).
+        const [existing] = await elevatedDb
+          .select({ id: users.id, emailVerifiedAt: users.emailVerifiedAt })
+          .from(users)
+          .where(eq(users.email, body.email))
+          .limit(1);
         if (existing !== undefined) {
           if (existing.emailVerifiedAt !== null) {
             return { kind: "duplicate", userId: existing.id };

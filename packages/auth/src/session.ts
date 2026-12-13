@@ -2,10 +2,11 @@ import { eq } from "drizzle-orm";
 
 import { runWithPolicyScope, type FacilisDb, type PolicyScopedDatabase } from "@facilis.dev/db";
 
-import { validateApiToken } from "./api-clients.ts";
+import { touchApiToken } from "./api-clients.ts";
 import { randomToken, sha256Hex } from "./crypto.ts";
-import { expandRoles, type AuthConfig } from "./roles.ts";
-import { sessions, userRoles, users, type AuthUser, type SessionRow } from "./tables.ts";
+import { resolveSessionIdentity, resolveTokenIdentity } from "./identity-functions.ts";
+import { expandRoles, type AuthConfig, type AuthContext } from "./roles.ts";
+import { sessions, users, type AuthUser, type SessionRow } from "./tables.ts";
 
 /** Cookie name fixed by contract §4.4; HttpOnly/Path=/SameSite=Lax/Secure-in-prod. The cookie
  * carries the raw 32-byte token; the sessions row stores only its SHA-256 (D-144). */
@@ -51,9 +52,10 @@ export async function createSession(
 /**
  * Joins the session to its user; expired or unknown sessions yield null.
  *
- * Callers pass a policy-scoped client (`runWithPolicyScope`) with app.tenant_id set: users
- * carries tenant RLS, so an unscoped read as the non-superuser facilis_app role cannot see
- * the joined user row at all.
+ * This is the *authenticated* helper: the tightened `users` policy requires `app.user_id`, so
+ * the caller's scope must carry an identity. The request middleware does NOT use it: before a
+ * request has an identity it resolves the session through the definer surface
+ * (`resolveSessionIdentity`, D-20261212-authentication-reads-are-a-definer-surface).
  */
 export async function validateSession(
   db: PolicyScopedDatabase,
@@ -113,13 +115,15 @@ export interface SessionMiddlewareDeps {
 
 /**
  * Builds the `facilis-session` middleware handler. An `Authorization: Bearer` token wins
- * over the session cookie; otherwise it reads the cookie, then validates the session and
- * loads app roles inside ONE deployment-tenant policy scope (`runWithPolicyScope`), expands
- * the roles from config (SPEC §8.4.4) and sets `context.auth` with the auth channel in `via`.
+ * over the session cookie; otherwise it reads the cookie. Both credentials are resolved by
+ * their hash through the definer surface (D-20261212-authentication-reads-are-a-definer-surface),
+ * then expanded from config (SPEC §8.4.4) and attached to `context.auth` with the channel in
+ * `via`; the request wrapper builds the policy scope from that identity.
  *
- * The scope matters: production connects as the non-superuser facilis_app role, so `users`
- * is RLS-filtered and an unscoped read cannot see any user row. Running both queries in the
- * tenant's transaction is what makes sessions work without a privileged client (D-068).
+ * The middleware runs before a request has an identity, so it cannot read the auth tables
+ * under RLS (the tightened `users` policy requires `app.user_id`). The definer functions return
+ * exactly the resolved identity row, never a table: no per-request elevation, no per-request
+ * audit entry (D-20261212-authentication-reads-are-a-definer-surface).
  */
 export function sessionMiddleware(
   deps: SessionMiddlewareDeps,
@@ -129,22 +133,8 @@ export function sessionMiddleware(
     if (bearerToken !== null) {
       // A bearer request never falls back to the cookie: the client chose token auth, so an
       // invalid token is anonymous rather than a browser session. The raw token is only ever
-      // hashed here — it must never be logged or stored (D-099).
-      event.context.auth = await runWithPolicyScope(
-        deps.db,
-        { tenantId: deps.tenantId },
-        async (tx) => {
-          const validated = await validateApiToken(tx, bearerToken);
-          if (validated === null) return null;
-          return {
-            userId: validated.userId,
-            roles: [validated.role],
-            permissions: expandRoles([validated.role], deps.config),
-            sessionHash: validated.tokenHash,
-            via: "bearer" as const,
-          };
-        },
-      );
+      // hashed here — it must never be logged or stored.
+      event.context.auth = await resolveBearerAuth(deps, bearerToken);
       return;
     }
 
@@ -154,34 +144,52 @@ export function sessionMiddleware(
       return;
     }
 
-    const auth = await runWithPolicyScope(deps.db, { tenantId: deps.tenantId }, async (tx) => {
-      const found = await validateSession(tx, sessionId);
-      if (found === null) return null;
-      // The tenant is the deployment's, never the session's (D-040). RLS already hides another
-      // tenant's user row from the lookup; this explicit check keeps the rule even on a
-      // connection where RLS would not apply (defense in depth).
-      if (found.user.tenantId !== deps.tenantId) return null;
+    const sessionHash = await sha256Hex(sessionId);
+    const identity = await resolveSessionIdentity(deps.db.db, sessionHash);
+    // The tenant is the deployment's, never the session's (D-040). The definer read is
+    // tenant-blind by design, so this explicit comparison is the tenant boundary for the
+    // lookup. A service account never validates a cookie session, even a hand-inserted row
+    // (D-142).
+    if (identity === null || identity.isService || identity.tenantId !== deps.tenantId) {
+      event.context.auth = null;
+      return;
+    }
 
-      const roles = await loadUserRoles(tx, found.user.id);
-      return {
-        userId: found.user.id,
-        roles,
-        permissions: expandRoles(roles, deps.config),
-      };
-    });
     // Only a valid session gets a hash: the audit trail correlates requests with a session
-    // without ever storing the cookie value (D-099).
-    event.context.auth =
-      auth === null ? null : { ...auth, sessionHash: await sha256Hex(sessionId), via: "session" };
+    // without ever storing the cookie value.
+    event.context.auth = {
+      userId: identity.userId,
+      roles: identity.roles,
+      permissions: expandRoles(identity.roles, deps.config),
+      sessionHash,
+      via: "session",
+    };
   };
 }
 
-async function loadUserRoles(db: PolicyScopedDatabase, userId: string): Promise<string[]> {
-  const rows = await db
-    .select({ role: userRoles.role })
-    .from(userRoles)
-    .where(eq(userRoles.userId, userId));
-  return rows.map((row) => row.role);
+/** Resolves a Bearer token through the definer surface and stamps its usage. */
+async function resolveBearerAuth(
+  deps: SessionMiddlewareDeps,
+  rawToken: string,
+): Promise<AuthContext | null> {
+  const tokenHash = await sha256Hex(rawToken);
+  const identity = await resolveTokenIdentity(deps.db.db, tokenHash);
+  // Same tenant boundary as the cookie path: the definer read is tenant-blind.
+  if (identity === null || identity.tenantId !== deps.tenantId) return null;
+  // Operator telemetry ("is this client still used?"), never an access log. It runs after the
+  // identity is known because the api_tokens policy inherits the parent user row.
+  await runWithPolicyScope(
+    deps.db,
+    { tenantId: identity.tenantId, userId: identity.userId, roles: identity.roles },
+    (tx) => touchApiToken(tx, tokenHash),
+  );
+  return {
+    userId: identity.userId,
+    roles: identity.roles,
+    permissions: expandRoles(identity.roles, deps.config),
+    sessionHash: tokenHash,
+    via: "bearer",
+  };
 }
 
 /**
