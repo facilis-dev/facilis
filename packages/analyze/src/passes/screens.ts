@@ -8,6 +8,7 @@
  */
 
 import { asNode, nodeArray, unwrapExpression, type AstNode } from "../ast/node.ts";
+import { PROJECT_LAYOUT } from "../layout.ts";
 import { walk } from "../ast/walk.ts";
 import type { ModuleGraph, ProjectFile } from "../module-graph.ts";
 import { evaluateStatic } from "../static-eval.ts";
@@ -21,7 +22,7 @@ function resolvePage(graph: ModuleGraph, originFile: string, name: string): stri
   const binding = graph.resolveBinding(originFile, local);
   if (binding === null) return null;
   const file = graph.file(binding.file);
-  return file !== undefined && file.path.startsWith("src/pages/") ? file.path : null;
+  return file !== undefined && file.path.startsWith(PROJECT_LAYOUT.client.pages) ? file.path : null;
 }
 
 /** First component in a route element that resolves to a file under src/pages/. */
@@ -41,10 +42,10 @@ export function pagePathOfElement(
 }
 
 export function appFileOf(graph: ModuleGraph): ProjectFile | null {
-  const direct = graph.file("src/app.tsx");
+  const direct = graph.file(PROJECT_LAYOUT.client.appFile);
   if (direct !== undefined) return direct;
   for (const file of graph.files.values()) {
-    if (!file.path.startsWith("src/")) continue;
+    if (!file.path.startsWith(PROJECT_LAYOUT.client.tree)) continue;
     if (buildRouteTable(graph, file).length > 0) return file;
   }
   return null;
@@ -52,11 +53,11 @@ export function appFileOf(graph: ModuleGraph): ProjectFile | null {
 
 /** Only page/layout/app components own page links; providers and guards are shared chrome. */
 function isLinkSourceFile(file: string): boolean {
-  if (file.startsWith("src/components/ui/")) return false;
+  if (file.startsWith(PROJECT_LAYOUT.client.componentsUi)) return false;
   return (
-    file.startsWith("src/pages/") ||
-    file.startsWith("src/layouts/") ||
-    file.startsWith("src/components/")
+    file.startsWith(PROJECT_LAYOUT.client.pages) ||
+    file.startsWith(PROJECT_LAYOUT.client.layouts) ||
+    file.startsWith(PROJECT_LAYOUT.client.components)
   );
 }
 

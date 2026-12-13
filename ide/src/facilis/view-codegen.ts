@@ -7,6 +7,8 @@
 // Postgres column types to Drizzle builders is the contract of this file, so the generated
 // schema matches what the query returned.
 
+import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
+
 export interface ViewColumnInput {
   name: string;
   pgType: string;
@@ -185,5 +187,5 @@ export function buildViewSource(input: ViewSourceInput): ViewSource {
     "});",
     "",
   ].join("\n");
-  return { path: "db/views/" + viewSlug(input.name) + ".ts", contents, exportName };
+  return { path: PROJECT_LAYOUT.views.dir + viewSlug(input.name) + ".ts", contents, exportName };
 }

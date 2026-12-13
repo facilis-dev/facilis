@@ -10,24 +10,33 @@
  * build output and the project's own instruction file.
  */
 
+import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
+
 import type { WritePolicy } from "./types.ts";
 
 const SCRIPT_EXTENSIONS = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
 
 /** The project files whose facts the validator treats specially. */
-export const CONFIG_PATH = "facilis.config.ts";
-export const SCHEMA_PATH = "db/schema.ts";
-export const LOCALES_PATH = "locales/en.json";
+export const CONFIG_PATH = PROJECT_LAYOUT.config.file;
+export const SCHEMA_PATH = PROJECT_LAYOUT.schema.entry;
+export const LOCALES_PATH = PROJECT_LAYOUT.locales.dir + "en.json";
 
 /** Roots a `managed` patch may write to (SPEC §9.3 rule 11, D-084). */
-export const ALLOWED_ROOTS = ["server/", "src/", "db/", "lib/", "components/", "locales/"];
+export const ALLOWED_ROOTS = [
+  PROJECT_LAYOUT.server.root,
+  PROJECT_LAYOUT.client.tree,
+  PROJECT_LAYOUT.schema.tree,
+  "lib/",
+  "components/",
+  PROJECT_LAYOUT.locales.dir,
+];
 
 /**
  * The one root file a `managed` patch may touch: rule 16 exists because a new
  * permission/role is declared in facilis.config.ts in the same patch, so a blanket
  * root-file rejection would make the 17-rule contract self-contradictory (D-084).
  */
-export const ALLOWED_ROOT_FILES = new Set(["facilis.config.ts"]);
+export const ALLOWED_ROOT_FILES: ReadonlySet<string> = new Set([PROJECT_LAYOUT.config.file]);
 
 /**
  * Directory segments no `open` patch may write into (D-167). They are the same entries

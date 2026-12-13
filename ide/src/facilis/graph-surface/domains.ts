@@ -7,6 +7,7 @@
 // the inspector can show the rule instead of a bare name.
 // Pure: no React, no IO, so the same graph always produces the same domains.
 
+import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
 import type { ProjectGraphEdge, ProjectGraphNode } from "../graph-types.ts";
 
 /** One domain of the overview: a name and the ids of the nodes that belong to it. */
@@ -85,7 +86,7 @@ function routeAssignment(node: ProjectGraphNode): DomainAssignment {
     if (fromPath !== null)
       return { group: fromPath, reason: "route-path", evidence: node.data.path };
   }
-  const fromFile = segmentUnder(node.sourceFile, "server/routes/");
+  const fromFile = segmentUnder(node.sourceFile, PROJECT_LAYOUT.routes.dirs[0]);
   if (fromFile !== null && fromFile !== "api") {
     return { group: fromFile, reason: "route-file", evidence: node.sourceFile };
   }
@@ -138,7 +139,7 @@ function pageAssignment(
 ): DomainAssignment {
   const called = calledAssignment(node.id, edges, assignments, routePaths);
   if (called !== null) return called;
-  const fromDirectory = segmentUnder(node.sourceFile, "src/pages/");
+  const fromDirectory = segmentUnder(node.sourceFile, PROJECT_LAYOUT.client.pages);
   if (fromDirectory !== null) {
     return { group: fromDirectory, reason: "page-directory", evidence: node.sourceFile };
   }

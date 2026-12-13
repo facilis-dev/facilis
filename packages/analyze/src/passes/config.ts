@@ -9,6 +9,7 @@
 
 import { callArguments, identifierName, unwrapExpression, type AstNode } from "../ast/node.ts";
 import { error } from "../diagnostics.ts";
+import { PROJECT_LAYOUT } from "../layout.ts";
 import { defaultExportDeclaration } from "../module-info.ts";
 import type { ModuleGraph, ProjectFile } from "../module-graph.ts";
 import { sourceRef } from "../source.ts";
@@ -27,7 +28,7 @@ import {
   type StaticObject,
 } from "./static-read.ts";
 
-const CONFIG_FILE = "facilis.config.ts";
+const CONFIG_FILE = PROJECT_LAYOUT.config.file;
 const CORE_SPECIFIER = "@facilis.dev/core";
 // Mirrors packages/core/src/config.ts. The analyzer is browser-safe and must not import the
 // server package, so the defaults are restated here and covered by a test.

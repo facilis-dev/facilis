@@ -5,6 +5,8 @@
 // and enforces the size caps so a pathological project fails with a clear error instead of
 // exhausting browser memory in the wasm parser.
 
+import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
+
 /** Extensions the analyzer can read. JSON carries facilis.config and locale catalogs. */
 export const ANALYSIS_EXTENSIONS: readonly string[] = [
   ".ts",
@@ -19,14 +21,19 @@ export const ANALYSIS_EXTENSIONS: readonly string[] = [
 ];
 
 /** Project subtrees that can contain DSL facts (routes, schema, config, pages, locales). */
-const INCLUDED_TREES: readonly string[] = ["db/", "server/", "src/", "locales/"];
+const INCLUDED_TREES: readonly string[] = [
+  PROJECT_LAYOUT.schema.tree,
+  PROJECT_LAYOUT.server.root,
+  PROJECT_LAYOUT.client.tree,
+  PROJECT_LAYOUT.locales.dir,
+];
 
 /** Root files the analyzer reads even though they sit outside the included trees. */
 const INCLUDED_ROOT_FILES: ReadonlySet<string> = new Set([
-  "facilis.config.ts",
+  PROJECT_LAYOUT.config.file,
   // Static templates declare the prerender allowlist as a vite.config.ts plugin option
   // (D-202 §2, passes/prerender-vite.ts); the analyzer must see the file to read it.
-  "vite.config.ts",
+  PROJECT_LAYOUT.config.vite,
   "package.json",
   "tsconfig.json",
 ]);

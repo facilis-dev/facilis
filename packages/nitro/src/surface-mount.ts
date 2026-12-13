@@ -10,6 +10,7 @@
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { Nitro, NitroEventHandler } from "nitro/types";
 import type { Analysis } from "@facilis.dev/analyze";
+import { PROJECT_LAYOUT, routeDirectoryOf } from "@facilis.dev/analyze/layout";
 
 import { analyzeProjectRoutes } from "./route-metadata.ts";
 
@@ -30,15 +31,10 @@ function projectRelative(rootDir: string, handler: string): string | null {
 }
 
 function allowedProjectFile(rel: string, allowlist: SurfaceAllowlist): boolean {
-  if (rel.startsWith("server/routes/") || rel.startsWith("server/api/")) {
+  if (routeDirectoryOf(rel) !== undefined) {
     return allowlist.routes.has(rel);
   }
-  if (
-    rel.startsWith("server/middleware/") ||
-    rel.startsWith("server/plugins/") ||
-    rel.startsWith("server/modules/") ||
-    rel.startsWith("server/tasks/")
-  ) {
+  if (PROJECT_LAYOUT.surfaces.some((surface) => rel.startsWith(surface.directory))) {
     return allowlist.extensions.has(rel);
   }
   // Any other project file is not a mountable surface: a handler/plugin configured from

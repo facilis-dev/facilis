@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, type Dirent } from "node:fs";
 import { createRequire } from "node:module";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
 import type { Nitro, NitroEventHandler, NitroModule } from "nitro/types";
 
 import {
@@ -37,8 +38,8 @@ const PLUGINS_DIR = new URL("./plugins/", import.meta.url);
 // file paths, so derive the extension from THIS module rather than hardcoding ".ts" —
 // otherwise a dist build registers files that do not exist (dist/routes/manifest.get.ts).
 const RUNTIME_EXT = import.meta.url.endsWith(".ts") ? ".ts" : ".js";
-const APPLICATION_ENTRY = "facilis.config.ts";
-const DB_SCHEMA_ENTRY = join("db", "schema.ts");
+const APPLICATION_ENTRY = PROJECT_LAYOUT.config.file;
+const DB_SCHEMA_ENTRY = PROJECT_LAYOUT.schema.entry;
 const DEV_ENV = "dev";
 
 /**
@@ -111,8 +112,8 @@ function renderDbSchemaModule(rootDir: string): string {
   return `import * as schema from ${JSON.stringify(schemaPath)};\nexport default schema;`;
 }
 
-const DB_VIEWS_ENTRY = join("db", "views.ts");
-const DB_VIEWS_DIR = join("db", "views");
+const DB_VIEWS_ENTRY = PROJECT_LAYOUT.views.entry;
+const DB_VIEWS_DIR = PROJECT_LAYOUT.views.dir;
 
 /**
  * db/views/*.ts (and the single-file db/views.ts form) as one array of namespaces, so the
@@ -135,8 +136,8 @@ function renderDbViewsModule(rootDir: string): string {
   return [...imports, `export default [${list}];`].join("\n");
 }
 
-const JOBS_ENTRY = join("server", "jobs");
-const WORKFLOWS_ENTRY = join("server", "workflows");
+const JOBS_ENTRY = PROJECT_LAYOUT.jobs.dir;
+const WORKFLOWS_ENTRY = PROJECT_LAYOUT.workflows.dir;
 
 /**
  * server/jobs/**\/*.ts as `JobModule` entries (D-107, docs/JOBS.md §5): one default export

@@ -7,6 +7,7 @@
  */
 
 import { asNode, nodeArray, type AstNode } from "../ast/node.ts";
+import { PROJECT_LAYOUT } from "../layout.ts";
 import type { ModuleGraph } from "../module-graph.ts";
 import { defaultExportDeclaration } from "../module-info.ts";
 import { NO_SOURCE_LINES, sourceRef } from "../source.ts";
@@ -151,10 +152,10 @@ export function firstComponentName(graph: ModuleGraph, filePath: string): string
 }
 
 export function canExpand(file: string): boolean {
-  if (file.startsWith("src/components/ui/")) return false;
+  if (file.startsWith(PROJECT_LAYOUT.client.componentsUi)) return false;
   return (
-    file.startsWith("src/pages/") ||
-    file.startsWith("src/layouts/") ||
-    file.startsWith("src/components/")
+    file.startsWith(PROJECT_LAYOUT.client.pages) ||
+    file.startsWith(PROJECT_LAYOUT.client.layouts) ||
+    file.startsWith(PROJECT_LAYOUT.client.components)
   );
 }

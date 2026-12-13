@@ -11,6 +11,7 @@
  */
 
 import { error } from "../diagnostics.ts";
+import { PROJECT_LAYOUT } from "../layout.ts";
 import type { ModuleGraph } from "../module-graph.ts";
 import type { Diagnostic, PageFact, RouteCallFact, RouteFact, UnknownFact } from "../types.ts";
 import type {
@@ -169,7 +170,7 @@ export function buildPrerenderFacts(
   });
 
   // A declared path with no route-table page is unknown, never silently skipped (D-092).
-  const fallbackSource = declaration.source ?? { file: "facilis.config.ts", line: 1 };
+  const fallbackSource = declaration.source ?? { file: PROJECT_LAYOUT.config.file, line: 1 };
   for (const route of declaration.routes) {
     if (matchedDeclared.has(route)) continue;
     facts.push({

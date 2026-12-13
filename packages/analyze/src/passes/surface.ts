@@ -8,6 +8,7 @@
  */
 import { callArguments, identifierName, unwrapExpression, type AstNode } from "../ast/node.ts";
 import { error } from "../diagnostics.ts";
+import { PROJECT_LAYOUT } from "../layout.ts";
 import type { ModuleGraph, ProjectFile } from "../module-graph.ts";
 import type { Diagnostic, FileFacts, RouteFact, UnknownFact } from "../types.ts";
 import type {
@@ -25,12 +26,9 @@ import { isTestFile, refOf, sortedFiles, unknownFact } from "./surface-shared.ts
 
 const CORE_SPECIFIER = "@facilis.dev/core";
 const DB_SPECIFIER = "@facilis.dev/db";
-const EXTENSION_DIRS: ReadonlyArray<[string, ServerExtensionKind]> = [
-  ["server/plugins/", "plugin"],
-  ["server/middleware/", "middleware"],
-  ["server/modules/", "module"],
-  ["server/tasks/", "task"],
-];
+const EXTENSION_DIRS: ReadonlyArray<[string, ServerExtensionKind]> = PROJECT_LAYOUT.surfaces.map(
+  (surface): [string, ServerExtensionKind] => [surface.directory, surface.kind],
+);
 const FORBIDDEN_DB_IMPORTS = /^(?:createDb|runAs[A-Za-z]*|ensure[A-Za-z]*)$/;
 
 function extensionKind(path: string): ServerExtensionKind | null {

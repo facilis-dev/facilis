@@ -7,6 +7,7 @@ import {
   type AstNode,
 } from "../ast/node.ts";
 import { diagnostic } from "../diagnostics.ts";
+import { PROJECT_LAYOUT, projectPathIn } from "../layout.ts";
 import type { ModuleGraph, ProjectFile } from "../module-graph.ts";
 import { sourceRef } from "../source.ts";
 import type { Diagnostic, Severity, SourceRef, UnknownFact } from "../types.ts";
@@ -108,13 +109,13 @@ export function nodeRef(file: ProjectFile, node: AstNode | undefined): SourceRef
 
 /** Schema DSL files live under the project's `db/` directory (root-aware). */
 export function isSchemaFile(graph: ModuleGraph, path: string): boolean {
-  const prefix = graph.root.length === 0 ? "db/" : graph.root + "/db/";
+  const prefix = projectPathIn(graph.root, PROJECT_LAYOUT.schema.tree);
   return path.startsWith(prefix);
 }
 
 /** View declarations live under `db/views/` (SPEC §11.2, D-157). */
 export function isViewFile(graph: ModuleGraph, path: string): boolean {
-  const prefix = graph.root.length === 0 ? "db/views/" : graph.root + "/db/views/";
+  const prefix = projectPathIn(graph.root, PROJECT_LAYOUT.views.dir);
   return path.startsWith(prefix);
 }
 

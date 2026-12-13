@@ -6,6 +6,7 @@
 // through ChatWrites, which owns the git gate, the validator and the turn's undo journal.
 
 import type { Analysis, FilePatch, TableFact } from "@facilis.dev/ai";
+import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
 
 import {
   apply,
@@ -41,9 +42,9 @@ export interface ScaffoldPageInput {
   readonly title?: string | undefined;
 }
 
-const SCHEMA_PATH = "db/schema.ts";
-const APP_PATH = "src/app.tsx";
-const LOCALE_DIR = "locales/";
+const SCHEMA_PATH = PROJECT_LAYOUT.schema.entry;
+const APP_PATH = PROJECT_LAYOUT.client.appFile;
+const LOCALE_DIR = PROJECT_LAYOUT.locales.dir;
 
 function tableLookup(facts: Analysis, name: string): TableFact | undefined {
   return facts.tables.find((table) => table.name === name || table.binding === name);

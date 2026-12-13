@@ -9,6 +9,7 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
 import type { Plugin } from "vite";
 
 /** Virtual input id of the generated entry (resolved by `prerenderEntryPlugin`). */
@@ -31,7 +32,7 @@ export function prerenderEntrySource(options: PrerenderEntryOptions): string {
   // The package ships src (.ts) and dist (.js); pick the sibling extension we run from.
   const extension = import.meta.url.endsWith(".ts") ? ".ts" : ".js";
   const runtimePath = fileURLToPath(new URL(`./prerender-ssr-runtime${extension}`, import.meta.url));
-  const appPath = resolve(options.root, "src/app.tsx");
+  const appPath = resolve(options.root, PROJECT_LAYOUT.client.appFile);
   const providerPath = resolve(options.root, PRERENDER_PROVIDER_PATH);
   const hasProvider = existsSync(providerPath);
   const lines = [

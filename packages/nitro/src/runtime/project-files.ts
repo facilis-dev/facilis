@@ -1,10 +1,11 @@
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import type { LocaleCatalogs, SchemaFileRevisionSource } from "@facilis.dev/core";
+import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
 
 /** SPEC §6.5 hashes db/schema.ts and the modules it imports (transitively). */
-const SCHEMA_ENTRY = "db/schema.ts";
-const LOCALES_DIR = "locales";
+const SCHEMA_ENTRY = PROJECT_LAYOUT.schema.entry;
+const LOCALES_DIR = PROJECT_LAYOUT.locales.dir;
 const MAX_SCHEMA_FILES = 32;
 const MAX_SCHEMA_DEPTH = 8;
 const RELATIVE_IMPORT = /(?:import|export)\s[^;]*?from\s*["'](\.[^"']+)["']/g;

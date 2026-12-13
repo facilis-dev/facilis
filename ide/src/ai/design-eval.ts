@@ -7,6 +7,7 @@
 // so the rubric itself runs in CI.
 
 import type { FilePatch } from "@facilis.dev/ai";
+import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
 import { scanPatchWarnings } from "./patch-warnings";
 
 export interface DesignEvalCase {
@@ -212,7 +213,10 @@ export function scoreDesignAnswer(
   });
 
   const badCopy = entries
-    .filter(({ patch }) => patch.path.startsWith("locales/") && patch.path.endsWith(".json"))
+    .filter(
+      ({ patch }) =>
+        patch.path.startsWith(PROJECT_LAYOUT.locales.dir) && patch.path.endsWith(".json"),
+    )
     .map(({ patch, content }) => ({ path: patch.path, issue: copyViolation(content) }))
     .find((entry) => entry.issue !== null);
   criteria.push({
