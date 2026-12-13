@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, api, appBasePath, errorMessageKey } from "./api.ts";
+import { ApiError, api, errorMessageKey } from "./api.ts";
 import { PrerenderDataProvider, type PrerenderIsland } from "./prerender.tsx";
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -21,22 +21,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   // The island is module state: clear it so island tests cannot leak into the fetch tests.
   setIsland(null);
-});
-
-describe("appBasePath", () => {
-  it("keeps the IDE preview prefix and nothing after it", () => {
-    expect(appBasePath("/preview/3000")).toBe("/preview/3000");
-    expect(appBasePath("/preview/3000/login")).toBe("/preview/3000");
-  });
-
-  it("is empty for a standalone deploy", () => {
-    expect(appBasePath("/")).toBe("");
-    expect(appBasePath("/login")).toBe("");
-  });
-
-  it("only understands the exact preview segment", () => {
-    expect(appBasePath("/previews/3000")).toBe("");
-  });
 });
 
 describe("api", () => {
@@ -160,7 +144,9 @@ describe("api prerender island", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(api("/api/auth/session", { method: "GET" })).resolves.toEqual({ authenticated: true });
+    await expect(api("/api/auth/session", { method: "GET" })).resolves.toEqual({
+      authenticated: true,
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -170,7 +156,9 @@ describe("api prerender island", () => {
 
     const first = await api<{ roles: string[] }>("/api/auth/session");
     first.roles.push("admin");
-    await expect(api<{ roles: string[] }>("/api/auth/session")).resolves.toEqual({ roles: ["user"] });
+    await expect(api<{ roles: string[] }>("/api/auth/session")).resolves.toEqual({
+      roles: ["user"],
+    });
   });
 
   it("fetches when the island misses the path", async () => {

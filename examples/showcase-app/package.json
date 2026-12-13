@@ -13,10 +13,10 @@
     "lint": "oxlint src"
   },
   "dependencies": {
+    "@facilis.dev/app": "workspace:*",
     "@facilis.dev/frontend": "workspace:*",
     "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "react-router-dom": "7.18.5"
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@facilis.dev/nitro": "workspace:*",

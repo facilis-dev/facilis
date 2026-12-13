@@ -1,4 +1,4 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation } from "@facilis.dev/app";
 import { DocPager } from "../components/doc-pager.tsx";
 import { DocProse } from "../components/doc-prose.tsx";
 import { DocToc } from "../components/doc-toc.tsx";

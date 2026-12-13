@@ -1,4 +1,4 @@
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes } from "@facilis.dev/app";
 import { DocsLayout } from "./layouts/docs-layout.tsx";
 import { useLocale } from "./lib/i18n.tsx";
 import { CatchAllPage } from "./pages/catch-all.tsx";

@@ -1,12 +1,14 @@
 /**
  * The IDE preview base-path rule (D-237, issue #239).
  *
- * In the IDE a project is served under `/preview/<port>/`; standalone it is at `/`. The
- * template's `api()` helper compensates with `appBasePath()`, but every call site that writes
+ * In the IDE a project is served under `/preview/<port>/`; standalone it is at `/`. The app
+ * shell's `appBasePath()` (`@facilis.dev/app`) compensates, but every call site that writes
  * the production path — `fetch("/api/todos")`, an XHR, a third-party SDK — resolves against
  * the IDE origin and leaves the preview. This module is the one pure rule: the injected
  * client (`preview-base-client.ts`) embeds `PREVIEW_BASE_PATH_PATTERN` and mirrors the
  * decision, and `preview-base-client.test.ts` pins both implementations to the same table.
+ * The app shell implements the same numeric-port rule; the two are asserted against the same
+ * table so a project's basename, its fetches and this shim never disagree.
  */
 
 /** Regex source for the preview base: `/preview/<port>`, the port numeric (the IDE frame URL). */

@@ -14,7 +14,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "@facilis.dev/app";
 import { t } from "@facilis.dev/core/i18n";
 import { Spinner } from "../components/ui/spinner.tsx";
 import { api } from "./api.ts";

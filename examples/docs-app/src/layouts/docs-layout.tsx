@@ -1,4 +1,4 @@
-import { Link, Outlet } from "react-router-dom";
+import { Link, Outlet } from "@facilis.dev/app";
 import { DocsSidebar } from "../components/docs-sidebar.tsx";
 import { LocaleSwitch } from "../components/locale-switch.tsx";
 import { Logo } from "../components/logo.tsx";

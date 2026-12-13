@@ -1,5 +1,5 @@
 import { ArrowRight, FileText, GitBranch, Zap } from "@facilis.dev/frontend";
-import { Link } from "react-router-dom";
+import { Link } from "@facilis.dev/app";
 import { buttonClass } from "../components/ui/button.tsx";
 import { docTree } from "../lib/docs.ts";
 import { t } from "../lib/i18n.tsx";

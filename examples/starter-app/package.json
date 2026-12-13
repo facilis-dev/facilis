@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "0.5.11",
+    "@facilis.dev/app": "workspace:*",
     "@facilis.dev/auth": "workspace:*",
     "@facilis.dev/core": "workspace:*",
     "@facilis.dev/db": "workspace:*",
@@ -24,7 +25,6 @@
     "nitro": "3.0.260903-beta",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-router-dom": "7.18.5",
     "zod": "4.6.7"
   },
   "devDependencies": {

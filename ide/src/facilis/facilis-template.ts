@@ -37,6 +37,7 @@ export type { FacilisManifest, TemplateAsset } from "./template-types";
  */
 export const TEMPLATE_PACKAGES = [
   "analyze",
+  "app",
   "auth",
   "core",
   "db",

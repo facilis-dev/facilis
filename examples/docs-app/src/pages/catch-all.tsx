@@ -1,4 +1,4 @@
-import { useLocation } from "react-router-dom";
+import { useLocation } from "@facilis.dev/app";
 import { docByRoute } from "../lib/docs.ts";
 import { DocPage } from "./doc.tsx";
 import { NotFoundPage } from "./not-found.tsx";

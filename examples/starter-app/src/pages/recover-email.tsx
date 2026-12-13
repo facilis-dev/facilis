@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "@facilis.dev/app";
 import { t } from "@facilis.dev/core/i18n";
 import { Alert } from "../components/ui/alert.tsx";
 import { AuthShell } from "../components/ui/auth-shell.tsx";

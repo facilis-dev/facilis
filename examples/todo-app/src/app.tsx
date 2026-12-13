@@ -1,5 +1,5 @@
 import { RumErrorBoundary } from "@facilis.dev/rum/react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "@facilis.dev/app";
 import { Toaster } from "./components/ui/sonner.tsx";
 import { AppLayout } from "./layouts/app-layout.tsx";
 import { AuthLayout } from "./layouts/auth-layout.tsx";

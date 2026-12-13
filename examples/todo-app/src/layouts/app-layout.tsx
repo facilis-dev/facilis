@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet } from "@facilis.dev/app";
 import { t } from "@facilis.dev/core/i18n";
 import { IconList, IconLogOut } from "../components/icons.tsx";
 import { Avatar } from "../components/ui/avatar.tsx";

@@ -1,5 +1,5 @@
 import { ArrowRight } from "@facilis.dev/frontend";
-import { Link } from "react-router-dom";
+import { Link } from "@facilis.dev/app";
 import { CtaBand } from "../components/cta-band.tsx";
 import { FeatureCard } from "../components/feature-card.tsx";
 import { ProjectCard } from "../components/project-card.tsx";

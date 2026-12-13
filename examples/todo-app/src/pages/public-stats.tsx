@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "@facilis.dev/app";
 import { t } from "@facilis.dev/core/i18n";
 import { api } from "../lib/api.ts";
 import { usePrerenderData } from "../lib/prerender.tsx";
@@ -66,10 +66,7 @@ export function PublicStatsPage() {
         >
           {t("publicStats.back")}
         </Link>
-        <Link
-          className="rounded-lg border border-border px-4 py-2 text-sm font-medium"
-          to="/login"
-        >
+        <Link className="rounded-lg border border-border px-4 py-2 text-sm font-medium" to="/login">
           {t("publicStats.login")}
         </Link>
       </nav>

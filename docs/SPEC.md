@@ -1,11 +1,21 @@
 # 📘 Facilis — Full Specification
 
-**Version:** 1.59 (The Vite preset, D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface)
+**Version:** 1.60 (The app shell package, D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface)
 **Status:** Phases 0–4 are complete and verified (headless suites + the browser harness, `pnpm ide:smoke`); Phase 5 is retired (D-131) and Phase 6 (polish + demo) is in progress; Phase 7+ is the post-MVP backlog. The current state is in [`STATUS.md`](./STATUS.md); the phase table is §12.
 **Purpose:** Single source of truth for development
 
 **Changelog:**
 
+- v1.60 — `@facilis.dev/app` is the app shell (epic #347): the router re-export and the one
+  `appBasePath()` implementation. The root entry re-exports `react-router-dom` v7's declarative
+  surface verbatim (`BrowserRouter`, `Routes`, `Route`, `Navigate`, `Outlet`, `Link`, `NavLink`,
+  `StaticRouter`, the location/navigate/param hooks and their types) — the same bindings, so
+  context, navigation and hydration are unchanged — and owns the `/preview/<port>` helper the
+  four examples had copied. A project imports it and no longer declares the router; `react` and
+  `react-dom` stay optional peers, `react-router-dom` an exact pinned dependency. The analyzer
+  classifies `@facilis.dev/app` as the router wherever it classified `react-router-dom` (route
+  table, screens, render guards), so a generated project keeps its graph facts. §4.2, §5.14 and
+  docs/FRONTEND.md §2 follow.
 - v1.59 — `@facilis.dev/vite` is the Vite preset (epic #347): one plugin in `vite.config.ts`.
   `facilis()` composes the Tailwind v4 layer, the framework's Nitro mount and React; `staticApp()`
   in `@facilis.dev/vite/static` does the same without the Nitro mount and composes the project's
@@ -1545,6 +1555,35 @@ package is a **build** dependency of a generated project — the example declare
 `devDependencies` and the IDE copies it into the generated manifest with the package's own
 exact released version (§4.2). The preset and `@facilis.dev/frontend` must agree on the
 `tailwindcss` version; the IDE build refuses to compile a template when they disagree (§4.2).
+
+### 5.14 `@facilis.dev/app`
+
+The **app shell**: the router a project imports instead of declaring `react-router-dom`
+(D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface). The root entry is a
+re-export, never a wrapper — the declarative surface the contract exposes, from the one copy the
+package owns.
+
+Exports:
+
+- Router, verbatim from `react-router-dom` v7 in declarative mode: `BrowserRouter`, `Routes`,
+  `Route`, `Navigate`, `Outlet`, `Link`, `NavLink`, `StaticRouter`, `useLocation`,
+  `useNavigate`, `useParams`, `useSearchParams` (plus `useHref`, `useMatch`,
+  `useResolvedPath`) and the `Location`/`NavigateFunction`/`NavigateOptions`/`Params`/
+  `Path`/`To` types. The data-router API (`createBrowserRouter`, `RouterProvider`) stays out:
+  the contract is one explicit route table in `app.tsx` (docs/FRONTEND.md §2), never a second
+  routing model.
+- `appBasePath(pathname?)`: `"/preview/<port>"` inside the IDE preview, `""` elsewhere, derived
+  from the pathname with a numeric port only — the rule the dev shim applies too (D-237). The
+  router's `basename` and the project's fetch wrapper read the same value.
+
+`react` and `react-dom` are optional peers (`^18 || ^19`): a Facilis package never pulls a
+React runtime into a project, and the project keeps the single instance it declares.
+`react-router-dom` is an exact pinned dependency of this package, so the install tree carries one
+router; a router major is a breaking change of `@facilis.dev/app` — for a 0.x package, a minor
+bump — never a patch. The analyzer classifies the specifier as the router wherever it classifies
+`react-router-dom` (`packages/analyze/src/router-specifiers.ts`), so route-table, screen and
+render-guard facts are identical through either entry point, and a project that still imports the
+bare package keeps working.
 
 ## 6. The `/__facilis/manifest` Endpoint
 

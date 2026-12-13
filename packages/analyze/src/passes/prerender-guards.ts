@@ -10,17 +10,18 @@
 import type { AstNode } from "../ast/node.ts";
 import { walk } from "../ast/walk.ts";
 import type { ModuleGraph, ProjectFile } from "../module-graph.ts";
+import { isRouterSpecifier } from "../router-specifiers.ts";
 import { elementName } from "./jsx.ts";
 import type { RouteEntry } from "./route-table.ts";
 
 /** The framework's session-dependent guards (docs/FRONTEND.md); both make a page private. */
 const GUARD_NAMES: ReadonlySet<string> = new Set(["RequireAuth", "PublicOnly"]);
 
-/** Local names bound to react-router-dom's Navigate (a redirect, not a page). */
+/** Local names bound to the router's Navigate (a redirect, not a page). */
 export function navigateLocals(file: ProjectFile): ReadonlySet<string> {
   const names = new Set<string>();
   for (const entry of file.module.imports) {
-    if (entry.specifier === "react-router-dom" && entry.imported === "Navigate") {
+    if (isRouterSpecifier(entry.specifier) && entry.imported === "Navigate") {
       names.add(entry.local);
     }
   }

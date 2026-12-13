@@ -180,6 +180,18 @@ export function App() {
     expect(factOf(analysisOf(files), "/").eligible).toBe(true);
   });
 
+  it("marks a Navigate imported from @facilis.dev/app as a redirect too", () => {
+    // The router re-export (#356): a project of the post-epic shape imports the same Navigate
+    // from the package, so the pass must classify it identically.
+    const files = {
+      ...FILES,
+      "src/app.tsx": APP.split("react-router-dom").join("@facilis.dev/app"),
+    };
+    const fact = factOf(analysisOf(files), "/old");
+    expect(fact.reasons).toContainEqual({ reason: "redirect" });
+    expect(fact.eligible).toBe(false);
+  });
+
   it("marks a Navigate redirect entry as redirect, not a page", () => {
     const fact = factOf(analysisOf(), "/old");
     expect(fact.reasons).toContainEqual({ reason: "redirect" });

@@ -65,8 +65,10 @@ describe("showcase template", () => {
     // the prerender pass it composes (D-20261213).
     expect(
       Object.keys(pkg.dependencies).filter((name) => name.startsWith("@facilis.dev/")),
-    ).toEqual(["@facilis.dev/frontend"]);
-    expect(pkg.dependencies["@facilis.dev/frontend"]).toMatch(/^[0-9]+\.[0-9]+\.[0-9]+$/);
+    ).toEqual(["@facilis.dev/app", "@facilis.dev/frontend"]);
+    for (const name of ["@facilis.dev/app", "@facilis.dev/frontend"]) {
+      expect(pkg.dependencies[name]).toMatch(/^[0-9]+\.[0-9]+\.[0-9]+$/);
+    }
     expect(
       Object.keys(pkg.devDependencies).filter((name) => name.startsWith("@facilis.dev/")),
     ).toEqual(["@facilis.dev/nitro", "@facilis.dev/vite"]);

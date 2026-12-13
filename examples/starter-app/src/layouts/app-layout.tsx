@@ -1,4 +1,4 @@
-import { Link, Outlet } from "react-router-dom";
+import { Link, Outlet } from "@facilis.dev/app";
 import { t } from "@facilis.dev/core/i18n";
 import { IconLogOut } from "../components/icons.tsx";
 import { Button } from "../components/ui/button.tsx";

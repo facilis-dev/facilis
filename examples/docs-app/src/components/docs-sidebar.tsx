@@ -1,4 +1,4 @@
-import { NavLink } from "react-router-dom";
+import { NavLink } from "@facilis.dev/app";
 import { docTree, type DocEntry, type DocSection } from "../lib/docs.ts";
 import { t } from "../lib/i18n.tsx";
 import { cn } from "@facilis.dev/frontend";

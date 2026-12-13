@@ -3,12 +3,14 @@
  *
  * The generated frontend contract keeps routing in one file with no file-based magic
  * (docs/FRONTEND.md §2), so the table can be read statically. Only <Route>/<Routes> imported
- * from react-router-dom count; a local component with the same name is not routing.
+ * from the router — react-router-dom, or @facilis.dev/app which re-exports it — count; a
+ * local component with the same name is not routing.
  */
 
 import { asNode, type AstNode } from "../ast/node.ts";
 import { walk } from "../ast/walk.ts";
 import type { ModuleGraph, ProjectFile } from "../module-graph.ts";
+import { isRouterSpecifier } from "../router-specifiers.ts";
 import { sourceRef } from "../source.ts";
 import { evaluateStatic } from "../static-eval.ts";
 import type { SourceRef } from "../types.ts";
@@ -54,7 +56,7 @@ function stringAttribute(
 function importedLocals(file: ProjectFile, imported: "Routes" | "Route"): ReadonlySet<string> {
   const names = new Set<string>();
   for (const entry of file.module.imports) {
-    if (entry.specifier !== "react-router-dom") continue;
+    if (!isRouterSpecifier(entry.specifier)) continue;
     if ((entry.imported ?? "default") !== imported) continue;
     names.add(entry.local);
   }

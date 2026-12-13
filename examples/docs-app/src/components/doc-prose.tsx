@@ -1,5 +1,5 @@
 import type { MouseEvent, ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@facilis.dev/app";
 
 /**
  * The rendered-content wrapper. Markdown arrives as an HTML string, MDX as a component

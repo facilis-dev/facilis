@@ -59,7 +59,10 @@ describe("example project source", () => {
     expect(pkg.dependencies["@facilis.dev/ui"]).toBeUndefined();
     expect(pkg.dependencies["@facilis.dev/frontend"]).toBe("workspace:*");
     expect(pkg.dependencies["@base-ui/react"]).toBeUndefined();
-    expect(pkg.dependencies["react-router-dom"]).toBeTruthy();
+    // The router is the framework's too: the project imports @facilis.dev/app, and the bare
+    // package would give a pnpm install a second instance (D-20261213 §2/§3).
+    expect(pkg.dependencies["@facilis.dev/app"]).toBe("workspace:*");
+    expect(pkg.dependencies["react-router-dom"]).toBeUndefined();
   });
 });
 

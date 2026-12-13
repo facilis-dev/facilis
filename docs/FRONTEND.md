@@ -68,8 +68,12 @@ Rules:
 
 ## 2. Routing
 
-`react-router-dom` v7 in declarative mode. The route table lives in `app.tsx`; no
-file-based magic, so the generated code is explicit and the AI can edit one obvious place.
+The router surface comes from `@facilis.dev/app` — a re-export of `react-router-dom` v7 in
+declarative mode, owned by the framework so the project declares no router of its own
+(D-20261213). Same functions, same components, one copy: `BrowserRouter`, `Routes`, `Route`,
+`Navigate`, `Outlet`, `Link`, `NavLink` and the `useLocation`/`useNavigate`/`useParams`/
+`useSearchParams` hooks. The route table lives in `app.tsx`; no file-based magic, so the
+generated code is explicit and the AI can edit one obvious place.
 
 ```tsx
 <Routes>
@@ -86,12 +90,15 @@ file-based magic, so the generated code is explicit and the AI can edit one obvi
 **Preview base path.** In the IDE the app is served under `/preview/<port>/`; standalone it
 is at `/`. `main.tsx` mounts `<BrowserRouter basename={appBasePath()}>`, and `lib/api.ts`
 uses the same prefix for fetches, so links, reloads and API calls work both in the IDE
-preview and in a normal deploy:
+preview and in a normal deploy. One implementation, exported by the app shell:
 
 ```ts
-// lib/api.ts
+// @facilis.dev/app
 export function appBasePath(pathname?: string): string; // "/preview/3000" or ""
 ```
+
+Only a numeric port is a mounting prefix — `/preview/abc` is a project route — which is the
+rule the dev shim applies to raw call sites as well (D-237).
 
 The dev server also repairs raw call sites: `@facilis.dev/nitro` injects a serve-only shim that
 prefixes same-origin root-relative `fetch`, XHR and `EventSource` URLs with the same rule

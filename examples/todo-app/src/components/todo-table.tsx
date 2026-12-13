@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "@facilis.dev/app";
 import { t } from "@facilis.dev/core/i18n";
 import { formatDueDate, isOverdue, localTimeZone } from "../lib/dates.ts";
 import { useLocale } from "../lib/i18n.tsx";
