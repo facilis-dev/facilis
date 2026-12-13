@@ -19,18 +19,16 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
+  // Every TypeScript file on the node side of the app: the root Vite configs and plugins, the
+  // proxy handlers, the build scripts and the tests that drive them (issue #352). A new file in
+  // any of these trees is typechecked without editing this list; `src` belongs to
+  // tsconfig.app.json, which the DOM lib and the React JSX settings need.
   "include": [
-    "vite.config.ts",
-    "vitest.config.ts",
-    "vite.deployment.ts",
-    "vite.git-proxy.ts",
-    "vite.egress-proxy.ts",
+    "*.ts",
+    "build/**/*.ts",
     "functions/**/*.ts",
     "git-proxy/**/*.mts",
     "egress-proxy/**/*.mts",
-    "build/package-minimums.test.ts",
-    "test/pwa-manifest.test.ts",
-    "test/git-proxy.test.ts",
-    "test/egress-proxy.test.ts"
+    "test/**/*.ts"
   ]
 }

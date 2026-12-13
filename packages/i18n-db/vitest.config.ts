@@ -4,7 +4,8 @@ import { defineConfig } from "vitest/config";
 // deterministic and avoid several wasm boots competing for the same CPU.
 export default defineConfig({
   test: {
-    include: ["src/**/*.test.ts"],
+    // Every test the package owns, wherever the file lives (issue #352).
+    include: ["**/*.test.ts", "**/*.test.tsx"],
     environment: "node",
     fileParallelism: false,
     testTimeout: 20_000,

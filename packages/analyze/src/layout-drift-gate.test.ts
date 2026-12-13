@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { shippedAppDirectories } from "../test-fixtures/apps.ts";
 import { analyzeProject } from "./analyze.ts";
 import { loadProjectFiles } from "./fs.ts";
 import { createOxcParser } from "./node.ts";
@@ -40,13 +41,6 @@ function driftOf(files: ReadonlyMap<string, string>): Diagnostic[] {
   );
 }
 
-function shippedApps(): string[] {
-  return readdirSync(join(REPO_ROOT, "examples"), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => join(REPO_ROOT, "examples", entry.name))
-    .toSorted((left, right) => left.localeCompare(right));
-}
-
 function moved(files: ReadonlyMap<string, string>, from: string, to: string): Map<string, string> {
   return new Map(
     [...files].map(([path, source]) => [
@@ -71,7 +65,7 @@ function config(sections = ""): string {
 
 describe("layout-drift gate (D-20261213)", () => {
   it("reports the shipped apps as drift-free", () => {
-    const apps = shippedApps();
+    const apps = shippedAppDirectories(REPO_ROOT);
     expect(apps.length, "no app under examples/").toBeGreaterThan(0);
     const findings: string[] = [];
     for (const app of apps) {

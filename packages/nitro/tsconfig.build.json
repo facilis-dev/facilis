@@ -1,8 +1,17 @@
 {
   "extends": "./tsconfig.json",
-  "//": "The PGlite test harness is test-only, like @facilis.dev/auth's test-support.ts: it must not ship in dist.",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "declaration": true,
+    "declarationMap": false,
+    "sourceMap": false
+  },
+  // The PGlite test harness is test-only, like @facilis.dev/auth's test-support.ts: it must not ship in dist.
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
   "exclude": [
     "src/**/*.test.ts",
+    "src/**/*.test.tsx",
     "src/runtime/jobs/db-store-test-harness.ts",
     "src/route-metadata-test-harness.ts"
   ]

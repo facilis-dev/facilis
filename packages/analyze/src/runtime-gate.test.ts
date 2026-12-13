@@ -8,12 +8,13 @@
  */
 
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { KNOWN_RUNTIME_KEYS } from "@facilis.dev/core";
 
+import { appsWithSurface } from "../test-fixtures/apps.ts";
 import { analyzeProject } from "./analyze.ts";
 import { loadProjectFiles } from "./fs.ts";
 import { createOxcParser } from "./node.ts";
@@ -60,7 +61,9 @@ function addVmNitro(config: string): string {
 }
 
 describe("runtime requirements gate (D-224)", () => {
-  for (const name of ["starter-app", "todo-app"]) {
+  // The apps that ship a facilis.config.ts, from the registry: a rename fails instead of
+  // silently shrinking the gate (issue #352).
+  for (const name of appsWithSurface(REPO_ROOT, "config").map((app) => basename(app))) {
     it("declares every required runtime key in examples/" + name, () => {
       const diagnostics = analysisFor(name).diagnostics.filter((entry) =>
         entry.code.startsWith("runtime-key-"),

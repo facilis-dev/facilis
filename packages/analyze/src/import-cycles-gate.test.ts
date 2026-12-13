@@ -6,10 +6,11 @@
  */
 
 import { readdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { shippedAppDirectories } from "../test-fixtures/apps.ts";
 import { analyzeProject } from "./analyze.ts";
 import { loadProjectFiles } from "./fs.ts";
 import { createModuleGraph } from "./module-graph.ts";
@@ -35,13 +36,6 @@ const REPO_ROOT = repositoryRoot();
 function fixtureDiagnostics(files: Record<string, string>) {
   const graph = createModuleGraph({ files: new Map(Object.entries(files)), parser: PARSER });
   return importCycleDiagnostics(graph, buildFileFacts(graph));
-}
-
-function shippedApps(): string[] {
-  return readdirSync(join(REPO_ROOT, "examples"), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => join(REPO_ROOT, "examples", entry.name))
-    .toSorted((left, right) => left.localeCompare(right));
 }
 
 describe("import-cycle gate (D-217)", () => {
@@ -79,7 +73,7 @@ describe("import-cycle gate (D-217)", () => {
   });
 
   it("reports the shipped examples' cycles as warnings only", () => {
-    const apps = shippedApps();
+    const apps = shippedAppDirectories(REPO_ROOT);
     expect(apps.length, "no app under examples/").toBeGreaterThan(0);
     const findings: string[] = [];
     const counts: string[] = [];

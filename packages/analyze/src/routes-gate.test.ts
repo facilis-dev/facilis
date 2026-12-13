@@ -13,12 +13,13 @@
  * runtime guard is the authority), never a false error.
  */
 
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { appsWithSurface } from "../test-fixtures/apps.ts";
 import { loadProjectFiles } from "./fs.ts";
 import { createModuleGraph } from "./module-graph.ts";
 import { createOxcParser } from "./node.ts";
@@ -32,13 +33,14 @@ import { reservedRoutePrefixDiagnostics } from "./passes/route-reserved-prefix.t
 import { rawSqlSystemWriteDiagnostics } from "./passes/raw-sql-system-write.ts";
 import { buildSchemaFacts } from "./passes/schema.ts";
 import { buildViewFacts } from "./passes/views.ts";
+import { PROJECT_LAYOUT } from "./layout.ts";
 import type { Parser } from "./parser.ts";
 import { isRawDbImport } from "./raw-db-imports.ts";
 import { isReservedRouteFile } from "./reserved-route-paths.ts";
 import type { Diagnostic } from "./types.ts";
 
-/** Directories the analyzer lists as routes; keep in sync with passes/routes.ts. */
-const ROUTE_DIRS = ["server/routes/", "server/api/"] as const;
+/** Directories the analyzer lists as routes, from the one layout contract. */
+const ROUTE_DIRS = PROJECT_LAYOUT.routes.dirs;
 
 /** D-157 error codes: the gate fails on any of these (the unused warning does not block). */
 const RELATION_ERROR_CODES = new Set([
@@ -60,20 +62,6 @@ function repositoryRoot(): string {
 }
 
 const REPO_ROOT = repositoryRoot();
-
-function hasServerRoutes(directory: string): boolean {
-  return ROUTE_DIRS.some((routeDir) => existsSync(join(directory, routeDir)));
-}
-
-/** `examples/` holds one directory per app; `starter/` may be a template root itself. */
-function appsWithRoutes(directory: string): string[] {
-  if (!existsSync(directory)) return [];
-  if (hasServerRoutes(directory)) return [directory];
-  return readdirSync(directory, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => join(directory, entry.name))
-    .filter(hasServerRoutes);
-}
 
 function reasonFor(diagnostics: readonly Diagnostic[], code: string, file: string): string {
   return (
@@ -98,7 +86,12 @@ function scanApp(appRoot: string, label: string, parser: Parser): AppScan {
   const schema = buildSchemaFacts(graph, config);
   const views = buildViewFacts(graph);
   const relations = buildRouteRelationFacts(graph, routeFacts.routes, schema.tables, views.views);
-  const jobRelations = buildJobRelationFacts(graph, buildJobFacts(graph).jobs, schema.tables, views.views);
+  const jobRelations = buildJobRelationFacts(
+    graph,
+    buildJobFacts(graph).jobs,
+    schema.tables,
+    views.views,
+  );
   const bySourceFile = new Map(routeFacts.routes.map((route) => [route.sourceFile, route]));
   const violations: string[] = [];
   const unused: string[] = [];
@@ -204,9 +197,8 @@ const FIXTURE_SCHEMA =
   'export const notes = pgTable("notes", { id: uuid("id").primaryKey() });\n';
 
 describe("SEC-12 route gate", () => {
-  it("passes on every handwritten route shipped in examples/ and starter/", () => {
-    const apps = ["examples", "starter"].flatMap((group) => appsWithRoutes(join(REPO_ROOT, group)));
-    expect(apps.length, "no app with server routes under examples/ or starter/").toBeGreaterThan(0);
+  it("passes on every handwritten route shipped in the examples", () => {
+    const apps = appsWithSurface(REPO_ROOT, "routes");
     const parser = createOxcParser();
     const scans = apps.map((app) => scanApp(app, relative(REPO_ROOT, app), parser));
     const routeFiles = scans.reduce((total, scan) => total + scan.routeFiles, 0);
@@ -218,17 +210,15 @@ describe("SEC-12 route gate", () => {
     ).toEqual([]);
   });
 
-  it("ships no declared-but-unused table in examples/ and starter/ (D-199)", () => {
-    const apps = ["examples", "starter"].flatMap((group) => appsWithRoutes(join(REPO_ROOT, group)));
-    expect(apps.length, "no app with server routes under examples/ or starter/").toBeGreaterThan(0);
+  it("ships no declared-but-unused table in the shipped apps (D-199)", () => {
+    const apps = appsWithSurface(REPO_ROOT, "routes");
     const parser = createOxcParser();
     const unused = apps.flatMap((app) => scanApp(app, relative(REPO_ROOT, app), parser).unused);
     expect(unused, "route-table-unused warnings:\n" + unused.join("\n")).toEqual([]);
   });
 
-  it("ships no GET side-effect warning in examples/ and starter/ (D-212, ide:smoke contract)", () => {
-    const apps = ["examples", "starter"].flatMap((group) => appsWithRoutes(join(REPO_ROOT, group)));
-    expect(apps.length, "no app with server routes under examples/ or starter/").toBeGreaterThan(0);
+  it("ships no GET side-effect warning in the shipped apps (D-212, ide:smoke contract)", () => {
+    const apps = appsWithSurface(REPO_ROOT, "routes");
     const parser = createOxcParser();
     const perApp = apps.map((app) => {
       const scan = scanApp(app, relative(REPO_ROOT, app), parser);
@@ -446,7 +436,9 @@ describe("SEC-12 route gate", () => {
       writeSource(
         fixture,
         "server/routes/insert-role-permissions.post.ts",
-        rawRoute('async (_event, { db }) => db.execute("INSERT INTO role_permissions (role, permission) VALUES (\'user\', \'todos:read\')")'),
+        rawRoute(
+          "async (_event, { db }) => db.execute(\"INSERT INTO role_permissions (role, permission) VALUES ('user', 'todos:read')\")",
+        ),
       );
       writeSource(
         fixture,
@@ -534,8 +526,7 @@ describe("SEC-12 route gate", () => {
   });
 
   it("passes the shipped examples' routes under /api/auth, /api/files and /api/jobs (D-215)", () => {
-    const apps = ["examples", "starter"].flatMap((group) => appsWithRoutes(join(REPO_ROOT, group)));
-    expect(apps.length, "no app with server routes under examples/ or starter/").toBeGreaterThan(0);
+    const apps = appsWithSurface(REPO_ROOT, "routes");
     const parser = createOxcParser();
     const reserved = apps.flatMap((app) =>
       scanApp(app, relative(REPO_ROOT, app), parser).violations.filter((entry) =>

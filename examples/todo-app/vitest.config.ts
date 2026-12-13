@@ -6,7 +6,8 @@ import { defineConfig } from "vitest/config";
 // needs, so this config deliberately does not load it.
 export default defineConfig({
   test: {
-    include: ["src/**/*.test.ts", "src/**/*.test.tsx", "db/**/*.test.ts", "server/utils/*.test.ts"],
+    // Every test the app owns, wherever the file lives (issue #352).
+    include: ["**/*.test.ts", "**/*.test.tsx"],
     environment: "node",
     // Same budget as packages/db and packages/auth: the first cold PGlite boot on a 2-vCPU
     // CI runner outran Vitest's 5 s default and failed an unrelated PR (run 44864976492,

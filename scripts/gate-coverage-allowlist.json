@@ -1,0 +1,31 @@
+{
+  "$comment": "Deliberate exceptions to scripts/check-gate-coverage.mjs (issue #352). Every entry names the gate it exempts and the reason; a new file is never silently exempt. Keep each reason specific — a broad glob here is a hole in the gate set.",
+  "typecheck": [
+    {
+      "paths": [
+        "packages/analyze/test-fixtures/project/**",
+        "packages/analyze/test-fixtures/framework/**"
+      ],
+      "reason": "A miniature app and a fake package tree the analyzer reads as data: their imports resolve only through the analyzer's fixture map, so no tsconfig program can compile them. The analyzer gates that consume them are their check."
+    },
+    {
+      "paths": ["packages/nitro/test-fixtures/**"],
+      "reason": "Fixture apps built by @facilis.dev/nitro's tests, including an intentionally invalid facilis.config.ts that must not typecheck."
+    },
+    {
+      "paths": ["scripts/**/*.ts"],
+      "reason": "scripts/ is not a pnpm workspace member, so vitest and @facilis.dev types do not resolve there and a TypeScript program would fail on every import. oxlint and `pnpm test:scripts` cover these files."
+    },
+    {
+      "paths": ["spikes/**"],
+      "reason": "Standalone feasibility spikes (AGENTS.md): never shipped, never imported by a package, deliberately outside the workspace gates."
+    }
+  ],
+  "tests": [],
+  "unaccounted": [
+    {
+      "paths": ["spikes/**"],
+      "reason": "Standalone feasibility spikes: oxlint ignores spikes/ and they have no program and no tests by design."
+    }
+  ]
+}

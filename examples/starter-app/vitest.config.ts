@@ -5,7 +5,8 @@ import { defineConfig } from "vitest/config";
 // not load it.
 export default defineConfig({
   test: {
-    include: ["src/**/*.test.ts", "src/**/*.test.tsx", "db/**/*.test.ts"],
+    // Every test the app owns, wherever the file lives (issue #352).
+    include: ["**/*.test.ts", "**/*.test.tsx"],
     environment: "node",
   },
 });
