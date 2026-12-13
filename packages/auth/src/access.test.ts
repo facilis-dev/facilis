@@ -52,11 +52,11 @@ describe("auth tables: RLS-scoped or system-only", () => {
   });
 
   it("shows a session only in its own tenant scope", async () => {
-    const inA = await runWithPolicyScope(db, { tenantId: TENANT_A }, (tx) =>
+    const inA = await runWithPolicyScope(db, { tenantId: TENANT_A, userId: userA }, (tx) =>
       validateSession(tx, sessionA),
     );
     expect(inA?.user.id).toBe(userA);
-    const inB = await runWithPolicyScope(db, { tenantId: TENANT_B }, (tx) =>
+    const inB = await runWithPolicyScope(db, { tenantId: TENANT_B, userId: userB }, (tx) =>
       validateSession(tx, sessionA),
     );
     expect(inB).toBeNull();
@@ -65,11 +65,11 @@ describe("auth tables: RLS-scoped or system-only", () => {
   });
 
   it("shows a role assignment only in its own tenant scope", async () => {
-    const inA = await runWithPolicyScope(db, { tenantId: TENANT_A }, (tx) =>
+    const inA = await runWithPolicyScope(db, { tenantId: TENANT_A, userId: userA }, (tx) =>
       tx.select({ userId: userRoles.userId }).from(userRoles),
     );
     expect(inA.map((row) => row.userId)).toEqual([userA]);
-    const inB = await runWithPolicyScope(db, { tenantId: TENANT_B }, (tx) =>
+    const inB = await runWithPolicyScope(db, { tenantId: TENANT_B, userId: userB }, (tx) =>
       tx.select({ userId: userRoles.userId }).from(userRoles),
     );
     expect(inB.map((row) => row.userId)).toEqual([userB]);
@@ -77,10 +77,12 @@ describe("auth tables: RLS-scoped or system-only", () => {
 
   it("refuses an app-role write that crosses the tenant through the parent", async () => {
     await expectPermissionDenied(
-      runWithPolicyScope(db, { tenantId: TENANT_A }, (tx) => createSession(tx, userB)),
+      runWithPolicyScope(db, { tenantId: TENANT_A, userId: userA }, (tx) =>
+        createSession(tx, userB),
+      ),
     );
     await expectPermissionDenied(
-      runWithPolicyScope(db, { tenantId: TENANT_A }, async (tx) => {
+      runWithPolicyScope(db, { tenantId: TENANT_A, userId: userA }, async (tx) => {
         await tx.insert(userRoles).values({ userId: userB, role: "admin" });
       }),
     );
@@ -88,10 +90,14 @@ describe("auth tables: RLS-scoped or system-only", () => {
 
   it("keeps roles and role_permissions system-only", async () => {
     await expectPermissionDenied(
-      runWithPolicyScope(db, { tenantId: TENANT_A }, (tx) => tx.select().from(roles)),
+      runWithPolicyScope(db, { tenantId: TENANT_A, userId: userA }, (tx) =>
+        tx.select().from(roles),
+      ),
     );
     await expectPermissionDenied(
-      runWithPolicyScope(db, { tenantId: TENANT_A }, (tx) => tx.select().from(rolePermissions)),
+      runWithPolicyScope(db, { tenantId: TENANT_A, userId: userA }, (tx) =>
+        tx.select().from(rolePermissions),
+      ),
     );
     // The privileged path still reads them (seed/migration code runs as the owner).
     const rootRows = await db.db.select({ name: roles.name }).from(roles);

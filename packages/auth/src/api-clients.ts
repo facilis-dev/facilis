@@ -3,6 +3,7 @@ import { and, eq, isNull, lt, or } from "drizzle-orm";
 import type { PolicyScopedDatabase } from "@facilis.dev/db";
 
 import { constantTimeEqual, randomToken, sha256Hex } from "./crypto.ts";
+import { resolveTokenIdentity } from "./identity-functions.ts";
 import type { AuthConfig } from "./roles.ts";
 import { apiClients, apiTokens, userRoles, users } from "./tables.ts";
 
@@ -213,34 +214,33 @@ export async function issueApiToken(
 }
 
 /**
- * Validates a raw bearer token: revoked/expired tokens and tokens of a revoked client are
- * rejected. Refreshing `last_used_at` is a conditional UPDATE, so a burst of requests does
- * not turn into a burst of writes or race on the same row.
+ * Validates a raw bearer token through the definer surface
+ * (D-20261212-authentication-reads-are-a-definer-surface): revoked/expired tokens and tokens of
+ * a revoked client yield no identity row. Refreshing `last_used_at` is a conditional UPDATE, so
+ * a burst of requests does not turn into a burst of writes or race on the same row.
+ *
+ * The definer read is tenant-blind; the request middleware checks the resolved tenant against
+ * the deployment's (D-040). A caller that scopes this function must do the same.
  */
 export async function validateApiToken(
   db: PolicyScopedDatabase,
   rawToken: string,
 ): Promise<ValidatedApiToken | null> {
   const tokenHash = await sha256Hex(rawToken);
-  const rows = await db
-    .select({
-      id: apiTokens.id,
-      userId: apiTokens.userId,
-      expiresAt: apiTokens.expiresAt,
-      revokedAt: apiTokens.revokedAt,
-      role: apiClients.role,
-      clientRevokedAt: apiClients.revokedAt,
-    })
-    .from(apiTokens)
-    .innerJoin(apiClients, eq(apiTokens.clientId, apiClients.id))
-    .where(eq(apiTokens.tokenHash, tokenHash))
-    .limit(1);
+  const identity = await resolveTokenIdentity(db, tokenHash);
+  if (identity === null) return null;
+  const role = identity.roles[0];
+  if (role === undefined) return null;
+  await touchApiToken(db, tokenHash);
+  return { userId: identity.userId, role, tokenHash };
+}
 
-  const found = rows[0];
-  if (found === undefined) return null;
-  if (found.revokedAt !== null || found.clientRevokedAt !== null) return null;
-  if (found.expiresAt.getTime() <= Date.now()) return null;
-
+/**
+ * Stamps `last_used_at` at most once per window. It needs an identity in the scope: the
+ * `api_tokens` policy inherits the parent `users` row, which the tightened `users` policy
+ * only exposes to an identified caller. The request middleware and this module share it.
+ */
+export async function touchApiToken(db: PolicyScopedDatabase, tokenHash: string): Promise<void> {
   const now = new Date();
   const staleBefore = new Date(now.getTime() - LAST_USED_WRITE_WINDOW_MS);
   await db
@@ -248,12 +248,10 @@ export async function validateApiToken(
     .set({ lastUsedAt: now })
     .where(
       and(
-        eq(apiTokens.id, found.id),
+        eq(apiTokens.tokenHash, tokenHash),
         or(isNull(apiTokens.lastUsedAt), lt(apiTokens.lastUsedAt, staleBefore)),
       ),
     );
-
-  return { userId: found.userId, role: found.role, tokenHash };
 }
 
 /** Constant-time comparison of two hex digests (both fixed-length SHA-256 output). */

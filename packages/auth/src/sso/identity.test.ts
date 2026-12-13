@@ -13,6 +13,8 @@ const TENANT_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 
 let db: FacilisDb;
 let system: SystemRunner;
+/** The system account the elevation impersonates; the tightened users policy needs it. */
+let systemUserId: string;
 let auditEntries: SsoAuditInput[];
 
 function audit(): SsoAudit {
@@ -81,7 +83,14 @@ async function roleNames(userId: string): Promise<string[]> {
 
 beforeAll(async () => {
   db = await createAuthTestDb();
-  system = (_options, fn) => runWithPolicyScope(db, { tenantId: TENANT_ID }, fn);
+  const [actor] = await db.db
+    .insert(users)
+    .values({ email: "system@facilis.invalid", tenantId: TENANT_ID, isService: true })
+    .returning({ id: users.id });
+  if (actor === undefined) throw new Error("failed to insert the system actor fixture");
+  systemUserId = actor.id;
+  system = (_options, fn) =>
+    runWithPolicyScope(db, { tenantId: TENANT_ID, userId: systemUserId }, fn);
   await db.db.insert(roles).values([{ name: "admin" }, { name: "user" }, { name: "viewer" }]);
 });
 

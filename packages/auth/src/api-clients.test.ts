@@ -280,9 +280,12 @@ describe("api-client tables: RLS scope and the audited elevation", () => {
   it("is reachable in its own tenant scope, and the elevation does not widen RLS", async () => {
     const created = await createClient("scoped", "admin");
 
-    // No elevation involved: the parent service user is visible in this tenant.
-    const ownTenant = await runWithPolicyScope(db, { tenantId: TENANT_ID }, (tx) =>
-      listApiClients(tx),
+    // No elevation involved: the parent service user is visible in this tenant, and the scope
+    // carries the client's own user as the request identity (the tightened users policy).
+    const ownTenant = await runWithPolicyScope(
+      db,
+      { tenantId: TENANT_ID, userId: created.userId },
+      (tx) => listApiClients(tx),
     );
     expect(ownTenant.map((client) => client.id)).toContain(created.id);
 

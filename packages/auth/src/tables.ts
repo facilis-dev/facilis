@@ -17,6 +17,10 @@ import { rlsForTable, tenantColumn } from "@facilis.dev/db";
 
 const usersRls = rlsForTable({ tenantColumn: "tenant_id" });
 
+/** Both halves are required: the deployment tenant AND a resolved identity (D-20261212-...). */
+const usersIdentityScope = sql`nullif(current_setting('app.tenant_id', true), '') IS NOT NULL
+  and nullif(current_setting('app.user_id', true), '') IS NOT NULL`;
+
 /**
  * Auth tables (SPEC §5.3). Access is two-class (D-136): a table with RLS is reachable by the
  * app role under its policies; a table without RLS is system-only (`facilis_app` has no
@@ -29,8 +33,11 @@ const usersRls = rlsForTable({ tenantColumn: "tenant_id" });
  * visibility instead of restating tenant isolation.
  *
  * Users carry both policies: restrictive tenant isolation (D-008) AND-ed with a permissive
- * "tenant scope present" policy, since Postgres denies by default when no permissive policy
- * applies. Net effect: non-superusers only reach users of the tenant in `app.tenant_id`.
+ * "identity scope present" policy, since Postgres denies by default when no permissive policy
+ * applies. Net effect: non-superusers only reach users of the tenant in `app.tenant_id` and
+ * only while the scope carries an identity (`app.user_id`); an anonymous route reads zero
+ * rows. The pre-identity reads of the auth flow go through the definer surface instead
+ * (D-20261212-authentication-reads-are-a-definer-surface).
  */
 export const users = pgTable(
   "users",
@@ -59,8 +66,8 @@ export const users = pgTable(
     ...usersRls.policies,
     pgPolicy("users_tenant_access", {
       for: "all",
-      using: sql`nullif(current_setting('app.tenant_id', true), '') IS NOT NULL`,
-      withCheck: sql`nullif(current_setting('app.tenant_id', true), '') IS NOT NULL`,
+      using: usersIdentityScope,
+      withCheck: usersIdentityScope,
     }),
   ],
 ).enableRLS();

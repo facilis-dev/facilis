@@ -53,13 +53,31 @@ async function loadSessionUser(db: PolicyScopedDatabase, userId: string): Promis
   return user;
 }
 
-/** Creates the session and stages its cookie on the event response (D-038). */
+/**
+ * Creates the session and stages its cookie on the event response (D-038).
+ *
+ * The account is not signed in yet, so the session insert cannot run on the anonymous request
+ * scope: `sessions` inherits the parent `users` row, and the tightened `users` policy needs an
+ * identity. The narrow elevation covers exactly the load+insert, never the verification
+ * (D-20261212-authentication-reads-are-a-definer-surface).
+ */
 async function issueSession(context: TotpRequestContext, userId: string): Promise<TotpSessionUser> {
-  const user = await loadSessionUser(context.db, userId);
   const ttlMs = context.config.auth.sessionDurationMs;
-  const session = await createSession(context.db, userId, { ttlMs });
-  setSessionCookie(context.event, session.id, { ttlMs });
-  return user;
+  const created = await context.sudo(
+    {
+      actor: "system:auth",
+      operation: "auth:session:create",
+      reason: "The TOTP second factor verified before a session exists.",
+      tables: ["users", "sessions"],
+    },
+    async (elevatedDb) => {
+      const user = await loadSessionUser(elevatedDb, userId);
+      const session = await createSession(elevatedDb, userId, { ttlMs });
+      return { user, session };
+    },
+  );
+  setSessionCookie(context.event, created.session.id, { ttlMs });
+  return created.user;
 }
 
 export function startEnrollment(

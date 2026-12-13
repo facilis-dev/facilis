@@ -197,22 +197,27 @@ describe("session lifecycle", () => {
     const event = eventWithCookie(`${SESSION_COOKIE_NAME}=${id}`);
     await sessionMiddleware({ db, config, tenantId: TENANT_ID })(event);
 
-    // D-040: the deployment tenant is the only scope. The users join is RLS-filtered to
-    // TENANT_ID, so validateSession yields null before the explicit comparison; that
-    // comparison stays as the second line of defense where RLS does not apply.
+    // D-040: the deployment tenant is the only scope. The definer surface resolves the
+    // session, but the middleware then compares the resolved tenant with the deployment's.
     expect(event.context.auth).toBeNull();
   });
 
   it("hides a foreign tenant's user row inside the deployment policy scope", async () => {
     const foreignId = await insertUser(db, "scoped-other@example.com", OTHER_TENANT_ID);
 
-    const own = await runWithPolicyScope(db, { tenantId: TENANT_ID }, async (tx) =>
+    // The tightened policy: an anonymous scope sees no user at all, an identified one sees the
+    // deployment tenant's users (and only those).
+    const anonymous = await runWithPolicyScope(db, { tenantId: TENANT_ID }, async (tx) =>
       tx.select({ id: users.id }).from(users).where(eq(users.id, userId)),
     );
-    const foreign = await runWithPolicyScope(db, { tenantId: TENANT_ID }, async (tx) =>
+    const own = await runWithPolicyScope(db, { tenantId: TENANT_ID, userId }, async (tx) =>
+      tx.select({ id: users.id }).from(users).where(eq(users.id, userId)),
+    );
+    const foreign = await runWithPolicyScope(db, { tenantId: TENANT_ID, userId }, async (tx) =>
       tx.select({ id: users.id }).from(users).where(eq(users.id, foreignId)),
     );
 
+    expect(anonymous).toEqual([]);
     expect(own).toEqual([{ id: userId }]);
     expect(foreign).toEqual([]);
   });
@@ -255,6 +260,11 @@ describe("session lifecycle", () => {
     });
 
     await expect(validateSession(db.db, sessionId)).resolves.toBeNull();
+    // The middleware path must refuse it too: the definer surface returns is_service, and the
+    // middleware refuses a cookie session for a service account (D-142).
+    const event = eventWithCookie(`${SESSION_COOKIE_NAME}=${sessionId}`);
+    await sessionMiddleware({ db, config, tenantId: TENANT_ID })(event);
+    expect(event.context.auth).toBeNull();
     await expect(createSession(db.db, serviceUserId)).rejects.toThrow(
       /service accounts cannot log in/,
     );

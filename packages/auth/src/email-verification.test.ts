@@ -20,10 +20,19 @@ const TENANT_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 const TTL_MS = 60_000;
 
 let db: FacilisDb;
+let systemActorId: string;
 
 beforeAll(async () => {
   db = await createAuthTestDb();
   await db.db.insert(roles).values([{ name: "user" }]);
+  // The production caller is the audited system elevation: its scope carries the service
+  // account's `app.user_id`, which is what the tightened users policy requires.
+  const [actor] = await db.db
+    .insert(users)
+    .values({ email: "system@facilis.invalid", tenantId: TENANT_ID, isService: true })
+    .returning({ id: users.id });
+  if (actor === undefined) throw new Error("failed to insert the system actor fixture");
+  systemActorId = actor.id;
 });
 
 afterAll(async () => {
@@ -31,7 +40,7 @@ afterAll(async () => {
 });
 
 function scoped<T>(fn: (client: PolicyScopedDatabase) => Promise<T>): Promise<T> {
-  return runWithPolicyScope(db, { tenantId: TENANT_ID }, fn);
+  return runWithPolicyScope(db, { tenantId: TENANT_ID, userId: systemActorId }, fn);
 }
 
 async function insertUser(email: string): Promise<string> {
