@@ -25,14 +25,20 @@ const DOTFILES: Readonly<Record<string, string>> = {
   ".env.example": envExampleSource,
 };
 
+// One pattern per layout tree (D-20261213): the schema tree in full, not a single entry file,
+// so a split schema or a new view ships; the whole locale folder, not a hand-listed subset.
+// Vite requires literal glob patterns, so template-coverage.test.ts proves the coverage file by
+// file against the layout contract instead of the patterns being generated from it.
 const rawSources = import.meta.glob<string>(
   [
     "../../../examples/todo-app/src/**/*.{ts,tsx,css}",
     "!../../../examples/todo-app/src/**/*.test.*",
     "../../../examples/todo-app/server/**/*.ts",
     "!../../../examples/todo-app/server/**/*.test.*",
-    "../../../examples/todo-app/db/schema.ts",
-    "../../../examples/todo-app/locales/*.json",
+    "../../../examples/todo-app/db/**/*.ts",
+    "!../../../examples/todo-app/db/**/*.test.*",
+    "!../../../examples/todo-app/db/**/*.spec.*",
+    "../../../examples/todo-app/locales/**/*.json",
     "../../../examples/todo-app/index.html",
     "../../../examples/todo-app/vite.config.ts",
     "../../../examples/todo-app/facilis.config.ts",

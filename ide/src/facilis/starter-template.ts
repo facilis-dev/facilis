@@ -11,6 +11,7 @@
 // It is not the todo app: the example ships no todo page, route, table or job, so a project
 // created from it starts from an authenticated shell instead of a demo to delete.
 
+import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
 import type { ProjectTemplate } from "../vv/project-manifest";
 import { exampleSources } from "./example-sources";
 import { FULLSTACK_TSCONFIG_INCLUDE, fullstackPackageJson } from "./fullstack-files";
@@ -34,14 +35,19 @@ const DOTFILES: Readonly<Record<string, string>> = {
   ".env.example": envExampleSource,
 };
 
+// One pattern per layout tree (D-20261213): the schema tree in full, not a single entry file,
+// and the whole locale folder. Vite requires literal glob patterns, so
+// template-coverage.test.ts proves the coverage file by file against the layout contract.
 const rawSources = import.meta.glob<string>(
   [
     "../../../examples/starter-app/src/**/*.{ts,tsx,css}",
     "!../../../examples/starter-app/src/**/*.test.*",
     "../../../examples/starter-app/server/**/*.ts",
     "!../../../examples/starter-app/server/**/*.test.*",
-    "../../../examples/starter-app/db/schema.ts",
-    "../../../examples/starter-app/locales/*.json",
+    "../../../examples/starter-app/db/**/*.ts",
+    "!../../../examples/starter-app/db/**/*.test.*",
+    "!../../../examples/starter-app/db/**/*.spec.*",
+    "../../../examples/starter-app/locales/**/*.json",
     "../../../examples/starter-app/index.html",
     "../../../examples/starter-app/vite.config.ts",
     "../../../examples/starter-app/facilis.config.ts",
@@ -83,16 +89,17 @@ npm it was built and tested against, and keeps it aligned with its Node version.
 /** Build the empty full-stack template. */
 export function createStarterTemplate(): ProjectTemplate {
   const example = exampleSources(rawSources, EXAMPLE_DIR, DOTFILES);
-  const config = example.files["facilis.config.ts"];
+  const configFile = PROJECT_LAYOUT.config.file;
+  const config = example.files[configFile];
   if (config === undefined) {
-    throw new Error("template: " + EXAMPLE_DIR + " has no facilis.config.ts");
+    throw new Error("template: " + EXAMPLE_DIR + " has no " + configFile);
   }
   // Same run manifest shape as the todo template: one Nitro-owned listener on port 3000
   // (the in-VM runner fronts Vite) and the same config-loader flag the VM needs.
   const manifest: FacilisManifest = {
     id: "facilis-starter",
     name: "Facilis starter",
-    entry: "src/app.tsx",
+    entry: PROJECT_LAYOUT.client.appFile,
     hmr: true,
     reload: false,
     install: "npm install",
@@ -109,6 +116,6 @@ export function createStarterTemplate(): ProjectTemplate {
       tsconfigInclude: FULLSTACK_TSCONFIG_INCLUDE,
       docs: PROJECT_DOCS,
     },
-    overrides: { "facilis.config.ts": addVmNitro(config, EXAMPLE_DIR) },
+    overrides: { [configFile]: addVmNitro(config, EXAMPLE_DIR) },
   });
 }

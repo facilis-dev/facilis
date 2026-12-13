@@ -132,6 +132,11 @@ export function isViewDeclarationPath(relativePath: string): boolean {
   );
 }
 
+/** A directory without its trailing "/": the form a tsconfig `include` and a file key use. */
+export function directoryName(directory: string): string {
+  return directory.replace(/\/+$/, "");
+}
+
 /** The view declaration files of a tree, path-sorted (`db/views.ts` sorts first). */
 export function viewDeclarationPaths(relativePaths: Iterable<string>): string[] {
   return [...new Set(relativePaths)]

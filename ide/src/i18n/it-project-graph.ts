@@ -62,6 +62,8 @@ export const projectGraphIt: Partial<Record<MessageKey, string>> = {
   "projectGraph.pathParam": "Parametro di percorso {name}",
   "projectGraph.layoutInvalid":
     "Impossibile leggere il layout salvato: viene mostrato il layout automatico.",
+  "projectGraph.layoutHint":
+    "Non analizzato: {folders} è fuori dal layout del progetto (db/, server/, src/, locales/), quindi i suoi file non producono fatti.",
   "projectGraph.diagnostics": "Diagnostica",
   "projectGraph.diagnosticErrors": "{count} errori",
   "projectGraph.diagnosticWarnings": "{count} avvisi",

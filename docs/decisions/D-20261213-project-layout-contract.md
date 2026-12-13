@@ -36,6 +36,17 @@ the IDE's application code and fails when one of the contract paths this child o
 directories, the schema entry, the views directory and `locales/` — reappears as a literal outside
 the module; tests, fixtures and the i18n catalogues (user-facing copy) are excluded.
 
+**The IDE reads the contract too (#351).** The browser analysis selects its files with
+`PROJECT_LAYOUT`'s trees and root files, so a tree that moves changes what it reads and nothing else.
+Because a withheld file never reaches the analyzer, the selection also reports the top-level folders it
+dropped (`unanalyzedFolders`): the graph footer names them, which is the only surface that can — the
+analyzer cannot diagnose a file it never received. The generated project's template globs keep literal
+patterns (Vite cannot resolve a computed `import.meta.glob`), so `template-coverage.test.ts` proves the
+coverage file by file against this module and the analyzer's own selection predicate, in both
+directions; the schema pattern names the whole `db/` tree, so a split schema or a new view ships, and
+`FRAMEWORK_TABLE_PACKAGES` is derived at test time from the installed packages' sources rather than
+restated. The whole-path literal guard is widened to the IDE's project-facing layer.
+
 **No behavior change.** This decision moves strings, not paths: the search order, the entry files and
 the analyzer/nitro/IDE outputs stay identical. The analyzer's fact snapshots for all four examples are
 byte-identical before and after.

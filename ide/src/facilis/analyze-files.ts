@@ -69,6 +69,29 @@ export type AnalysisFileSelection =
   | { readonly ok: true; readonly paths: readonly string[] }
   | { readonly ok: false; readonly error: string };
 
+/**
+ * A top-level folder the analysis holds back because the layout contract does not own it: the
+ * files it contains produce no facts, and a silent omission is how a moved tree goes unnoticed
+ * (#346, D-20261213). `files` is the number of analyzable files the selection dropped.
+ */
+export interface UnanalyzedFolder {
+  readonly folder: string;
+  readonly files: number;
+}
+
+/**
+ * Top-level folders that are never project DSL, so a hint about them would be noise: the
+ * dependencies, the generated output, the static assets and the npm wrapper the IDE itself
+ * writes into every generated project (scripts/check-pm.mjs).
+ */
+const NON_SOURCE_TOP_LEVEL: ReadonlySet<string> = new Set([
+  "node_modules",
+  "vendor",
+  "scripts",
+  "public",
+  ...SKIPPED_SEGMENTS,
+]);
+
 /** Project-relative path (POSIX separators) of an absolute VFS path, or null outside root. */
 export function projectRelativePath(root: string, absolutePath: string): string | null {
   const normalizedRoot = root === "/" ? "" : root.replace(/\/+$/, "");
@@ -130,6 +153,33 @@ export function selectAnalysisFiles(paths: readonly string[], root: string): Ana
     };
   }
   return { ok: true, paths: ordered };
+}
+
+/**
+ * The top-level folders the selection withheld that are not part of the layout contract, in
+ * path order. A folder counts only when it holds files the analyzer could read (a moved schema
+ * tree, a renamed locale folder), so an assets folder or a README is not a hint; tests and
+ * artifacts are excluded for the same reason `isAnalysisPath` excludes them.
+ */
+export function unanalyzedFolders(paths: readonly string[], root: string): UnanalyzedFolder[] {
+  const counted = new Map<string, number>();
+  for (const path of paths) {
+    const relative = projectRelativePath(root, path);
+    if (relative === null || isAnalysisPath(relative)) continue;
+    const segments = relative.split("/");
+    const top = segments[0];
+    if (top === undefined || segments.length < 2) continue;
+    // A dot folder (.github, .vite-cache) and an included tree's own artifact subtree are not
+    // a moved surface: the first is editor/CI state, the second is generated output.
+    if (top.startsWith(".") || NON_SOURCE_TOP_LEVEL.has(top)) continue;
+    if (INCLUDED_TREES.some((tree) => tree === top + "/")) continue;
+    if (SKIPPED_FILE_MARKERS.some((marker) => relative.includes(marker))) continue;
+    if (!ANALYSIS_EXTENSIONS.some((extension) => relative.endsWith(extension))) continue;
+    counted.set(top, (counted.get(top) ?? 0) + 1);
+  }
+  return [...counted.entries()]
+    .toSorted(([left], [right]) => left.localeCompare(right))
+    .map(([folder, files]) => ({ folder, files }));
 }
 
 /** Null when the accumulated source fits the browser budget, else a user-facing reason. */

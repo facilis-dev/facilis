@@ -4,15 +4,17 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+import { PROJECT_LAYOUT } from "./layout.ts";
+
 const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
 /**
  * The quoted literals the layout contract owns (#348).
  *
  * They are matched with their opening quote so a longer path may embed the same text (a
- * template glob such as "../../../examples/todo-app/db/schema.ts" is a different fact). The
- * bare token "locales" is also the config section and protocol field name, so the contract
- * checks its directory form.
+ * template glob that names the example's own tree is a different fact). The bare token
+ * "locales" is also the config section and protocol field name, so the contract checks its
+ * directory form.
  */
 const CONTRACT_LITERALS = [
   '"server/routes/"',
@@ -22,6 +24,27 @@ const CONTRACT_LITERALS = [
   '"locales/',
 ];
 
+/**
+ * The contract's whole paths, derived rather than restated (#351): a path added to
+ * `PROJECT_LAYOUT` is guarded from the moment it is declared. A surface *kind* ("plugin") is
+ * not a path, so only a value with a separator or a file extension becomes a literal.
+ */
+function contractPathLiterals(): string[] {
+  const paths = new Set<string>();
+  const collect = (value: unknown): void => {
+    if (typeof value === "string") {
+      if (value.includes("/") || value.endsWith(".ts")) paths.add('"' + value + '"');
+      return;
+    }
+    if (Array.isArray(value)) for (const entry of value) collect(entry);
+    else if (typeof value === "object" && value !== null) {
+      for (const entry of Object.values(value)) collect(entry);
+    }
+  };
+  collect(PROJECT_LAYOUT);
+  return [...paths].toSorted((left, right) => left.localeCompare(right));
+}
+
 /** Production sources: every package's src plus the IDE's application code. */
 const SCANNED_TREES = [
   ...readdirSync(join(REPO_ROOT, "packages"), { withFileTypes: true })
@@ -29,6 +52,14 @@ const SCANNED_TREES = [
     .map((entry) => join("packages", entry.name, "src")),
   join("ide", "src"),
 ];
+
+/**
+ * The IDE's project-facing layer, where this child owns the whole-path rule (#351): the
+ * analysis selection, the template wiring and the prerender write. The rest of the IDE and
+ * the analyzer's own passes still restate a handful of contract paths; widening the whole-path
+ * rule to them is the repository-gates child of the epic (#352), not this one.
+ */
+const DERIVED_LITERAL_TREES = [join("ide", "src", "facilis")];
 
 /**
  * Tests, fixtures and the contract module itself are the allowed homes for these strings.
@@ -56,19 +87,33 @@ function sourceFiles(directory: string): string[] {
   return files;
 }
 
-describe("layout contract guard", () => {
-  it("keeps every layout literal inside the layout module", () => {
-    const offenders: string[] = [];
-    for (const tree of SCANNED_TREES) {
-      for (const projectPath of sourceFiles(tree)) {
-        const source = readFileSync(join(REPO_ROOT, projectPath), "utf8");
-        for (const literal of CONTRACT_LITERALS) {
-          if (source.includes(literal)) {
-            offenders.push(projectPath + " -> " + literal);
-          }
-        }
+function offendersIn(trees: readonly string[], literals: readonly string[]): string[] {
+  const offenders: string[] = [];
+  for (const tree of trees) {
+    for (const projectPath of sourceFiles(tree)) {
+      const source = readFileSync(join(REPO_ROOT, projectPath), "utf8");
+      for (const literal of literals) {
+        if (source.includes(literal)) offenders.push(projectPath + " -> " + literal);
       }
     }
-    expect(offenders).toEqual([]);
+  }
+  return offenders;
+}
+
+describe("layout contract guard", () => {
+  it("derives whole-path literals from the contract", () => {
+    const literals = contractPathLiterals();
+    expect(literals).toContain('"db/schema.ts"');
+    expect(literals).toContain('"server/routes/"');
+    expect(literals).toContain('"facilis.config.ts"');
+    expect(literals).not.toContain('"plugin"');
+  });
+
+  it("keeps every layout literal inside the layout module", () => {
+    expect(offendersIn(SCANNED_TREES, CONTRACT_LITERALS)).toEqual([]);
+  });
+
+  it("keeps every contract path out of the IDE's project-facing layer (#351)", () => {
+    expect(offendersIn(DERIVED_LITERAL_TREES, contractPathLiterals())).toEqual([]);
   });
 });

@@ -13,6 +13,7 @@
 // endpoints from the IDE page (scripts/dev/smoke-facilis.mjs), so a user's starter has no
 // test instrumentation and never auto-registers a probe user.
 
+import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
 import { exampleProjectFiles } from "./example-template";
 import { localPackagesEnabled } from "./local-packages";
 
@@ -142,14 +143,17 @@ export function injectPreserveSymlinks(viteSource: string): string {
 /** Overlay applied after the example files when the template is assembled. */
 export function templateOverrides(): Record<string, string> {
   const example = exampleProjectFiles();
+  const appFile = PROJECT_LAYOUT.client.appFile;
+  const styles = PROJECT_LAYOUT.client.tree + "styles.css";
   const overrides: Record<string, string> = {
-    "server/routes/api/ping.get.ts": PROBE_PING_ROUTE,
-    "src/app.tsx": injectHmrHint(exampleFile(example, "src/app.tsx")),
-    "src/styles.css": appendHintStyle(exampleFile(example, "src/styles.css")),
-    "facilis.config.ts": addVmNitro(exampleFile(example, "facilis.config.ts")),
+    [PROJECT_LAYOUT.routes.dirs[0] + "api/ping.get.ts"]: PROBE_PING_ROUTE,
+    [appFile]: injectHmrHint(exampleFile(example, appFile)),
+    [styles]: appendHintStyle(exampleFile(example, styles)),
+    [PROJECT_LAYOUT.config.file]: addVmNitro(exampleFile(example, PROJECT_LAYOUT.config.file)),
   };
   if (localPackagesEnabled) {
-    overrides["vite.config.ts"] = injectPreserveSymlinks(exampleFile(example, "vite.config.ts"));
+    const viteFile = PROJECT_LAYOUT.config.vite;
+    overrides[viteFile] = injectPreserveSymlinks(exampleFile(example, viteFile));
   }
   return overrides;
 }

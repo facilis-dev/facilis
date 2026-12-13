@@ -12,11 +12,8 @@
 import type { FilePatch } from "@facilis.dev/ai";
 import type { Analysis } from "@facilis.dev/analyze";
 import type { IdeController } from "@/vv/controller";
-import {
-  analyzeProjectFiles,
-  loadProjectSources,
-  type ProjectSourceResult,
-} from "./analyze-client";
+import { analyzeProjectFiles, loadProjectSources } from "./analyze-client";
+import type { ProjectSourceResult } from "./project-analysis";
 
 export interface PatchAnalyses {
   readonly before: Analysis;
