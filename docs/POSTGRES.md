@@ -72,8 +72,9 @@ supported deployment rather than a degraded one.
 `runWithPolicyScope` still does `SET LOCAL ROLE facilis_app` before setting
 `app.tenant_id`/`app.user_id`/`app.roles`. When the session is already that role the
 statement is a no-op; in PGlite (dev) it is what makes the superuser enforce RLS. The session
-middleware validates the session **inside a tenant-scoped transaction**, so it no longer needs
-a privileged connection to read `users`/`user_roles`.
+middleware resolves the cookie/Bearer hash through the authentication definer surface
+(SPEC §8.4.5), so it needs neither a privileged connection nor a per-request elevation — the
+functions return exactly the identity row the hash names.
 
 ## 4. One-time provisioning
 
@@ -92,14 +93,24 @@ The grant list is derived from the catalog, so a table an artifact creates stays
 runtime until its RLS is enabled and the post-step runs. It also removes the table default
 privilege, so there is no window in which the table an artifact just created is app-readable.
 
-`ensureAppRole` is the whole provisioning: there is no second role, no `BYPASSRLS` and no
-`SET ROLE`. The elevation impersonates a **service account** — a `users` row with
+`ensureAppRole` is the whole **role** provisioning: there is no second role, no `BYPASSRLS`
+and no `SET ROLE`. The elevation impersonates a **service account** — a `users` row with
 `is_service = true` and ordinary `user_roles`, seeded by the release artifact (§4, SPEC §8.4.2) —
 by pointing the session GUCs at it inside a savepoint, so it grants exactly what that account's
 roles grant in the policies and never more (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role).
 
 The role is `NOINHERIT` on purpose: nothing is granted through membership today, and the attribute
 keeps a future `GRANT other_role TO facilis_app` from silently widening the runtime.
+
+Then provision the **authentication definer surface**: `ensureIdentityFunctions(db)` creates or
+replaces `public.facilis_session_identity(p_hash)`, `public.facilis_token_identity(p_hash)` and
+the boot-only `public.facilis_service_account_identity(p_email)`, revokes every privilege from
+`PUBLIC` and grants `EXECUTE` to `facilis_app` (SPEC §8.4.5, D-20261212-authentication-reads-are-a-definer-surface-not-an-elevation).
+Run it **after** the schema and `ensureAppRole`: the function bodies name the auth tables, and
+the grant names the role. It is idempotent, so re-running it on every deploy is safe; dev boot
+runs it automatically after the schema reconcile and the app role. A deployment that skips the
+step serves anonymous requests only (the middleware resolves no identity) and its manifest
+carries the `identity_functions_failed` warning.
 
 Then give the role a login and let the runtime use it:
 

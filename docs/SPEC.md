@@ -1,11 +1,24 @@
 # 📘 Facilis — Full Specification
 
-**Version:** 1.55 (TOTP second factor for password logins, D-20261211-totp-is-the-second-factor-for-password-logins-a-passkey-is-enough)
+**Version:** 1.56 (An identity on the `users` policy; authentication reads are a definer surface, D-20261212-authentication-reads-are-a-definer-surface-not-an-elevation)
 **Status:** Phases 0–4 are complete and verified (headless suites + the browser harness, `pnpm ide:smoke`); Phase 5 is retired (D-131) and Phase 6 (polish + demo) is in progress; Phase 7+ is the post-MVP backlog. The current state is in [`STATUS.md`](./STATUS.md); the phase table is §12.
 **Purpose:** Single source of truth for development
 
 **Changelog:**
 
+- v1.56 — The `users` policy requires an identity, and authentication reads are a definer
+  surface (D-20261212-authentication-reads-are-a-definer-surface-not-an-elevation, issue #340).
+  `users_tenant_access` now also requires `app.user_id`, so an anonymous `ctx.db` read returns
+  zero rows. The session middleware cannot satisfy that before it knows who the caller is, so the
+  read moves to two narrowly scoped `SECURITY DEFINER` functions —
+  `public.facilis_session_identity(p_hash)` and `public.facilis_token_identity(p_hash)`, closed
+  search path, `PUBLIC` revoked, `facilis_app` execute — that return exactly the identity row a
+  cookie/Bearer hash names; the scope for the rest of the request is then built from it.
+  `ensureIdentityFunctions(db)` provisions them (dev boot after the reconcile and `ensureAppRole`,
+  the operator in production, POSTGRES §4). Password login and the registration duplicate check
+  run their pre-session reads in `ctx.sudo({ actor: "system:auth" })`; the session creation after
+  login, the TOTP/passkey second step and the SSO callback stay explicit elevations; the boot
+  service-account resolution reads through the same surface. §5.3/§8.4.5/§8.4.6 follow.
 - v1.55 — TOTP is the second factor for password logins
   (D-20261211-totp-is-the-second-factor-for-password-logins-a-passkey-is-enough). `auth.totp`
   (default disabled; the starter template enables it) adds the framework-owned
@@ -845,12 +858,26 @@ Exports:
 
 Exports:
 
-- `sessionMiddleware` — Nitro middleware populating `event.context.user`; for a valid
-  session it also sets `AuthContext.sessionHash` (SHA-256 hex of the session id), which the sudo
-  audit writes instead of the raw cookie (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role)
+- `sessionMiddleware` — Nitro middleware populating `event.context.auth`; it resolves the
+  cookie or `Authorization: Bearer` hash through the definer surface (below) and attaches the
+  resolved user, roles, expanded permissions, `sessionHash` (SHA-256 hex of the credential) and
+  `via`; a cookie session for a service account, or one whose resolved tenant is not the
+  deployment's, stays anonymous (D-040, D-142,
+  D-20261212-authentication-reads-are-a-definer-surface-not-an-elevation)
+- `ensureIdentityFunctions(db)`, `resolveSessionIdentity(db, hash)`, `resolveTokenIdentity(db,
+  hash)`, `resolveServiceAccountIdentity(db, email)` — the **definer surface**
+  (D-20261212-authentication-reads-are-a-definer-surface-not-an-elevation). The SQL functions
+  `public.facilis_session_identity(p_hash)`, `public.facilis_token_identity(p_hash)` and the
+  boot-only `public.facilis_service_account_identity(p_email)` are `SECURITY DEFINER`, `STABLE`,
+  `set search_path = pg_catalog, pg_temp`, fully qualified and return exactly the identity row
+  the hash names; `PUBLIC` is revoked and `facilis_app` is the only grantee. Provisioning runs
+  after the schema reconcile and `ensureAppRole` (dev boot does it, the operator does it in
+  production, POSTGRES §4)
 - `createSession()`, `destroySession()`, `validateSession()` — the `sessions` row key is
   `sha256(cookie id)`; the raw id exists only in the cookie, so a tenant-wide read of the table
-  cannot be replayed as a session (D-144)
+  cannot be replayed as a session (D-144). `createSession` inserts a row for a user, so it runs
+  inside an audited elevation before a session exists; `validateSession` is the authenticated
+  helper and needs an identity in its scope
 - API clients (D-142): `createApiClient(db, input, config)`, `listApiClients()`, `revokeApiClient()`, `issueApiToken()`, `validateApiToken()` — a client is a service user (`users.isService`) plus a hashed secret and a fixed role, validated against the declared roles because `roles` itself is system-only, so provisioning a client is deployment-time work (an elevation cannot read the table); the framework-owned `POST /api/auth/token` exchanges the client id + secret for a short-lived Bearer token (no refresh token), rate-limited per client id (D-143, `auth.apiClients.rateLimit` → `429 too_many_requests` with `retry-after`), and the session middleware resolves `Authorization: Bearer` before the cookie
 - `hasPermission(user, permission)` — RBAC check helper
 - `expandRoles(roles, roleMap)` — expands roles to permission set (pure function, reads config)
@@ -858,8 +885,10 @@ Exports:
 - `seedFromConfig(config)` — renders the `roles`/`role_permissions` seed statements from `FacilisConfig.auth`; they ship in the release artifact, and applying them is the operator's job (D-158/D-204)
 - `resolveServiceAccount(db, email)`, `SERVICE_ACCOUNTS` — the framework's own identities: an
   `is_service` user seeded by the release artifact with ordinary `user_roles` (§8.4.2), resolved
-  by email, with the boot check that refuses a missing, non-service or roleless account
-  (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role)
+  by email through the definer surface (so boot works on a `facilis_app` connection), with the
+  boot check that refuses a missing, non-service or roleless account
+  (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role,
+  D-20261212-authentication-reads-are-a-definer-surface-not-an-elevation)
 - `registerInitialAdmin()` — grants `admin` once, when the registration's canonical email matches `FACILIS_INITIAL_ADMIN` AND the caller presents the operator's `FACILIS_INITIAL_ADMIN_TOKEN` (D-150); the email alone is not a credential
 - `normalizeEmail(email)` — canonical email form (trim + lowercase) used by every auth lookup, insert and comparison; `users` carries a unique `lower(email)` index (D-150)
 - Email verification (D-156): `issueEmailVerification()`, `consumeEmailVerification()` and `markEmailVerified()` own the single-use token (`sha256(token)` in `auth_email_verifications`, TTL from `auth.verification.tokenTtlMs`) and the `users.email_verified_at` transition; delivery is the project's, never the framework's
@@ -2847,6 +2876,26 @@ Entries carry the actor (`user:<id>` or the passed `system:<purpose>`), the impe
 session, the session hash (never the raw cookie), tenant, route/method, the route's permission,
 operation, reason, tables, request id and outcome.
 
+**Authentication reads are a definer surface, not an elevation
+(D-20261212-authentication-reads-are-a-definer-surface-not-an-elevation, #340).** The elevation
+above is for operations whose *authority* the caller lacks; it is not how the framework learns
+who the caller is. A request has no identity until its session cookie or Bearer token has been
+resolved, and the `users` policy requires `app.user_id` (§8.4.6), so those reads are two narrowly
+scoped `SECURITY DEFINER` functions instead: `public.facilis_session_identity(p_hash)` and
+`public.facilis_token_identity(p_hash)` take the credential hash and return exactly the identity
+row it names — user, tenant, roles, expiry, `is_service` — never a table and never a listing.
+They are `STABLE`, have a closed `search_path` (`pg_catalog, pg_temp`), name every relation
+fully, and `PUBLIC` holds no EXECUTE (only `facilis_app` does). The session middleware uses them
+and then builds the normal request scope, including the explicit tenant comparison the definer
+read cannot make; no audit entry is written per request, because nothing is escalated.
+Everything that reads an auth table before an identity exists is either that surface or an
+explicit audited elevation: the password login and the registration duplicate check use
+`ctx.sudo({ actor: "system:auth", ... })`, the session creation after login, the TOTP/passkey
+second step and the SSO callback take their own narrow elevation, and the boot service-account
+resolution uses the same definer surface. Rejected alternatives: audited sudo per request (it
+floods the trail with infrastructure entries), a `sudo` GUC flag checked by the policies
+(fail-open), and a tenant column on `sessions` (it still does not answer "who is this").
+
 **The request DB is bounded; escalation is explicit.** `defineAuthorizedHandler` opens the
 transaction as `facilis_app` with the session GUCs (RLS is the row boundary) and hands the
 handler a `FacilisHandlerEvent` that does **not** carry the root client (`context.facilis` has
@@ -2924,7 +2973,10 @@ children, materialized or foreign tables), then re-grants only the RLS tables �
 table is `REVOKE`d from `facilis_app` and `PUBLIC`. No table default privilege is installed, so a
 table an artifact creates stays closed until its RLS is on and the function runs again — the first
 query fails closed with `permission denied`. Sequences remain granted (USAGE cannot read or write
-a table). The role is `NOSUPERUSER NOBYPASSRLS` and stays `NOINHERIT`, so a future `GRANT
+a table). `ensureIdentityFunctions(db)` is the second provisioning function: it creates or
+replaces the authentication definer surface (§8.4.5), revokes `PUBLIC` and grants `facilis_app`;
+it runs after `ensureAppRole` and the schema reconcile, in dev boot and as the operator's step
+(POSTGRES §4). The role is `NOSUPERUSER NOBYPASSRLS` and stays `NOINHERIT`, so a future `GRANT
 other_role TO facilis_app` cannot silently widen the runtime — there is no second role to inherit
 from today.
 
@@ -2956,7 +3008,10 @@ deliberately not project-graph nodes yet.
 app-scoped. `sessions`, `user_roles`, `api_clients` and `api_tokens` have no tenant column of
 their own: their policy is an `EXISTS` over `users` (the D-053 inheritance pattern), so they are
 visible exactly when their parent user is — for an API client, its `users.is_service` service
-account (D-142). `roles` and
+account (D-142). `users` requires both halves: the deployment tenant in `app.tenant_id` and a
+resolved identity in `app.user_id` (`users_tenant_access`), so an anonymous request reaches zero
+users and a read that happens before the identity exists goes through the definer surface
+(§8.4.5, D-20261212-authentication-reads-are-a-definer-surface-not-an-elevation). `roles` and
 `role_permissions` are system-only: the release artifact's seed writes them, and permissions reach the app
 from `facilis.config.ts` through `expandRoles`, never from the table.
 

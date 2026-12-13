@@ -36,6 +36,15 @@ export {
   type IssueApiTokenInput,
   type ValidatedApiToken,
 } from "./api-clients.ts";
+export {
+  ensureIdentityFunctions,
+  resolveServiceAccountIdentity,
+  resolveSessionIdentity,
+  resolveTokenIdentity,
+  type CredentialIdentity,
+  type IdentityReader,
+  type ServiceAccountIdentity,
+} from "./identity-functions.ts";
 export { normalizeEmail } from "./email.ts";
 export { expandRoles, hasPermission, type AuthConfig, type AuthContext } from "./roles.ts";
 export {

@@ -42,6 +42,8 @@ const noSsoAudit: SsoAudit = () => undefined;
 let db: FacilisDb;
 let system: PasskeyDeps["system"];
 let clock: Date;
+/** The signed-in identity the tightened users policy requires in the scope. */
+let actorId: string;
 
 function deps(overrides: Partial<PasskeyDeps> = {}): PasskeyDeps {
   return {
@@ -60,9 +62,9 @@ function deps(overrides: Partial<PasskeyDeps> = {}): PasskeyDeps {
   };
 }
 
-/** Runs one ceremony step the way a request does: as the app role inside the tenant scope. */
+/** Runs one ceremony step the way a request does: as the app role, with an identity in scope. */
 function scoped<T>(fn: (scopedDb: PolicyScopedDatabase) => Promise<T>): Promise<T> {
-  return runWithPolicyScope(db, { tenantId: TENANT_ID }, fn);
+  return runWithPolicyScope(db, { tenantId: TENANT_ID, userId: actorId }, fn);
 }
 
 interface UserFixture {
@@ -147,7 +149,7 @@ function disable(userId: string, input: { password?: string; recoveryCode?: stri
 
 beforeAll(async () => {
   db = await createAuthTestDb();
-  system = (_options, fn) => runWithPolicyScope(db, { tenantId: TENANT_ID }, fn);
+  system = (_options, fn) => runWithPolicyScope(db, { tenantId: TENANT_ID, userId: actorId }, fn);
 });
 
 afterAll(async () => {
@@ -158,6 +160,12 @@ beforeEach(async () => {
   clock = new Date("2026-12-06T12:00:00.000Z");
   // Every test starts from an empty user table; credentials, challenges and codes cascade.
   await db.db.delete(users);
+  const [actor] = await db.db
+    .insert(users)
+    .values({ email: "system@facilis.invalid", tenantId: TENANT_ID, isService: true })
+    .returning({ id: users.id });
+  if (actor === undefined) throw new Error("failed to insert the actor fixture");
+  actorId = actor.id;
 });
 
 describe("passkey registration and login", () => {

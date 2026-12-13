@@ -38,16 +38,31 @@ export default defineAuthorizedHandler(
     description: "Log in and start a session.",
   },
   async (event, { body, db, log, sudo }) => {
-    const [user] = await db
-      .select({
-        id: users.id,
-        passwordHash: users.passwordHash,
-        isService: users.isService,
-        emailVerifiedAt: users.emailVerifiedAt,
-      })
-      .from(users)
-      .where(eq(users.email, body.email))
-      .limit(1);
+    // The lookup runs before a session exists, and the tightened users policy requires an
+    // identity: an anonymous ctx.db read returns zero rows. The audited system elevation is the
+    // one documented path for a pre-identity read
+    // (D-20261212-authentication-reads-are-a-definer-surface).
+    const user = await sudo(
+      {
+        actor: "system:auth",
+        operation: "auth:login:lookup",
+        reason: "The password login resolves the account by email before a session exists.",
+        tables: ["users"],
+      },
+      async (elevatedDb) => {
+        const [row] = await elevatedDb
+          .select({
+            id: users.id,
+            passwordHash: users.passwordHash,
+            isService: users.isService,
+            emailVerifiedAt: users.emailVerifiedAt,
+          })
+          .from(users)
+          .where(eq(users.email, body.email))
+          .limit(1);
+        return row;
+      },
+    );
 
     // Same response AND the same PBKDF2 cost for an unknown email, an account without a
     // password (SSO) and a service account: no enumeration by body or by timing (SEC-11).
@@ -97,7 +112,17 @@ export default defineAuthorizedHandler(
       return { mfa: "totp" };
     }
 
-    const session = await createSession(db, user.id, { ttlMs: config.auth.sessionDurationMs });
+    // Starting the session is a write, and the request is still anonymous: the sessions policy
+    // inherits the parent users row, so it needs the same identity the lookup used.
+    const session = await sudo(
+      {
+        actor: "system:auth",
+        operation: "auth:login:session",
+        reason: "The password factor succeeded before a session exists.",
+        tables: ["users", "sessions"],
+      },
+      (elevatedDb) => createSession(elevatedDb, user.id, { ttlMs: config.auth.sessionDurationMs }),
+    );
     // h3's setCookie under the hood: it stages the cookie on the event's response headers,
     // the only surface that survives this response path (D-038).
     setSessionCookie(event, session.id, { ttlMs: config.auth.sessionDurationMs });
