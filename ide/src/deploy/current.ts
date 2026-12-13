@@ -12,6 +12,7 @@ import { webAccessFor, type WebPolicy } from "./web-policy.ts";
 declare const __FACILIS_DEPLOYMENT__: ResolvedDeployment | undefined;
 declare const __FACILIS_ENV_VERSION__: string | undefined;
 declare const __FACILIS_MINIMUM_PACKAGES__: Record<string, string> | undefined;
+declare const __FACILIS_TAILWIND_VERSION__: string | undefined;
 
 export const deployment: ResolvedDeployment =
   typeof __FACILIS_DEPLOYMENT__ !== "undefined" ? __FACILIS_DEPLOYMENT__ : openDeployment();
@@ -31,6 +32,15 @@ export const environmentVersion: string =
  */
 export const frameworkPackageMinimums: Record<string, string> =
   typeof __FACILIS_MINIMUM_PACKAGES__ !== "undefined" ? __FACILIS_MINIMUM_PACKAGES__ : {};
+
+/**
+ * The Tailwind version a generated project pins its `@tailwindcss/oxide-wasm32-wasi` binding to
+ * (D-090): the version `@facilis.dev/frontend` owns and `@facilis.dev/vite` compiles
+ * (D-20261213 §6). Compiled at build time like the minimum table, so the template no longer
+ * reads the example's devDependency — one number, checked for drift where it is read.
+ */
+export const tailwindVersion: string =
+  typeof __FACILIS_TAILWIND_VERSION__ !== "undefined" ? __FACILIS_TAILWIND_VERSION__ : "";
 
 export const isManaged: boolean = deployment.profile === "managed";
 

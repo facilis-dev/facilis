@@ -299,3 +299,32 @@ stamp is stale and the route falls back to the shell, so edited code never hydra
 old markup. Full-stack public data is fetched from the project's built server booted in dev
 mode (the build-time pass is not a deployment; D-068's production PGlite guard is unchanged),
 with no session and no system identity.
+
+## 12. `vite.config.ts` — the Vite preset
+
+`vite.config.ts` names **one** plugin. A full-stack project uses `facilis()` from
+`@facilis.dev/vite`; a static template uses `staticApp()` from `@facilis.dev/vite/static` and
+passes its `prerender()` declaration (§11) through `plugins`:
+
+```ts
+// full-stack: Nitro, Tailwind and React in one plugin
+import { facilis } from "@facilis.dev/vite";
+
+export default facilis();
+
+// static: the same defaults without the Nitro mount, plus the prerender allowlist
+import { prerender } from "@facilis.dev/nitro/prerender";
+import { staticApp } from "@facilis.dev/vite/static";
+
+export default staticApp({
+  plugins: [prerender({ routes: ["/", "/about"], origin: "https://example.com" })],
+});
+```
+
+The preset supplies the framework defaults a project would otherwise repeat: `cacheDir:
+".vite-cache"` (the optimizer cache must live at the project root — the VM never mirrors
+`node_modules`), the `~` project-root alias, port 3000 with `strictPort`, and the dev vhost
+allowlist. A project overrides only what it changes, through `config`; its own plugins go in
+`plugins`. It never declares `@vitejs/plugin-react`, `@tailwindcss/vite` or `tailwindcss`
+itself (D-20261213): the preset owns them, which is what keeps a generated project to one React
+transform instance.

@@ -10,7 +10,7 @@
 // Everything else the project contains comes from examples/todo-app (example-template.ts);
 // this file only writes what cannot: the npm wrapper package.json and the standalone README.
 
-import { frameworkPackageMinimums } from "@/deploy/current";
+import { frameworkPackageMinimums, tailwindVersion } from "@/deploy/current";
 import { examplePackageJson } from "./example-template";
 import { localPackageSpec, localPackagesEnabled } from "./local-packages";
 import { publishedFrameworkPin } from "./package-minimums";
@@ -104,24 +104,29 @@ export function fullstackPackageJson(
   for (const [name, spec] of Object.entries(extras)) {
     if (dependencies[name] === undefined) dependencies[name] = spec;
   }
-  const tailwindcss = example.devDependencies["tailwindcss"];
   const devDependencies: Record<string, string> = {
     // The IDE feeds installed @types/*.d.ts files to Monaco's TypeScript service, so a
     // project without these reports TS2307 "Cannot find module 'react'" on src/app.tsx.
     "@types/react": example.devDependencies["@types/react"] ?? "19.3.0",
     "@types/react-dom": example.devDependencies["@types/react-dom"] ?? "19.3.0",
-    ...vmDevDependencies(tailwindcss),
-    "@vitejs/plugin-react": example.devDependencies["@vitejs/plugin-react"] ?? "6.1.2",
+    // Tailwind CSS v4 is the v2 template's styling layer, and its toolchain is a VM-only
+    // addition that must not leak into the example: the oxide wasm32 binding is added by
+    // vmDevDependencies for exactly that reason (D-090, D-20261213 §6).
+    ...vmDevDependencies(tailwindVersion),
     vite: example.devDependencies["vite"] ?? "8.3.5",
+    // Framework build dependencies: the project's vite.config.ts imports @facilis.dev/vite,
+    // and the example declares it as a devDependency — copying only `dependencies` below
+    // would silently drop the preset from the generated manifest. Each package pins its own
+    // committed version (D-166/D-198); the dev local path vendors it instead (D-196).
+    ...Object.fromEntries(
+      Object.keys(example.devDependencies)
+        .filter((name) => name.startsWith("@facilis.dev/"))
+        .map((name) => [
+          name,
+          local ? localPackageSpec(name) : publishedFrameworkPin(name, frameworkPackageMinimums),
+        ]),
+    ),
   };
-  // Tailwind CSS v4 is the v2 template's styling layer, but its toolchain is a VM-only
-  // addition and must not leak into the example: the oxide wasm32 binding is added by
-  // vmDevDependencies for exactly that reason. A v1 project has no tailwindcss
-  // dependency, so it gets none of the three.
-  if (tailwindcss !== undefined) {
-    devDependencies["tailwindcss"] = tailwindcss;
-    devDependencies["@tailwindcss/vite"] = example.devDependencies["@tailwindcss/vite"] ?? "4.3.5";
-  }
   return (
     JSON.stringify(
       {

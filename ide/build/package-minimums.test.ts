@@ -9,7 +9,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { readPackageMinimums, releasedVersion } from "./package-minimums.ts";
+import { readPackageMinimums, readTailwindVersion, releasedVersion } from "./package-minimums.ts";
 
 const roots: string[] = [];
 
@@ -53,6 +53,39 @@ describe("readPackageMinimums", () => {
     expect(() => readPackageMinimums(packagesDir({ core: { name: "@facilis.dev/core" } }))).toThrow(
       "no released version",
     );
+  });
+});
+
+/** The two framework manifests readTailwindVersion compares. */
+function tailwindManifests(frontend: unknown, preset: unknown): Record<string, unknown> {
+  return {
+    frontend: { name: "@facilis.dev/frontend", dependencies: frontend },
+    vite: { name: "@facilis.dev/vite", dependencies: preset },
+  };
+}
+
+describe("readTailwindVersion", () => {
+  it("reads the engine version the frontend package owns", () => {
+    expect(
+      readTailwindVersion(
+        packagesDir(tailwindManifests({ tailwindcss: "4.3.5" }, { tailwindcss: "4.3.5" })),
+      ),
+    ).toBe("4.3.5");
+  });
+
+  it("fails the build when the preset pins a different engine version", () => {
+    // The template would otherwise install an engine and a wasm binding from two releases.
+    expect(() =>
+      readTailwindVersion(
+        packagesDir(tailwindManifests({ tailwindcss: "4.3.5" }, { tailwindcss: "4.3.6" })),
+      ),
+    ).toThrow("tailwindcss pins disagree");
+  });
+
+  it("fails the build when a manifest lost its tailwindcss dependency", () => {
+    expect(() =>
+      readTailwindVersion(packagesDir(tailwindManifests({ tailwindcss: "4.3.5" }, {}))),
+    ).toThrow("no tailwindcss dependency");
   });
 });
 

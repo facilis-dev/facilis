@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import { createDocsTemplate, docsExampleSources } from "./docs-template";
+import { tailwindVersion } from "@/deploy/current";
 import { PROJECT_PACKAGE_MANAGER } from "./template-files";
 import type { FacilisManifest } from "./template-types";
 
@@ -62,7 +63,10 @@ describe("docs template", () => {
     );
     // The route table the IDE's graph reads (D-160): pages stay files under src/pages.
     expect(files["src/app.tsx"]).toContain("<Routes>");
-    expect(files["vite.config.ts"]).toContain("port: 3000");
+    // One plugin names the framework defaults (port 3000 and the dev vhosts included), the
+    // Tailwind layer and React; the project keeps only its prerender declaration (D-20261213).
+    expect(files["vite.config.ts"]).toContain('from "@facilis.dev/vite/static"');
+    expect(files["vite.config.ts"]).toContain("export default staticApp({");
     // The static prerender declaration (D-202): one plugin call with a literal allowlist
     // covering the docs routes, so the IDE previews prerendered docs pages.
     expect(files["vite.config.ts"]).toContain(
@@ -79,17 +83,19 @@ describe("docs template", () => {
     expect(paths).not.toContain("facilis.config.ts");
     // D-202/D-168 amendment: the runtime stays framework-free (no server, no db, no config),
     // but the UI stack itself is a framework dependency (D-20261213): the static template
-    // carries the frontend surface and exactly one build-time-only devDependency, the
-    // prerender Vite plugin entry.
+    // carries the frontend surface and the build-time-only devDependencies: the Vite preset and
+    // the prerender pass it composes (D-20261213).
     expect(
       Object.keys(pkg.dependencies).filter((name) => name.startsWith("@facilis.dev/")),
     ).toEqual(["@facilis.dev/frontend"]);
     expect(pkg.dependencies["@facilis.dev/frontend"]).toMatch(/^[0-9]+\.[0-9]+\.[0-9]+$/);
     expect(
       Object.keys(pkg.devDependencies).filter((name) => name.startsWith("@facilis.dev/")),
-    ).toEqual(["@facilis.dev/nitro"]);
-    // Release mode pins the package's own exact version, never the example's workspace spec.
-    expect(pkg.devDependencies["@facilis.dev/nitro"]).toMatch(/^[0-9]+\.[0-9]+\.[0-9]+$/);
+    ).toEqual(["@facilis.dev/nitro", "@facilis.dev/vite"]);
+    // Release mode pins each package's own exact version, never the example's workspace spec.
+    for (const name of ["@facilis.dev/nitro", "@facilis.dev/vite"]) {
+      expect(pkg.devDependencies[name]).toMatch(/^[0-9]+\.[0-9]+\.[0-9]+$/);
+    }
   });
 
   it("keeps the content pipeline pure JS for the WebContainer", () => {
@@ -108,10 +114,10 @@ describe("docs template", () => {
     expect(pkg.packageManager).toBe(PROJECT_PACKAGE_MANAGER);
     expect(pkg.scripts.preinstall).toBe("node scripts/check-pm.mjs");
     expect(pkg.devDependencies["@rolldown/binding-wasm32-wasi"]).toBeTruthy();
-    // The oxide binding must move in lockstep with the engine it was built against.
-    expect(pkg.devDependencies["@tailwindcss/oxide-wasm32-wasi"]).toBe(
-      pkg.devDependencies["tailwindcss"],
-    );
+    // The oxide binding must move in lockstep with the engine it was built against: the
+    // generated project no longer declares tailwindcss, so the pin comes from the framework
+    // manifests (D-20261213 §6) rather than from the example's devDependency.
+    expect(pkg.devDependencies["@tailwindcss/oxide-wasm32-wasi"]).toBe(tailwindVersion);
     expect(pkg.overrides["@emnapi/core"]).toBe("2.0.0-beta.2");
     // Test/lint tooling belongs to the example's workspace, not the generated site.
     expect(pkg.devDependencies).not.toHaveProperty("vitest");

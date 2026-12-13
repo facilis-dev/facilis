@@ -1,11 +1,22 @@
 # 📘 Facilis — Full Specification
 
-**Version:** 1.58 (The frontend dependency and stylesheet surface, D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface)
+**Version:** 1.59 (The Vite preset, D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface)
 **Status:** Phases 0–4 are complete and verified (headless suites + the browser harness, `pnpm ide:smoke`); Phase 5 is retired (D-131) and Phase 6 (polish + demo) is in progress; Phase 7+ is the post-MVP backlog. The current state is in [`STATUS.md`](./STATUS.md); the phase table is §12.
 **Purpose:** Single source of truth for development
 
 **Changelog:**
 
+- v1.59 — `@facilis.dev/vite` is the Vite preset (epic #347): one plugin in `vite.config.ts`.
+  `facilis()` composes the Tailwind v4 layer, the framework's Nitro mount and React; `staticApp()`
+  in `@facilis.dev/vite/static` does the same without the Nitro mount and composes the project's
+  `prerender()` pass. Both return the framework defaults a project would otherwise repeat
+  (`cacheDir: ".vite-cache"`, the `~` alias, port 3000 and the dev vhosts), and a project keeps
+  only its own overrides. The four examples name one plugin and no longer declare
+  `@vitejs/plugin-react`, `@tailwindcss/vite` or `tailwindcss`; the generated manifest carries the
+  preset as a build dependency, and the IDE reads the `@tailwindcss/oxide-wasm32-wasi` pin from
+  the framework manifests instead of the example's devDependency — one number, and a drift between
+  the frontend package and the preset fails the build. §5.6, §5.13, Appendix E and
+  docs/FRONTEND.md §12 follow.
 - v1.58 — `@facilis.dev/frontend` ships the UI stack's dependency and stylesheet surface
   (epic #347). The root entry re-exports `cn`/`clsx`/`twMerge`/`cva`, the Base UI parts the
   templates copy (under a `Base` prefix), the icon surface and the toast hooks; `./styles.css`
@@ -603,7 +614,7 @@ User chat ──→ AI (BYO key) ──→ AIResponse (JSON)
 ├── locales/en.json, it.json
 ├── .facilis/                     dev-only state, never source: db/snapshot.tar.gz, binary/, logs/*.jsonl (D-119)
 ├── index.html
-├── vite.config.ts                plugins: [tailwindcss(), facilis(), react()]
+├── vite.config.ts                one plugin: facilis() / staticApp() (@facilis.dev/vite, D-20261213)
 ├── facilis.config.ts             the one config: roles, permissions, storage, nitro options
 ├── tsconfig.json
 ├── package.json                  scripts.dev = "vite dev"; @facilis.dev/* pinned exactly (D-166)
@@ -678,10 +689,14 @@ third-party library is owned by a Facilis package and reached through its entry 
 (`@facilis.dev/core/zod`, `@facilis.dev/db/pg-core`, `@facilis.dev/auth/browser`): a project never
 declares a library a Facilis package already owns, because pnpm's isolated layout would give it a
 second instance. The manifest is a copy of the example's, so an example declares what it imports, and
-the static path's drop-list is explicit data rather than an implicit set. `@facilis.dev/frontend`
-owns `tailwindcss` and the `./styles.css` entry, `@facilis.dev/vite` owns `@tailwindcss/vite`, and
-the IDE build reads the Tailwind version from the frontend package when it emits the
-`@tailwindcss/oxide-wasm32-wasi` pin (D-090) — one source of truth, not the example's devDependency.
+the static path's drop-list is explicit data rather than an implicit set. An example declares its
+framework **build** dependencies too (`@facilis.dev/vite` in `devDependencies`, §5.13) and the
+generated manifest carries them: copying only `dependencies` would silently drop the preset the
+project's `vite.config.ts` imports. `@facilis.dev/frontend` owns `tailwindcss` and the
+`./styles.css` entry, `@facilis.dev/vite` owns `@tailwindcss/vite`, and the IDE build reads the
+Tailwind version from the framework manifests when it emits the `@tailwindcss/oxide-wasm32-wasi`
+pin (D-090) — one source of truth, not the example's devDependency, and a frontend/preset drift
+fails the build.
 An allowlist guard enforces the surface and fails on a new unapproved dependency or a bare
 third-party import in an example's sources (epic #347).
 
@@ -1205,13 +1220,11 @@ When `auth.sso.providers` is non-empty, the module also registers one handler fo
 **Registration in the starter's `vite.config.ts`:**
 
 ```typescript
-import { defineConfig } from "vite"
-import { facilis } from "@facilis.dev/nitro/vite"
-import react from "@vitejs/plugin-react"
+import { facilis } from "@facilis.dev/vite"
 
-export default defineConfig({
-  plugins: [facilis(), react()], // facilis() mounts Nitro; order in this array does not matter
-})
+// The preset composes the Tailwind layer, facilis() (which mounts Nitro) and React, and
+// supplies the framework defaults (cacheDir, the "~" alias, port 3000, the dev vhosts).
+export default facilis()
 ```
 
 **Nitro options in `facilis.config.ts`:**
@@ -1504,6 +1517,34 @@ builds a fixture and turns red when it breaks or drifts. `react` stays an option
 keeps the single React instance it declares, and the package owns `tailwindcss`'s exact version (§4.2).
 A project's own `src/styles.css` imports the package entry first and keeps its `@theme` mapping,
 palettes and base layer local.
+
+### 5.13 `@facilis.dev/vite`
+
+The **Vite preset**: one import in a project's `vite.config.ts` instead of the four decisions
+every example repeated (D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface).
+It owns `@vitejs/plugin-react`, `@tailwindcss/vite` and `tailwindcss` at the repository's exact
+pins; `vite` stays a peer, and the project declares it.
+
+Exports:
+
+- Root: `facilis(options?)` — the full-stack config. It composes `tailwindcss()`, the
+  framework's `facilis()` (§5.6, which mounts Nitro) and `react()`, and returns the framework
+  defaults: `cacheDir: ".vite-cache"` (§4.2 — the VM never mirrors `node_modules`, so the
+  optimizer cache must live at the project root), the `~` project-root alias, port 3000 with
+  `strictPort`, and the dev vhost allowlist (DEV.md §4).
+- `./static`: `staticApp(options?)` — the static-template config: `tailwindcss()`, `react()` and
+  the same defaults, without the Nitro mount. The project passes its build-time `prerender()`
+  pass through `plugins` (D-202), because that allowlist is the project's declared surface,
+  analyzed statically and edited by the IDE (`docs/FRONTEND.md` §11).
+- Both accept `config` (a partial Vite config merged over the defaults) and `plugins` (project
+  plugins composed after the preset's own), so a project keeps only its own overrides.
+
+A preset returns a plain config object, never a callback: the config file stays loadable by
+Node's native ESM loader (`vite --configLoader native`) with no transform step of its own. The
+package is a **build** dependency of a generated project — the example declares it in
+`devDependencies` and the IDE copies it into the generated manifest with the package's own
+exact released version (§4.2). The preset and `@facilis.dev/frontend` must agree on the
+`tailwindcss` version; the IDE build refuses to compile a template when they disagree (§4.2).
 
 ## 6. The `/__facilis/manifest` Endpoint
 
@@ -4277,16 +4318,13 @@ leaves the account pending and logs the delivery failure.
 ### `vite.config.ts`
 
 ```typescript
-import { defineConfig } from "vite"
-import { facilis } from "@facilis.dev/nitro/vite"
-import react from "@vitejs/plugin-react"
+import { facilis } from "@facilis.dev/vite"
 
-export default defineConfig({
-  plugins: [facilis(), react()],
-})
+export default facilis()
 ```
 
-`facilis()` mounts Nitro and reads the project's Nitro options from the optional `nitro` section
+The project names one plugin (§5.13): `facilis()` from `@facilis.dev/vite` composes the
+Tailwind v4 layer, the framework's Nitro mount and React. It mounts Nitro and reads the project's Nitro options from the optional `nitro` section
 of `facilis.config.ts` (Appendix B). The framework supplies `serverDir: "./server"` and
 `experimental.openAPI: true`; a project overrides only what it changes. There is no
 `nitro.config.ts`.

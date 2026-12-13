@@ -20,7 +20,7 @@ import {
 import { DEPLOYMENT_CONFIG_ENV, deploymentFromEnv } from "./src/deploy/load.ts";
 import { PROVIDER_BASE_URLS } from "./src/deploy/provider-hosts.ts";
 import type { ResolvedDeployment } from "./src/deploy/types.ts";
-import { readPackageMinimums } from "./build/package-minimums.ts";
+import { readPackageMinimums, readTailwindVersion } from "./build/package-minimums.ts";
 import { gitProxyDevPlugin } from "./vite.git-proxy.ts";
 import { egressProxyDevPlugin } from "./vite.egress-proxy.ts";
 
@@ -203,9 +203,10 @@ function gitNetworkStub(deployment: ResolvedDeployment): Plugin {
 export function deploymentPlugin(): Plugin[] {
   const loaded = loadDeployment();
   const version = process.env[ENV_VERSION] ?? "0.0.0";
-  // D-198: the minimum table is the committed packages/*/package.json versions, read at
-  // config time so dev, build and Vitest all compile the same literal.
-  const minimums = readPackageMinimums(fileURLToPath(new URL("../packages", import.meta.url)));
+  // D-198, D-20261213 §6: the package minimums and the one Tailwind pin are compiled from the
+  // committed manifests, so dev, build and Vitest agree; a frontend/preset drift fails here.
+  const packagesDir = fileURLToPath(new URL("../packages", import.meta.url));
+  const minimums = readPackageMinimums(packagesDir);
   let resolved: ResolvedConfig | null = null;
 
   return [
@@ -225,12 +226,11 @@ export function deploymentPlugin(): Plugin[] {
         const define: Record<string, string> = {
           __FACILIS_DEPLOYMENT__: JSON.stringify(loaded.deployment),
           __FACILIS_ENV_VERSION__: JSON.stringify(version),
-          // The released @facilis.dev/* versions, one per package (D-166/D-198): new
-          // projects pin each dep to its own version, and the boot gate enforces them.
+          // The released versions (D-166/D-198): a project pins each to its own.
           __FACILIS_MINIMUM_PACKAGES__: JSON.stringify(minimums),
-          // Dev-only local workspace packages (issue #41, D-196): true only for a real dev
-          // server, never a production build, and never under Vitest (which also runs in
-          // serve mode) so unit tests stay in the release/npm mode by default.
+          __FACILIS_TAILWIND_VERSION__: JSON.stringify(readTailwindVersion(packagesDir)),
+          // Dev-only local workspace packages (issue #41, D-196): a real dev server only,
+          // never a build and never Vitest, so unit tests stay in the release/npm mode.
           // FACILIS_IDE_LOCAL_PACKAGES=0 opts back into npm to test a pinned release.
           __FACILIS_LOCAL_PACKAGES__: JSON.stringify(
             env.command === "serve" &&

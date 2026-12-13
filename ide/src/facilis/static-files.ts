@@ -8,7 +8,7 @@
 // process.arch is "wasm32" (DEV.md 6.1). Test/lint tooling stays out: the generated
 // project is a site, not a workspace member.
 
-import { frameworkPackageMinimums } from "@/deploy/current";
+import { frameworkPackageMinimums, tailwindVersion } from "@/deploy/current";
 import { publishedFrameworkPin } from "./package-minimums";
 import { localPackageSpec, localPackagesEnabled } from "./local-packages";
 import { PROJECT_PACKAGE_MANAGER, VM_OVERRIDES, vmDevDependencies } from "./template-files";
@@ -102,10 +102,10 @@ export function staticPackageJson(
   const devDependencies: Record<string, string> = {};
   for (const [name, spec] of Object.entries(example.devDependencies ?? {})) {
     if (EXAMPLE_ONLY_DEV_DEPENDENCIES.has(name) || spec === "catalog:") continue;
-    // The static template carries one build-time-only framework devDependency: the prerender
-    // Vite plugin (D-202/D-168 amendment). Pin it like a runtime dep — each package's own exact
-    // version (D-166/D-198) or the dev local path (D-196) — never a workspace spec; the runtime
-    // stays framework-free.
+    // The static template's framework devDependencies are build-time only: the Vite preset and
+    // the prerender pass it composes (D-202/D-168, D-20261213). Pin them like a runtime dep —
+    // each package's own exact version (D-166/D-198) or the dev local path (D-196) — never a
+    // workspace spec; the runtime stays framework-free.
     devDependencies[name] = name.startsWith("@facilis.dev/")
       ? local
         ? localPackageSpec(name)
@@ -129,7 +129,10 @@ export function staticPackageJson(
         dependencies,
         devDependencies: {
           ...devDependencies,
-          ...vmDevDependencies(example.devDependencies?.["tailwindcss"]),
+          // The engine comes through @facilis.dev/frontend's stylesheet, so the oxide pin
+          // reads the framework manifests, never the example's own devDependencies
+          // (D-20261213 §6).
+          ...vmDevDependencies(tailwindVersion),
         },
         overrides: VM_OVERRIDES,
         ...(example.engines === undefined ? {} : { engines: example.engines }),

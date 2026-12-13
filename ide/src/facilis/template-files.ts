@@ -36,15 +36,19 @@ export const VM_OVERRIDES: Readonly<Record<string, string>> = {
  *
  * @tailwindcss/oxide-wasm32-wasi is the Tailwind engine's wasm32 binding: the VM reports
  * process.arch "wasm32", so it resolves there, while on the host it is EBADPLATFORM and
- * must not leak into the example's own install. Pinning it to the same exact version as
- * tailwindcss keeps the engine and its binding in lockstep.
+ * must not leak into the example's own install. The version is the one the framework
+ * manifests agree on (tailwindVersion, D-20261213 §6), so the engine and its binding stay in
+ * lockstep even though the generated project no longer declares the engine itself.
  */
-export function vmDevDependencies(tailwindcss?: string): Record<string, string> {
-  const devDependencies: Record<string, string> = {
+export function vmDevDependencies(tailwindcss: string): Record<string, string> {
+  if (tailwindcss === "") {
+    // A build without the compiled define would ship a project with an unpinned binding.
+    throw new Error("the Tailwind version was not compiled into this build");
+  }
+  return {
     "@rolldown/binding-wasm32-wasi": ROLLDOWN_WASM_BINDING,
+    "@tailwindcss/oxide-wasm32-wasi": tailwindcss,
   };
-  if (tailwindcss !== undefined) devDependencies["@tailwindcss/oxide-wasm32-wasi"] = tailwindcss;
-  return devDependencies;
 }
 
 const checkPm = `// Runs as the project preinstall hook: the project must be installed with npm.

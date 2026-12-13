@@ -1,0 +1,61 @@
+{
+  "name": "@facilis.dev/vite",
+  "version": "0.1.0-dev",
+  "type": "module",
+  "description": "Facilis Vite preset: one plugin composing the Tailwind v4 layer, the framework pass and React, with the defaults every generated project repeats (D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface).",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./static": "./src/static-app.ts",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "scripts": {
+    "dev": "tsc -p tsconfig.json --noEmit --watch --preserveWatchOutput",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "oxlint src",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@facilis.dev/nitro": "workspace:*",
+    "@tailwindcss/vite": "4.3.5",
+    "@vitejs/plugin-react": "6.1.2",
+    "tailwindcss": "4.3.5"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:",
+    "vite": "8.3.5",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "vite": "8.3.5"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/facilis-dev/facilis.git",
+    "directory": "packages/vite"
+  },
+  "homepage": "https://github.com/facilis-dev/facilis/tree/main/packages/vite#readme",
+  "bugs": {
+    "url": "https://github.com/facilis-dev/facilis/issues"
+  },
+  "keywords": [
+    "facilis",
+    "framework",
+    "vite",
+    "tailwind",
+    "react"
+  ]
+}
