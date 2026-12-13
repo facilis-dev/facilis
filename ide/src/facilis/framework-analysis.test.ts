@@ -98,7 +98,7 @@ describe("project analysis with framework sources", () => {
     // 81 after #86 added the public-stats page + route (2 nodes, 5 edges); 76 after D-157, the
     // W1/W3 routes and the todos detail/stats routes: session/jobs routes no longer declare tables
     // they do not touch, while the task, workflow and detail routes add their own route-table edges.
-    expect(analysis.graph.edges).toHaveLength(92);
+    expect(analysis.graph.edges).toHaveLength(91);
   });
 
   it("links the file route and the re-exported tables through the graph", () => {
@@ -131,7 +131,7 @@ describe("project analysis with framework sources", () => {
   it('draws the whole analysis when no visibility preference is saved ("all" default)', () => {
     const view = buildProjectGraphView({ graph: analysis.graph });
     expect(view.nodes).toHaveLength(54);
-    expect(view.edges).toHaveLength(92);
+    expect(view.edges).toHaveLength(91);
     expect(view.stats.hiddenNodes).toBe(0);
     expect(routeCount(view)).toBe(24);
     expect(drawnTableNames(view)).toEqual([
@@ -178,9 +178,9 @@ describe("project analysis with framework sources", () => {
 
   it('keeps the framework tables the project actually uses in "used" mode', () => {
     const view = buildProjectGraphView({ graph: analysis.graph, tableVisibility: "used" });
-    expect(view.stats.hiddenNodes).toBe(9);
-    expect(view.nodes).toHaveLength(45);
-    expect(view.edges).toHaveLength(85);
+    expect(view.stats.hiddenNodes).toBe(10);
+    expect(view.nodes).toHaveLength(44);
+    expect(view.edges).toHaveLength(83);
     expect(drawnTableNames(view)).toEqual([
       "api_clients",
       "api_tokens",
@@ -190,7 +190,6 @@ describe("project analysis with framework sources", () => {
       "facilis_files",
       "facilis_tasks",
       "facilis_workflows",
-      "roles",
       "sessions",
       "todo_files",
       "todos",
@@ -227,6 +226,7 @@ describe("project analysis with framework sources", () => {
       "auth_totp_recovery_codes",
       "facilis_jobs",
       "role_permissions",
+      "roles",
     ]);
     // At least one hidden table is genuinely unused: the analyzed graph has no edge into
     // facilis_jobs at all (POST /api/jobs enqueues through ctx.jobs and declares no relation),

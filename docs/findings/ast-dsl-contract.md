@@ -335,10 +335,10 @@ detail: the node/edge contract does not change and no alternative view mode is a
 |---|---|---|
 | `fk` | table → table | physical foreign key from `.references`; label columns + onDelete |
 | `relation` | table → table | logical edge from Drizzle `relations()`; one/many |
-| `route-table` | route → table | solid for `dbTables`, dashed for `dbColumns`; `access: "elevated"` (one warning colour) when the table is in a `ctx.sudo`/`ctx.system` call |
+| `route-table` | route → table | solid for `dbTables`, dashed for `dbColumns`; `access: "elevated"` (one warning colour) when the table is in a `ctx.sudo` call |
 | `page-route` | page → route | direct/indirect; dynamic links dashed/unknown |
 | `page-link` | page → page | explicit `Link`/`NavLink`/`navigate` target resolved through the route table |
-| `route-view` | route → view | a view named in the route's `dbTables` declaration (D-157); solid, `access: "elevated"` inside a `ctx.sudo`/`ctx.system` whose `tables` name it |
+| `route-view` | route → view | a view named in the route's `dbTables` declaration (D-157); solid, `access: "elevated"` inside a `ctx.sudo` whose `tables` name it |
 | `view-base` | view → table/view | base tables declared by `defineView.tables` (metadata only, D-097) |
 | `route-permission` | route → permission | optional, later |
 

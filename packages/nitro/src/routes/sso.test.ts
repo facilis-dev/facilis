@@ -75,6 +75,7 @@ function state(): BootstrapState {
     tasks: null,
     workflows: null,
     storage: null,
+    serviceAccounts: null,
     logging: NOOP_LOGGING_API,
     loggingConfig: DEFAULT_LOGGING_CONFIG,
   };

@@ -43,7 +43,7 @@ export default defineAuthorizedHandler(
     rateLimit: { maxRequests: 5, windowMs: 60_000 },
     description: "Register a user with the default role.",
   },
-  async (_event, { body, db, system, log, runtime }) => {
+  async (_event, { body, db, sudo, log, runtime }) => {
     // The duplicate check is a read on the anonymous, policy-scoped client so RLS still decides
     // what this caller may see.
     const [existing] = await db
@@ -58,18 +58,18 @@ export default defineAuthorizedHandler(
 
     // The caller is anonymous (registration runs before a session exists): the auth tables belong
     // to the framework, so the writes run as the audited `system:auth` actor instead of widening
-    // the route's permissions (D-099).
-    const registration = await system(
+    // the route's permissions (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role).
+    const registration = await sudo(
       {
         actor: "system:auth",
         operation: "user:register",
         reason: "Registration creates the user and default role before a session exists.",
         tables: ["users", "user_roles"],
       },
-      async (systemDb): Promise<Registration | null> => {
+      async (elevatedDb): Promise<Registration | null> => {
         if (existing !== undefined) return { kind: "duplicate", userId: existing.id };
 
-        const [user] = await systemDb
+        const [user] = await elevatedDb
           .insert(users)
           // The tenant comes from the deployment scope (FACILIS_TENANT_ID / DEFAULT_TENANT_ID),
           // set as app.tenant_id by defineAuthorizedHandler; the column default reads it (D-040).
@@ -77,14 +77,14 @@ export default defineAuthorizedHandler(
           .returning({ id: users.id });
         if (user === undefined) return null;
 
-        await systemDb
+        await elevatedDb
           .insert(userRoles)
           .values({ userId: user.id, role: config.auth.defaultRole })
           .onConflictDoNothing();
 
         // The promotion needs the operator's bootstrap token, not the email alone (D-150).
         const promoted = await registerInitialAdmin(
-          systemDb,
+          elevatedDb,
           user.id,
           body.bootstrapToken,
           runtime,

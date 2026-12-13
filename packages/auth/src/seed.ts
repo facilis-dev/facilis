@@ -1,10 +1,15 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import type { PolicyScopedDatabase } from "@facilis.dev/db";
 
 import { constantTimeEqual, sha256Hex } from "./crypto.ts";
 import { normalizeEmail } from "./email.ts";
 import type { AuthConfig } from "./roles.ts";
+import {
+  SERVICE_ACCOUNT_ROLE,
+  serviceAccountEmails,
+  SINGLE_TENANT_ID,
+} from "./service-accounts.ts";
 import { userRoles, users } from "./tables.ts";
 
 const INITIAL_ADMIN_ROLE = "admin";
@@ -42,7 +47,7 @@ export function seedFromConfig(config: AuthConfig): SeedEntry[] {
  * Deterministic, idempotent SQL for the migration/seed step: roles first, then
  * role_permissions, every statement guarded by ON CONFLICT DO NOTHING.
  */
-export function seedStatements(config: AuthConfig): string[] {
+export function seedStatements(config: AuthConfig, tenantId: string = SINGLE_TENANT_ID): string[] {
   const statements: string[] = [];
 
   for (const role of Object.keys(config.roles)) {
@@ -54,6 +59,22 @@ export function seedStatements(config: AuthConfig): string[] {
     statements.push(
       `INSERT INTO role_permissions (role, permission) VALUES (${sqlLiteral(role)}, ${sqlLiteral(permission)}) ON CONFLICT DO NOTHING;`,
     );
+  }
+
+  // Service accounts (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role):
+  // identities for the audited elevation, seeded like roles so they exist before any request.
+  // The tenant is explicit because the artifact is applied outside a request scope, and the
+  // role grant is skipped when the project declares no "admin": the boot resolution then
+  // reports the account as roleless instead of failing on a foreign key.
+  if (config.roles[SERVICE_ACCOUNT_ROLE] !== undefined) {
+    for (const email of Object.values(serviceAccountEmails(config))) {
+      statements.push(
+        `INSERT INTO users (email, is_service, tenant_id) VALUES (${sqlLiteral(email)}, true, ${sqlLiteral(tenantId)}) ON CONFLICT DO NOTHING;`,
+      );
+      statements.push(
+        `INSERT INTO user_roles (user_id, role) SELECT u.id, ${sqlLiteral(SERVICE_ACCOUNT_ROLE)} FROM users u WHERE lower(u.email) = lower(${sqlLiteral(email)}) ON CONFLICT DO NOTHING;`,
+      );
+    }
   }
 
   return statements;
@@ -130,11 +151,17 @@ async function tokenMatches(provided: string, expected: string): Promise<boolean
   return constantTimeEqual(new TextEncoder().encode(left), new TextEncoder().encode(right));
 }
 
+/**
+ * Whether a HUMAN admin exists. Service accounts carry `admin` too (that is the elevation's
+ * power), and the seed creates them before any registration happens: counting them would
+ * silently disable the operator's one-time initial-admin bootstrap (D-150).
+ */
 async function hasAdmin(db: PolicyScopedDatabase): Promise<boolean> {
   const rows = await db
     .select({ role: userRoles.role })
     .from(userRoles)
-    .where(eq(userRoles.role, INITIAL_ADMIN_ROLE))
+    .innerJoin(users, eq(users.id, userRoles.userId))
+    .where(and(eq(userRoles.role, INITIAL_ADMIN_ROLE), eq(users.isService, false)))
     .limit(1);
   return rows.length > 0;
 }

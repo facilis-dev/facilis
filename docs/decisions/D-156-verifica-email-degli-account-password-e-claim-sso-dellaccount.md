@@ -15,8 +15,8 @@ sull'indirizzo della vittima.
   un nuovo token cancella il precedente.
 - **Primitive.** `issueEmailVerification` (TTL, rotazione), `consumeEmailVerification` (single-use:
   la riga viene cancellata prima del controllo di scadenza; token sconosciuto/scaduto → `null`) e
-  `markEmailVerified` (fallback dev). Scrivono solo dentro l'elevazione audita `ctx.system`, come la
-  registrazione: la route di verifica non ha sessione (D-099).
+  `markEmailVerified` (fallback dev). Scrivono solo dentro l'elevazione audita `ctx.sudo` con `actor`, come la
+  registrazione: la route di verifica non ha sessione (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role).
 - **Config.** `auth.verification: { enabled (false), tokenTtlMs (24 h, max 30 giorni), successRedirect,
   failureRedirect }`; ogni chiave ha un default, `enabled: false` non cambia il comportamento di un
   progetto esistente.

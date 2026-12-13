@@ -1,7 +1,7 @@
 # D-199 — Service API calls count as table usage; the declaration error stays on the db clients
 **Status:** accepted (2026-11-20)
 
-**Context.** D-157/D-162 made `dbTables` an applied declaration for `ctx.db`/`ctx.sudo`/`ctx.system`
+**Context.** D-157/D-162 made `dbTables` an applied declaration for `ctx.db`/`ctx.sudo`
 and for job bodies. The workflow layer (D-135) added `ctx.tasks`/`ctx.workflows`: server-only service
 APIs bound to the request's policy-scoped transaction, whose stores touch a fixed set of tables
 (`facilis_tasks`; `facilis_workflows` + `facilis_tasks`). The route-relations walk understood only db

@@ -60,6 +60,18 @@ export {
   type ValidatedSession,
 } from "./session.ts";
 export { registerInitialAdmin, seedFromConfig, seedStatements, type SeedEntry } from "./seed.ts";
+export {
+  DEFAULT_SERVICE_ACCOUNT_EMAILS,
+  resolveServiceAccount,
+  resolveServiceAccounts,
+  SERVICE_ACCOUNT_ROLE,
+  ServiceAccountError,
+  serviceAccountEmails,
+  SINGLE_TENANT_ID,
+  type ResolvedServiceAccounts,
+  type ServiceAccountErrorCode,
+} from "./service-accounts.ts";
+export type { ServiceAccountEmails } from "./roles.ts";
 export * from "./passkeys/index.ts";
 export * from "./totp/index.ts";
 export * from "./sso/index.ts";

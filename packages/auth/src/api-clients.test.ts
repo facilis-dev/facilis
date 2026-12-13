@@ -1,11 +1,11 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
-  ensureSystemRole,
   runWithPolicyScope,
-  runWithSystemRole,
+  runWithServiceAccount,
   type FacilisDb,
+  type ServiceAccount,
 } from "@facilis.dev/db";
 
 import {
@@ -22,20 +22,36 @@ import { apiClients, apiTokens, roles, userRoles, users } from "./tables.ts";
 import { createAuthTestDb } from "./test-support.ts";
 
 const TENANT_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+const OTHER_TENANT_ID = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const SUDO_ID = "test-api-client-sudo";
+
+/** The service account the audited elevation impersonates (D-20261212-sudo-impersonates-...). */
+/** The declared roles, which are what a client may be created with. */
+const AUTH_CONFIG = { roles: { admin: ["*"], user: ["todos:read"], viewer: ["todos:read"] } };
+
+const ADMIN_ACCOUNT: ServiceAccount = {
+  userId: "cccccccc-cccc-cccc-cccc-cccccccccccc",
+  email: "system@facilis.invalid",
+  roles: ["admin"],
+  permissions: [],
+};
 
 let db: FacilisDb;
 
 /**
- * Creates a client the way a route does: inside the deployment tenant scope, under the
- * audited system identity the `roles` table requires (D-136).
+ * Provisions a client the way the bootstrap does: as the database owner, inside the deployment
+ * tenant scope.
+ *
+ * `createApiClient` validates the role against the declared config, never the system-only
+ * `roles` projection (D-136): the app role has no privilege on it and the audited elevation
+ * impersonates a user without adding a grant, so provisioning a client is deployment-time
+ * work, not a request-path escalation.
  */
 async function createClient(name: string, role: string): Promise<CreatedApiClient> {
-  return runWithPolicyScope(db, { tenantId: TENANT_ID }, (tx) =>
-    runWithSystemRole(tx, { sudoId: SUDO_ID }, (systemDb) =>
-      createApiClient(systemDb, { name, role }),
-    ),
-  );
+  return db.db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.tenant_id', ${TENANT_ID}, true)`);
+    return createApiClient(tx, { name, role }, AUTH_CONFIG);
+  });
 }
 
 async function issueToken(client: CreatedApiClient, ttlMs = 60_000): Promise<IssuedApiToken> {
@@ -67,7 +83,6 @@ async function storedToken(accessToken: string) {
 
 beforeAll(async () => {
   db = await createAuthTestDb();
-  await ensureSystemRole(db);
   await db.db.insert(roles).values([{ name: "admin" }, { name: "viewer" }]);
 }, 30_000);
 
@@ -253,3 +268,57 @@ describe("revokeApiClient", () => {
     );
   });
 });
+
+/**
+ * Restated for the impersonation elevation
+ * (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role): the API-client
+ * tables are ordinary RLS-scoped tables (D-136), so the tenant scope is what decides and the
+ * elevation cannot widen it. The old role switch reached the system-only `roles` projection by
+ * BYPASSRLS; impersonation does not, and that is now asserted instead of assumed.
+ */
+describe("api-client tables: RLS scope and the audited elevation", () => {
+  it("is reachable in its own tenant scope, and the elevation does not widen RLS", async () => {
+    const created = await createClient("scoped", "admin");
+
+    // No elevation involved: the parent service user is visible in this tenant.
+    const ownTenant = await runWithPolicyScope(db, { tenantId: TENANT_ID }, (tx) =>
+      listApiClients(tx),
+    );
+    expect(ownTenant.map((client) => client.id)).toContain(created.id);
+
+    // Impersonating the admin account grants exactly what the policies allow: another
+    // tenant's scope still sees nothing.
+    const foreignTenant = await runWithPolicyScope(db, { tenantId: OTHER_TENANT_ID }, (tx) =>
+      runWithServiceAccount(tx, { account: ADMIN_ACCOUNT, sudoId: SUDO_ID }, (elevatedDb) =>
+        listApiClients(elevatedDb),
+      ),
+    );
+    expect(foreignTenant).toEqual([]);
+  });
+
+  it("does not reach the system-only roles table through the elevation", async () => {
+    await expectPermissionDenied(
+      runWithPolicyScope(db, { tenantId: TENANT_ID }, (tx) =>
+        runWithServiceAccount(tx, { account: ADMIN_ACCOUNT, sudoId: SUDO_ID }, (elevatedDb) =>
+          elevatedDb.select().from(roles),
+        ),
+      ),
+    );
+  });
+});
+
+/** Drizzle wraps pg errors, so the privilege message lives on the cause chain. */
+async function expectPermissionDenied(promise: Promise<unknown>): Promise<void> {
+  const error = await promise.then(
+    () => null,
+    (cause: unknown) => cause,
+  );
+  expect(error).not.toBeNull();
+  const messages: string[] = [];
+  let current: unknown = error;
+  for (let depth = 0; depth < 4 && current instanceof Error; depth += 1) {
+    messages.push(current.message);
+    current = current.cause;
+  }
+  expect(messages.join(" | ")).toMatch(/permission denied|row-level security/i);
+}

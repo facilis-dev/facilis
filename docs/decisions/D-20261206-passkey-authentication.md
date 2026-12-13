@@ -28,7 +28,7 @@ auth_passkey_challenges         id (sha256), user_id (null for login), purpose, 
 auth_passkey_recovery_codes     id (sha256(code)), user_id, created_at, used_at, tenant_id
 ```
 
-All three tables carry the standard `rlsForTable` policies and `enableRLS()`; writes before a session run through `ctx.system` and are audited. The starter template's `db/schema.ts` re-exports the new tables so the release artifact (D-158) carries their DDL.
+All three tables carry the standard `rlsForTable` policies and `enableRLS()`; writes before a session run through `ctx.sudo` (with an `actor`) and are audited. The starter template's `db/schema.ts` re-exports the new tables so the release artifact (D-158) carries their DDL.
 
 **HTTP contract** (`/api/auth/passkey/**`, all `404 { code: "not_found" }` when the feature is disabled):
 

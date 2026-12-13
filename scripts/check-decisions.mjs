@@ -24,10 +24,13 @@ export const DECISIONS_DIR = "docs/decisions";
 export const INDEX_NAME = "README.md";
 /**
  * Numbers the check may see missing: D-104 was skipped and D-109 was never written, both before
- * the split; the rest were superseded and deleted in the 2026-12 documentation cleanup.
+ * the split; the rest were superseded and deleted in the 2026-12 documentation cleanup. D-099 was
+ * deleted when the elevation stopped switching Postgres role: the current contract is
+ * D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role, and the log's
+ * resolved list still resolves the ID for the documents that cite it as history.
  */
 export const ALLOWED_GAPS = new Set([
-  17, 22, 28, 41, 55, 67, 85, 87, 104, 109, 151, 163, 191, 234,
+  17, 22, 28, 41, 55, 67, 85, 87, 99, 104, 109, 151, 163, 191, 234,
 ]);
 
 const FILE_PATTERN = /^(D-(\d{3}|\d{8})-([a-z0-9]+(?:-[a-z0-9]+)*))\.md$/;

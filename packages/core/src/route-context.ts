@@ -5,7 +5,7 @@ import type { JobsApi } from "./jobs.ts";
 import type { FacilisRuntimeConfig } from "./runtime-config/schema.ts";
 import type { FacilisLogger } from "./logging.ts";
 import type { StorageApi } from "./storage.ts";
-import type { SudoHandler, SystemHandler } from "./sudo.ts";
+import type { SudoHandler } from "./sudo.ts";
 import type { TasksApi } from "./tasks.ts";
 import type { WorkflowsApi } from "./workflows.ts";
 
@@ -34,7 +34,6 @@ export interface RawRouteContext<A extends AuthContext | null = AuthContext | nu
   /** The declared, audited unguarded client (D-226 decision 3). */
   rawDb: RawDbAccessor;
   sudo: SudoHandler;
-  system: SystemHandler;
   log: FacilisLogger;
   requestId: string;
 }
@@ -61,17 +60,12 @@ export interface AuthorizedHandlerContext<
    */
   rawDb: RawDbAccessor;
   /**
-   * Audited elevation for operations the route's permission/RLS cannot allow directly
-   * (D-099). Runs the callback as facilis_system inside the request transaction, logging
-   * started/succeeded/failed; the route's own permission check still applies.
+   * The one audited elevation (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role):
+   * runs the callback as the deployment's service account inside the request transaction,
+   * logging started/succeeded/failed. A session caller must omit `actor`; a route without a
+   * session must pass it. The route's own permission check still applies.
    */
   sudo: SudoHandler;
-  /**
-   * Audited system elevation for public/bootstrap routes that have no session (D-099):
-   * registration/bootstrap writes run as the named `system:<job>` actor, never as the
-   * anonymous caller. Same savepoint/role/audit flow as sudo, same nesting guard.
-   */
-  system: SystemHandler;
   /**
    * Server-only background-job queue (D-107): enqueue/schedule a job, read the queue or a
    * job by id, force it to stop. Jobs always execute in a system context; this API has no

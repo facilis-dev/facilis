@@ -1,10 +1,6 @@
 import { z } from "zod";
 
-import {
-  apiClientsSchema,
-  type FacilisApiClientsConfig,
-  type FacilisApiClientsConfigInput,
-} from "./api-clients-config.ts";
+import { authSchema, type FacilisAuthConfig, type FacilisAuthConfigInput } from "./auth-config.ts";
 import {
   facilisJobsConfigSchema,
   type FacilisJobsConfig,
@@ -25,26 +21,6 @@ import {
   type FacilisEgressConfig,
   type FacilisEgressConfigInput,
 } from "./egress-config.ts";
-import {
-  ssoConfigSchema,
-  type FacilisSsoConfig,
-  type FacilisSsoConfigInput,
-} from "./sso-config.ts";
-import {
-  passkeysConfigSchema,
-  type FacilisPasskeysConfig,
-  type FacilisPasskeysConfigInput,
-} from "./passkeys-config.ts";
-import {
-  totpConfigSchema,
-  type FacilisTotpConfig,
-  type FacilisTotpConfigInput,
-} from "./totp-config.ts";
-import {
-  facilisEmailVerificationConfigSchema,
-  type FacilisEmailVerificationConfig,
-  type FacilisEmailVerificationConfigInput,
-} from "./verification-config.ts";
 import { securityConfigSchema, type FacilisSecurityConfig } from "./security-config.ts";
 import { legacyConfigProblems } from "./config-legacy.ts";
 import { crossCheckConfig } from "./config-validation.ts";
@@ -88,23 +64,12 @@ export interface FacilisI18nConfig {
   readonly locales: readonly string[];
 }
 
-export interface FacilisAuthConfig {
-  readonly permissions: readonly string[];
-  /** Role name → permission names. `"*"` is only valid here, as "every declared permission". */
-  readonly roles: Readonly<Record<string, readonly string[]>>;
-  readonly defaultRole: string;
-  readonly sessionDurationMs: number;
-  /** External identity providers (D-120); `providers: []` when the app uses passwords only. */
-  readonly sso: FacilisSsoConfig;
-  /** Email verification for password accounts (D-156); disabled by default. */
-  readonly verification: FacilisEmailVerificationConfig;
-  /** Bearer-token API clients (V3a): opt-in, with a token lifetime. */
-  readonly apiClients: FacilisApiClientsConfig;
-  /** WebAuthn first-factor credentials (D-20261206-passkey-authentication); off by default. */
-  readonly passkeys: FacilisPasskeysConfig;
-  /** TOTP second factor for password logins (D-20261211-totp-is-the-second-factor); off by default. */
-  readonly totp: FacilisTotpConfig;
-}
+export type {
+  FacilisAuthConfig,
+  FacilisAuthConfigInput,
+  FacilisServiceAccountsConfig,
+  FacilisServiceAccountsConfigInput,
+} from "./auth-config.ts";
 
 /**
  * Nitro options owned by the project (D-034).
@@ -155,22 +120,7 @@ export interface FacilisConfigInput {
   readonly i18n?: { readonly defaultLocale?: string; readonly locales?: readonly string[] };
   /** Passed to Nitro unchanged; `@facilis.dev/nitro` merges the framework defaults underneath. */
   readonly nitro?: FacilisNitroOptions;
-  readonly auth: {
-    readonly permissions?: readonly string[];
-    readonly roles?: Readonly<Record<string, readonly string[]>>;
-    readonly defaultRole: string;
-    readonly sessionDurationMs?: number;
-    /** External identity providers (D-120); every key has a default. */
-    readonly sso?: FacilisSsoConfigInput;
-    /** Email verification for password accounts (D-156); every key has a default. */
-    readonly verification?: FacilisEmailVerificationConfigInput;
-    /** Bearer-token API clients (V3a); optional, disabled by default. */
-    readonly apiClients?: FacilisApiClientsConfigInput;
-    /** WebAuthn passkeys (D-20261206-passkey-authentication); every key has a default. */
-    readonly passkeys?: FacilisPasskeysConfigInput;
-    /** TOTP second factor for password logins (D-20261211); every key has a default. */
-    readonly totp?: FacilisTotpConfigInput;
-  };
+  readonly auth: FacilisAuthConfigInput;
   /** Background-job queue settings; every key has a default (D-107). */
   readonly jobs?: FacilisJobsConfigInput;
   /** Workflow runner settings (D-135); every key has a default. */
@@ -197,7 +147,6 @@ const DEFAULT_RELEASE_REF = "main";
 const DEFAULT_TENANT_COLUMN = "tenantId";
 const DEFAULT_OWNER_COLUMN = "ownerId";
 const DEFAULT_LOCALE = "en";
-const DEFAULT_SESSION_DURATION_MS = 1000 * 60 * 60 * 24 * 7;
 
 const DEFAULT_DB_CONFIG = {
   tenantColumns: [DEFAULT_TENANT_COLUMN],
@@ -230,20 +179,6 @@ const i18nSchema = z
 // Nitro's own options are not Facilis's contract, so the section is a pass-through: keep
 // the object as authored and let @facilis.dev/nitro apply the framework defaults underneath.
 const nitroSchema = z.record(z.string(), z.unknown()).default({});
-
-// Session duration is a safe default (one week, matching SPEC §8.4.1's example); everything
-// security-relevant (roles, permissions, default role) stays required so it is never implicit.
-const authSchema = z.strictObject({
-  permissions: z.array(z.string().min(1)).default([]),
-  roles: z.record(z.string().min(1), z.array(z.string().min(1))).default({}),
-  defaultRole: z.string().min(1),
-  sessionDurationMs: z.number().int().positive().default(DEFAULT_SESSION_DURATION_MS),
-  sso: ssoConfigSchema,
-  verification: facilisEmailVerificationConfigSchema,
-  apiClients: apiClientsSchema,
-  passkeys: passkeysConfigSchema,
-  totp: totpConfigSchema,
-});
 
 const baseConfigSchema = z.strictObject({
   release: releaseSchema,

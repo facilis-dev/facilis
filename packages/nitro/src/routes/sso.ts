@@ -178,7 +178,7 @@ export default defineAuthorizedHandler(
       event,
       config,
       runtime: ctx.runtime,
-      system: ctx.system,
+      sudo: ctx.sudo,
       log: ctx.log,
     };
     const method = (event.req.method ?? "GET").toUpperCase();

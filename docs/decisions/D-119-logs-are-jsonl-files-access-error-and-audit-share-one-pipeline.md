@@ -31,7 +31,8 @@ platform.
   `setSudoAuditSink` is bridged into the same sink, so a sudo entry becomes
   `event: "sudo:started|succeeded|failed"` with its actor, roles, operation, reason, tables,
   request id, method/path, tenant, session hash, outcome, error code and duration. If the audit
-  sink is not writable the write throws and sudo refuses to escalate (D-099 unchanged). Only the
+  sink is not writable the write throws and sudo refuses to escalate (D-099, unchanged by
+  D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role). Only the
   access/error/app streams are best-effort: a broken file must never fail a request.
 - **Files, not an endpoint (owner decision, 2026-11-08).** Entries are JSON Lines in
   `<projectRoot>/.facilis/logs/{access,audit,error,app}.jsonl` (one object per line, no pretty

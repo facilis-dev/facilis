@@ -10,7 +10,7 @@ dichiara è ciò a cui può accedere, così è semplice capire quale route fa co
 **Decision.**
 
 - **Cosa dichiara `dbTables`.** L'insieme completo delle relazioni che l'handler può toccare tramite
-  `ctx.db`, `ctx.sudo` e `ctx.system`: **tabelle e viste**, con i nomi SQL. Una vista si dichiara con il
+  `ctx.db` e `ctx.sudo`: **tabelle e viste**, con i nomi SQL. Una vista si dichiara con il
   proprio nome (D-097/D-098), invoker o definer: le tabelle base non si dichiarano, perché l'accesso alla
   vista non è un accesso diretto e per una definer il gate resta il permesso dichiarato nella `defineView`.
   Questo sostituisce la convenzione di O-013 ("dichiara le tabelle base").
@@ -24,7 +24,7 @@ dichiara è ciò a cui può accedere, così è semplice capire quale route fa co
     opachi, dove il runtime resta l'autorità);
   - relazione non risolvibile o dinamica → **errore** `route-table-unresolved`;
   - `db.execute(sql)` senza flag → **errore** `route-raw-sql`;
-  - dentro `ctx.sudo`/`ctx.system`, uso fuori da `options.tables` → **errore**
+  - dentro `ctx.sudo`, uso fuori da `options.tables` → **errore**
     `route-elevation-undeclared`.
   Il gate CI delle route (SEC-12, `routes-gate.test.ts`) esegue il pass su `examples/` e `starter/`; il
   validator AI riceve la nuova **regola 18 `route-table-declared`** per i patch.

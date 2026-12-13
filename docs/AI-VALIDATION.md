@@ -234,9 +234,8 @@ read-only blueprint GETs; the runtime origin gate stays the security authority (
 
 `role_permissions`, `roles`, `user_roles` and `sessions` are system-only: they are written
 only by the release artifact's seed statements and the framework's audited auth paths
-(invariant 8, D-158/D-204). A literal SQL statement passed to `db.execute` on `ctx.db`,
-`ctx.sudo` or `ctx.system` that inserts, updates, deletes or runs DDL against one of them is
-an error; `ctx.sudo` with `rawSql: true` does not make it legitimate. Only statements the
+(invariant 8, D-158/D-204). A literal SQL statement passed to `db.execute` on `ctx.db` or
+`ctx.sudo` that inserts, updates, deletes or runs DDL against one of them is an error; `ctx.sudo` with `rawSql: true` does not make it legitimate. Only statements the
 analyzer can read are judged — a dynamic or interpolated SQL expression is skipped and the
 runtime audit remains the authority (D-214).
 

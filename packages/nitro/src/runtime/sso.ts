@@ -3,6 +3,7 @@ import type {
   FacilisHandlerEvent,
   FacilisLogger,
   FacilisRuntimeConfig,
+  SudoHandler,
 } from "@facilis.dev/core";
 import {
   completeLogin,
@@ -18,7 +19,6 @@ import {
   type PublicSsoProvider,
   type SamlValidatorFactory,
   type SsoFlowDeps,
-  type SystemRunner,
 } from "@facilis.dev/auth";
 
 import { runtimeString } from "./runtime-values.ts";
@@ -49,7 +49,8 @@ export interface SsoRequestContext {
   readonly event: FacilisHandlerEvent;
   readonly config: FacilisConfig;
   readonly runtime: FacilisRuntimeConfig;
-  readonly system: SystemRunner;
+  /** The one audited elevation (D-20261212-...); it runs the session-less SSO flow. */
+  readonly sudo: SudoHandler;
   readonly log: FacilisLogger;
   readonly environment?: Readonly<Record<string, string | undefined>>;
   /** Test seam: replaced by tests so no network is touched. */
@@ -137,7 +138,9 @@ function flowDeps(context: SsoRequestContext): SsoFlowDeps {
       ? context.config.auth.passkeys.enforcement
       : "off",
     publicOrigin: resolvePublicOrigin(context.event, context.runtime),
-    system: context.system,
+    // @facilis.dev/auth still names its elevation dependency `system`; ctx.sudo satisfies its
+    // structural SystemRunner contract and is the adapter here.
+    system: context.sudo,
     audit: (input) => context.log.audit(input),
     warn: (message, data) => context.log.warn(message, data),
     ...(context.fetch === undefined ? {} : { fetch: context.fetch }),

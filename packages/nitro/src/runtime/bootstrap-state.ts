@@ -2,7 +2,7 @@
 // Everything here is nullable on failure: a broken runtime is a manifest warning, never a
 // crashed request (docs/archive/PHASE1-CONTRACTS.md §8).
 import type { FacilisDb } from "@facilis.dev/db";
-import type { SessionEvent } from "@facilis.dev/auth";
+import type { ResolvedServiceAccounts, SessionEvent } from "@facilis.dev/auth";
 import type {
   FacilisConfig,
   FacilisLoggingApi,
@@ -47,6 +47,12 @@ export interface BootstrapState {
   readonly logging: FacilisLoggingApi;
   /** Effective logging config (project defaults + env level override) for the middleware. */
   readonly loggingConfig: FacilisLoggingConfig;
+  /**
+   * The elevation identities resolved at boot (D-20261212-sudo-impersonates-a-service-account-
+   * instead-of-a-database-role). Null means the deployment has none: `ctx.sudo` fails closed
+   * and a job attempt fails with `service_account_unavailable`, never a crashed queue.
+   */
+  readonly serviceAccounts: ResolvedServiceAccounts | null;
   /** Cached session handler; rebuilt lazily because it closes over the db client. */
   sessionHandler?: (event: SessionEvent) => Promise<void>;
 }

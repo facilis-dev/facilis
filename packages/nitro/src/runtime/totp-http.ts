@@ -1,11 +1,10 @@
-import type { FacilisConfig, FacilisHandlerEvent, FacilisLogger } from "@facilis.dev/core";
-import {
-  TotpError,
-  totpErrorCode,
-  type SystemRunner,
-  type TotpDeps,
-  type TotpErrorCode,
-} from "@facilis.dev/auth";
+import type {
+  FacilisConfig,
+  FacilisHandlerEvent,
+  FacilisLogger,
+  SudoHandler,
+} from "@facilis.dev/core";
+import { TotpError, totpErrorCode, type TotpDeps, type TotpErrorCode } from "@facilis.dev/auth";
 import type { PolicyScopedDatabase } from "@facilis.dev/db";
 
 /**
@@ -30,7 +29,8 @@ export interface TotpRequestContext {
   readonly event: FacilisHandlerEvent;
   readonly config: FacilisConfig;
   readonly db: PolicyScopedDatabase;
-  readonly system: SystemRunner;
+  /** The one audited elevation (D-20261212-...); it runs the pre-session challenge steps. */
+  readonly sudo: SudoHandler;
   readonly log: FacilisLogger;
   /** Test seam: the challenge TTL and audit timestamps use this clock. */
   readonly now?: () => Date;
@@ -41,7 +41,9 @@ export function totpDeps(context: TotpRequestContext): TotpDeps {
   return {
     config: context.config.auth.totp,
     db: context.db,
-    system: context.system,
+    // @facilis.dev/auth still names its elevation dependency `system`; ctx.sudo satisfies its
+    // structural SystemRunner contract and is the adapter here.
+    system: context.sudo,
     ...(context.now === undefined ? {} : { now: context.now }),
   };
 }

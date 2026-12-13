@@ -10,7 +10,9 @@ fail closed with `permission denied` at runtime while the graph drew the edge as
 neutral colour: it is a legitimate classification, not a warning. The analyzer gains one diagnostic,
 `route-system-table`: a route that declares a system-only table in `dbTables` (or as the table
 side of `dbColumns`) is reported. A table named in the route's audited elevation `tables`
-(`ctx.sudo`/`ctx.system`) is exempt — that elevation is the only legal access (D-099/D-136).
+(`ctx.sudo`) is exempt — the exemption marks the elevation site, not a privilege: impersonation
+adds no grant, so a system-only table stays unreachable even inside the block
+(D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role/D-136).
 
 **Why a warning, not a gate error.** An elevation's table list is a static fact only when it is a
 literal array; `tables: loadTables()` is recorded as unknown, and a route that is actually correct

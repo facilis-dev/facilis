@@ -168,7 +168,7 @@ export default defineAuthorizedHandler(
       event,
       config,
       db: ctx.db,
-      system: ctx.system,
+      sudo: ctx.sudo,
       log: ctx.log,
     };
     try {

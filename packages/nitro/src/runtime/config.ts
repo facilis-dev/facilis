@@ -1,4 +1,4 @@
-import type { AuthConfig } from "@facilis.dev/auth";
+import { DEFAULT_SERVICE_ACCOUNT_EMAILS, type AuthConfig } from "@facilis.dev/auth";
 import type { FacilisConfig } from "@facilis.dev/core";
 
 export const DEFAULT_SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
@@ -10,6 +10,11 @@ export interface AuthConfigLike {
   roles?: Readonly<Record<string, readonly string[]>>;
   defaultRole?: string;
   sessionDurationMs?: number;
+  /** Service-account emails; each account falls back to its framework default. */
+  serviceAccounts?: {
+    readonly system?: string;
+    readonly jobs?: string;
+  };
 }
 
 /**
@@ -23,6 +28,12 @@ export function toAuthConfig(auth: AuthConfigLike | undefined): AuthConfig {
     roles: auth?.roles ?? {},
     defaultRole: auth?.defaultRole ?? "user",
     sessionDurationMs: auth?.sessionDurationMs ?? DEFAULT_SESSION_DURATION_MS,
+    // The seed and the boot resolution must agree on the identities (D-20261212-...): apply
+    // the framework default per field so a partially configured project cannot drift.
+    serviceAccounts: {
+      system: auth?.serviceAccounts?.system ?? DEFAULT_SERVICE_ACCOUNT_EMAILS.system,
+      jobs: auth?.serviceAccounts?.jobs ?? DEFAULT_SERVICE_ACCOUNT_EMAILS.jobs,
+    },
   };
 }
 

@@ -20,12 +20,23 @@ export interface AuthContext {
   readonly via?: "session" | "bearer";
 }
 
+/** Emails of the framework's service accounts (D-20261212-sudo-impersonates-...). */
+export interface ServiceAccountEmails {
+  readonly system: string;
+  readonly jobs: string;
+}
+
 /** Shape of `facilis.config.ts`'s `auth` block that @facilis.dev/auth needs. */
 export interface AuthConfig {
   readonly permissions: readonly string[];
   readonly roles: Readonly<Record<string, readonly string[]>>;
   readonly defaultRole: string;
   readonly sessionDurationMs: number;
+  /**
+   * Emails of the deployment's service accounts; the framework defaults apply when absent.
+   * They are identities, not credentials: the accounts are seeded and cannot log in.
+   */
+  readonly serviceAccounts?: ServiceAccountEmails;
 }
 
 const WILDCARD = "*";

@@ -129,10 +129,11 @@ export interface JobTimers {
 }
 
 /**
- * Runs one attempt in a system context (wired to `runAsSystem` in executor.ts).
+ * Runs one attempt as the `jobs` service account (wired to `runAsServiceAccount` in
+ * executor.ts).
  *
- * The engine owns input/output validation and serialization; the executor owns the system
- * role, the transaction and the audit entry around the definition's `run`.
+ * The engine owns input/output validation and serialization; the executor owns the
+ * impersonation, the transaction and the audit entry around the definition's `run`.
  */
 export type JobExecutor = (input: {
   readonly definition: JobDefinition<unknown, unknown>;

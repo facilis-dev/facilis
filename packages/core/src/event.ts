@@ -1,5 +1,5 @@
 import type { AuthContext } from "@facilis.dev/auth";
-import type { QueryTrace } from "@facilis.dev/db";
+import type { QueryTrace, ServiceAccount } from "@facilis.dev/db";
 
 import type { JobsApi } from "./jobs.ts";
 import type { TasksApi } from "./tasks.ts";
@@ -36,6 +36,15 @@ export interface FacilisEventContext {
   facilis?: {
     /** Single-tenant fallback scope for unauthenticated requests (registration/login). */
     defaultTenantId?: string;
+    /**
+     * The deployment's elevation accounts, resolved once at boot and used by `ctx.sudo`
+     * (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role). Absent or
+     * partially absent means the elevation fails closed.
+     */
+    serviceAccounts?: {
+      readonly system: ServiceAccount;
+      readonly jobs: ServiceAccount;
+    };
     /** Server-only background-job API, started by the same middleware (D-107). */
     jobs?: JobsApi;
     /** Server-only manual-task API (D-135): request, list and decide durable human tasks. */

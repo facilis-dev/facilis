@@ -83,8 +83,8 @@ index. Registration answers `{ accepted: true }` without a role or id. Verificat
    not required: no email-verification check exists in the framework.
 
 **Why the current controls are not enough.** Registration goes through the wrapper (Zod, origin
-gate, audit) and the `system` elevation is correct, but the *criterion* for promotion is an
-unverified identity; the case-insensitive comparison makes it worse (bypass even at a distance
+gate, audit) and the `ctx.sudo` elevation (with an `actor`) is correct, but the *criterion* for
+promotion is an unverified identity; the case-insensitive comparison makes it worse (bypass even at a distance
 in time). The case-sensitive uniqueness constraint allows duplicate accounts with different
 casing.
 
@@ -216,7 +216,7 @@ as a credential. The tenant-wide visibility of the rows (user→sessions) and th
 sudo". The tables in question are **app-scoped** (D-136): `ensureAppRole` grants DML to
 `facilis_app` on every table with RLS enabled (`packages/db/src/policy.ts:94-111`), and
 `sessions` has RLS enabled (`packages/auth/src/tables.ts:71-78`). So any `ctx.db` — without
-sudo, without a system role — can read those rows; `sudo`/system are only needed to *bypass*
+sudo, without a system role — could read those rows; `sudo`/system were only needed to *bypass*
 RLS, not to read them. The point is not the role: it is that the policy contains **neither** a
 per-user filter **nor** a per-role filter.
 
@@ -256,10 +256,10 @@ The real options:
    hash). The policy stays tenant-wide because the pre-auth lookup needs it, but reading the
    table no longer exposes usable credentials.
 2. **`sessions` system-only** + internal lookup under elevation (like jobs, SEC-13): the grant
-   is revoked from `ensureAppRole`, the middleware reads as `facilis_system` inside the
+   is revoked from `ensureAppRole`, the middleware reads through the impersonation inside the
    request transaction. Careful: without RLS the `tenant_id` filter becomes the query's
    responsibility (`where users.tenant_id = ...`), so it must be centralized in one helper and
-   tested; the cost is one `SET LOCAL ROLE` per request (not one audit per request).
+   tested; the cost is one identity switch per request (not one audit per request).
 3. **Writes**: today the `for: "all"` policy allows the app role to INSERT/UPDATE/DELETE on
    `user_roles`/`sessions` of **any** user of the tenant (role assignment included). If the
    semantics are "roles are assigned only from an audited elevation", the write policies must be
@@ -432,8 +432,8 @@ blueprint's job payload is harmless (`{ olderThanDays }`), but a real job often 
 data in its `input`/`output` (document ids, emails, amounts): they would become readable by
 anyone with the route's permission. The ID is a random UUID, so it is not enumerable by guessing;
 the concrete risk is (a) a listing route using `ctx.jobs.list()`/`queue()` — which returns all
-the tenant's jobs — or (b) an ID ending up in a shared log/response. The job *body* runs as
-system, but that does not change what the handler sees when it reads the queue.
+the tenant's jobs — or (b) an ID ending up in a shared log/response. The job *body* runs as the
+`jobs` service account, but that does not change what the handler sees when it reads the queue.
 
 **Outcome (2026-11-10, D-145): permissions instead of system-only.** System-only would have
 pulled workflows and tasks into elevation too (their runner runs as `facilis_app` under the
@@ -456,10 +456,10 @@ SEC-12/D-154 CI gate). At runtime nothing compared the declaration with the acce
 the Drizzle client in the `facilis_app` transaction, and RLS is the grant boundary, not the
 declaration boundary — a route declaring `["todos"]` could read `users`, `auth_identities` or
 `auth_email_verifications` (all RLS with tenant-wide policies) while presenting itself to the
-manifest/OpenAPI/graph as a route touching only `todos`. Inside `ctx.sudo`/`ctx.system` the
-problem is worse: the callback runs as `facilis_system` with `BYPASSRLS`, so it can read any row
-of any tenant, while the audit records only the **self-declared** `tables`; the security trail
-was self-certified. D-136/D-137 protected only the system-only tables (no grant →
+manifest/OpenAPI/graph as a route touching only `todos`. Inside the elevation the
+problem was worse: the callback ran as `facilis_system` with `BYPASSRLS`, so it could read any
+row of any tenant, while the audit records only the **self-declared** `tables`; the security
+trail was self-certified. D-136/D-137 protected only the system-only tables (no grant →
 `permission denied`).
 
 **Outcome (2026-11-11, D-157).** `dbTables` is now an applied declaration, for tables **and
@@ -491,8 +491,8 @@ do not yet have nodes/edges in the graph (O-013, Phase 4).
   privileges, grants only to tables with `relrowsecurity`, no default privileges, `NOINHERIT`,
   `SET LOCAL ROLE` with parameterized GUCs (no value concatenation).
 - **Audited elevations** (`packages/core/src/sudo.ts`, `packages/db/src/sudo.ts:71-84`):
-  mandatory subset of `dbTables`, anti-nesting guard, fail-closed audit *before* the role
-  change, explicit role restore (no `RESET ROLE`).
+  mandatory subset of `dbTables`, anti-nesting guard, fail-closed audit *before* the identity
+  change, explicit restore of the three identity GUCs.
 - **SSO** (`packages/auth/src/sso/state.ts:104-114`): atomic consumption `DELETE ... RETURNING`,
   expiry, token pattern, same-origin `redirectTo` without `//`/backslash/control characters;
   PKCE S256 + nonce + state; linking by `(provider, subject)`; secrets from env only; no

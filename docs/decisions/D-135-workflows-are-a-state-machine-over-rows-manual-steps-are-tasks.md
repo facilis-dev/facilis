@@ -5,7 +5,7 @@ Owner request (2026-11-10): a workflow is a chain of jobs, and a manual step (ty
 approval) should be the simplest possible mechanism — the chain stays suspended until a row
 flag changes. The jobs runtime (D-107, [JOBS.md](../JOBS.md)) deliberately keeps jobs
 independent (O-017: "a workflow is a separate construct"), and a job body runs through
-`runAsSystem` inside its own transaction on the single PGlite connection (JOBS.md §8): a
+`runAsServiceAccount` inside its own transaction on the single PGlite connection (JOBS.md §8): a
 suspended attempt would hold that connection and deadlock the app, and the browser host has no
 cross-process wake-up. A blocking wait is therefore not expressible; the wait must be data.
 

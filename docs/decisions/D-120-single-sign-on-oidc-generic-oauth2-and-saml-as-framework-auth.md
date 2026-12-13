@@ -53,8 +53,9 @@ insecurely per project.
   `auth.defaultRole`. Unverified email never links or provisions (`sso_email_unverified`), and
   `autoProvision: false` refuses unknown users (`sso_account_not_found`). Writes to
   `users`/`user_roles`/`auth_identities`/`auth_sso_states` run only inside the audited
-  `ctx.system` elevation, never on a raw client; the session is created with the framework's
-  `createSession` and the cookie helper, exactly like a password login.
+  `ctx.sudo` elevation (with an `actor`, since there is no session), never on a raw client; the
+  session is created with the framework's `createSession` and the cookie helper, exactly like a
+  password login.
 - **Tables.** `auth_identities` (`(provider, subject)` PK, user id, email, tenant, timestamps) and
   `auth_sso_states` (single-use state, provider, nonce, PKCE verifier, SAML request id, redirect,
   expiry, tenant) live in `@facilis.dev/auth` with the standard restrictive tenant RLS plus a

@@ -17,7 +17,7 @@ what it can reach is exactly the union of its steps' jobs' declarations.
   (default `false`); the optional `tables` field is removed. `defineJob`/`isJobDefinition`
   validate the declaration shape and the registry skips an unreadable definition with its
   manifest warning.
-- **Runtime.** The executor passes the declaration to `runAsSystem`, which wraps the elevated
+- **Runtime.** The executor passes the declaration to `runAsServiceAccount`, which wraps the elevated
   transaction in the same `guardDatabase` the route wrapper uses: every relation must be declared
   before its query runs. An undeclared relation fails closed with `table_not_declared`;
   `db.execute` without `rawSql: true` with `raw_sql_not_allowed`. The audit

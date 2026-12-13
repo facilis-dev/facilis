@@ -81,8 +81,8 @@ auth_passkey_recovery_tokens  id (sha256(token)), user_id, created_at, expires_a
 ```
 
 The table carries the standard `rlsForTable` policies and `enableRLS()`; issuing and consuming run
-through the audited `ctx.system` elevation because the flow starts before a session. The starter
-template's `db/schema.ts` re-exports it.
+through the audited `ctx.sudo` elevation, with an `actor`, because the flow starts before a
+session. The starter template's `db/schema.ts` re-exports it.
 
 **Consequences and limits.**
 

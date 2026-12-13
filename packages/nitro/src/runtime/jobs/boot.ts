@@ -1,11 +1,11 @@
 import type { FacilisJobsConfig, ManifestWarning } from "@facilis.dev/core";
-import type { FacilisDb } from "@facilis.dev/db";
+import type { FacilisDb, ServiceAccount } from "@facilis.dev/db";
 
 import type { JobModule, JobStore } from "./contracts.ts";
 import { createDbJobStore, isJobsTableAvailable } from "./db-store.ts";
 import { buildJobRegistry } from "./definitions.ts";
 import { createJobEngine } from "./engine.ts";
-import { createSystemJobExecutor } from "./executor.ts";
+import { createServiceAccountJobExecutor } from "./executor.ts";
 import { createMemoryJobStore } from "./memory-store.ts";
 import { createRetentionSweeper } from "./retention.ts";
 import { createJobsApi, type JobsRuntime } from "./runtime.ts";
@@ -15,6 +15,8 @@ export interface BootJobsOptions {
   readonly jobsConfig: FacilisJobsConfig;
   readonly modules: readonly JobModule[];
   readonly tenantId: string;
+  /** The `jobs` service account resolved at boot; null fails every attempt closed. */
+  readonly jobsAccount: ServiceAccount | null;
   /** Session-wide manifest warnings; boot pushes into it instead of throwing. */
   readonly warnings: ManifestWarning[];
 }
@@ -27,7 +29,7 @@ export interface BootJobsOptions {
  * `BootstrapState` and exposed as `ctx.jobs`.
  */
 export async function bootJobs(options: BootJobsOptions): Promise<JobsRuntime | null> {
-  const { db, jobsConfig, modules, tenantId, warnings } = options;
+  const { db, jobsConfig, modules, tenantId, jobsAccount, warnings } = options;
   try {
     const registry = buildJobRegistry(modules);
     warnings.push(...registry.warnings);
@@ -55,7 +57,7 @@ export async function bootJobs(options: BootJobsOptions): Promise<JobsRuntime | 
         timeoutMs: jobsConfig.timeoutMs,
         pollIntervalMs: jobsConfig.pollIntervalMs,
       },
-      executor: createSystemJobExecutor(db),
+      executor: createServiceAccountJobExecutor(db, jobsAccount),
       onError: report,
     });
     // Retention is started and stopped with the engine, but never gates a queue operation.

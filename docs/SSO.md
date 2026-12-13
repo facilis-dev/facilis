@@ -196,7 +196,7 @@ The identity key is `(provider, subject)` in `auth_identities`. The subject is t
 id (`sub` for OIDC, the mapped claim for OAuth2, the NameID for SAML), so changing an email at
 the IdP never breaks the link.
 
-A sign-in resolves as follows, entirely inside the audited `ctx.system` elevation:
+A sign-in resolves as follows, entirely inside the audited `ctx.sudo` elevation (`actor: "system:sso"`):
 
 1. **Existing link** - the identity row's user signs in; the row's email and `last_login_at`
    are refreshed. A later unverified email does not break an existing link.

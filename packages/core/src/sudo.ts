@@ -1,28 +1,34 @@
 /**
- * The route context's audited elevation (D-099): `sudo` for session callers and `system`
- * for anonymous/bootstrap callers such as registration.
+ * The route context's audited elevation (D-20261212-sudo-impersonates-a-service-account-instead-of-a-database-role):
+ * one API, `ctx.sudo`.
  *
- * Both run the callback as facilis_system inside a SAVEPOINT of the request transaction and
- * append the audit entries (started first, fail closed) before any role switch. The route's
- * own RBAC check is unchanged; the elevation is for operations the business rule requires
- * but the caller's permissions/RLS must not allow directly. The two APIs share ONE nesting
- * guard: a sudo/system call can never be nested inside another elevation.
+ * The elevation impersonates a service account inside a SAVEPOINT of the request transaction
+ * and appends the audit entries (started first, fail closed) before the identity changes. The
+ * route's own RBAC check is unchanged; the elevation is for operations the business rule
+ * requires but the caller's permissions/RLS must not allow directly.
+ *
+ * One API, two caller shapes. With a session the caller must NOT pass `actor` (the entry
+ * records the human as the actor) and the impersonated account is the deployment's `system`
+ * account. Without a session — registration, verification, SSO callbacks, TOTP — the caller
+ * MUST name its actor, and omitting it fails closed before any audit entry is written. An
+ * elevation can never nest inside another elevation.
  */
 
 import type { AuthContext } from "@facilis.dev/auth";
 import {
   guardDatabase,
-  runWithSystemRole,
+  runWithServiceAccount,
   TableAccessError,
   writeSudoAudit,
   type PolicyScopedDatabase,
+  type ServiceAccount,
   type SudoAuditEvent,
 } from "@facilis.dev/db";
 
 import type { FacilisRequestEvent } from "./event.ts";
-import { fail } from "./errors.ts";
+import { anonymousAuditBase, userAuditBase } from "./sudo-audit-fields.ts";
 
-/** What a sudo call must say about itself; all three are audited. */
+/** What a sudo call must say about itself; all of it is audited. */
 export interface SudoOptions {
   /** Stable operation label, e.g. "order-request:create" (never user input). */
   readonly operation: string;
@@ -30,34 +36,23 @@ export interface SudoOptions {
   readonly reason: string;
   /** Tables written/read; must be a non-empty subset of the route's dbTables. */
   readonly tables: readonly string[];
+  /**
+   * "system:<purpose>" — required when the route has no session, rejected when it has one.
+   * It labels the audit entry of an anonymous caller; the impersonated account is the
+   * deployment's, never something a request can name.
+   */
+  readonly actor?: `system:${string}`;
 }
 
 /** The context's sudo: returns exactly what the elevated callback returns. */
 export type SudoHandler = <T>(
   options: SudoOptions,
-  fn: (systemDb: PolicyScopedDatabase) => Promise<T>,
+  fn: (elevatedDb: PolicyScopedDatabase) => Promise<T>,
 ) => Promise<T>;
 
-/** What a session-less system call must say about itself; the actor is the audit identity. */
-export interface SystemOptions {
-  /** "system:<job>", e.g. "system:auth" for registration (never user input). */
-  readonly actor: `system:${string}`;
-  readonly operation: string;
-  readonly reason: string;
-  /** Tables written/read; must be a non-empty subset of the route's dbTables. */
-  readonly tables: readonly string[];
-}
-
-/** The context's system elevation for public/bootstrap routes (no session required). */
-export type SystemHandler = <T>(
-  options: SystemOptions,
-  fn: (systemDb: PolicyScopedDatabase) => Promise<T>,
-) => Promise<T>;
-
-/** The audited elevation APIs carried together by the handler context. */
+/** The audited elevation carried by the handler context. */
 export interface AuditedElevationContext {
   readonly sudo: SudoHandler;
-  readonly system: SystemHandler;
 }
 
 /** Thrown for a malformed or nested elevation call; the route wrapper maps it to internal_error. */
@@ -83,38 +78,46 @@ export interface CreateElevationContextInput {
   readonly tenantId: string;
   /** The route's `rawSql` flag; the elevated client inherits the same exception (D-157). */
   readonly rawSql?: boolean;
+  /**
+   * The deployment's `system` service account, resolved at boot. `null` means the deployment
+   * has none (missing row, not `is_service`, or no role): the elevation then fails closed
+   * instead of acting as nobody.
+   */
+  readonly elevationAccount: ServiceAccount | null;
 }
 
-/** Builds the request-scoped sudo/system closures carried by the handler context. */
+/** Builds the request-scoped sudo closure carried by the handler context. */
 export function createElevationContext(
   input: CreateElevationContextInput,
 ): AuditedElevationContext {
-  // Shared across both APIs: an elevation inside an elevation is never allowed.
+  // An elevation inside an elevation is never allowed: the inner entry would describe the
+  // outer account, and nested tables would escape the declared subset.
   let active = false;
 
   const runElevated = async <T>(
     id: string,
     base: Omit<SudoAuditEvent, "event" | "at">,
-    fn: (systemDb: PolicyScopedDatabase) => Promise<T>,
+    account: ServiceAccount,
+    fn: (elevatedDb: PolicyScopedDatabase) => Promise<T>,
   ): Promise<T> => {
     active = true;
     const startedAt = Date.now();
     // The elevated client is guarded by the elevation's own subset, not the route's: access
-    // outside `options.tables` fails closed even inside a system role (D-157).
+    // outside `options.tables` fails closed even inside the impersonated identity (D-157).
     const observed = new Set<string>();
-    const guardedFn = (systemDb: PolicyScopedDatabase): Promise<T> =>
+    const guardedFn = (elevatedDb: PolicyScopedDatabase): Promise<T> =>
       fn(
-        guardDatabase(systemDb, {
+        guardDatabase(elevatedDb, {
           declared: base.tables,
           allowRawSql: input.rawSql === true,
           onRelation: (relation) => observed.add(relation),
         }),
       );
     try {
-      // Fail closed: a broken audit sink throws here, before any role switch.
+      // Fail closed: a broken audit sink throws here, before the identity changes.
       writeSudoAudit({ ...base, event: "started", at: new Date().toISOString() });
       try {
-        const result = await runWithSystemRole(input.db, { sudoId: id }, guardedFn);
+        const result = await runWithServiceAccount(input.db, { account, sudoId: id }, guardedFn);
         writeSudoAudit({
           ...base,
           event: "succeeded",
@@ -141,155 +144,89 @@ export function createElevationContext(
     }
   };
 
-  const assertNotNested = (): void => {
+  const sudo: SudoHandler = async <T>(
+    options: SudoOptions,
+    fn: (elevatedDb: PolicyScopedDatabase) => Promise<T>,
+  ): Promise<T> => {
     if (active) {
       throw new SudoValidationError(
         "sudo_nested",
-        "A sudo or system elevation cannot run inside another elevation.",
+        "A sudo elevation cannot run inside another elevation.",
       );
     }
-  };
-
-  const sudo: SudoHandler = async <T>(
-    options: SudoOptions,
-    fn: (systemDb: PolicyScopedDatabase) => Promise<T>,
-  ): Promise<T> => {
-    // Session-bound escalation: a public route has no session, use system instead.
-    if (input.auth === null) throw fail("unauthorized");
-    assertNotNested();
+    assertActorRule(options, input.auth);
     assertSudoOptions(options, input.dbTables);
+    const account = input.elevationAccount;
+    if (account === null) {
+      throw new SudoValidationError(
+        "sudo_account_unavailable",
+        "The deployment has no service account to impersonate; the elevation is refused.",
+      );
+    }
     const id = globalThis.crypto.randomUUID();
-    return runElevated(id, userAuditBase(input, input.auth, options, id), fn);
+    const base =
+      input.auth === null
+        ? anonymousAuditBase(input, options, account, id)
+        : userAuditBase(input, input.auth, options, account, id);
+    return runElevated(id, base, account, fn);
   };
 
-  const system: SystemHandler = async <T>(
-    options: SystemOptions,
-    fn: (systemDb: PolicyScopedDatabase) => Promise<T>,
-  ): Promise<T> => {
-    assertNotNested();
-    assertSystemOptions(options, input.dbTables);
-    const id = globalThis.crypto.randomUUID();
-    return runElevated(id, systemAuditBase(input, options, id), fn);
-  };
+  return { sudo };
+}
 
-  return { sudo, system };
+/** The one-API rule: a session records its caller, an anonymous caller must name its actor. */
+function assertActorRule(options: SudoOptions, auth: AuthContext | null): void {
+  if (auth === null) {
+    if (options.actor === undefined) {
+      throw new SudoValidationError(
+        "sudo_requires_actor",
+        'An elevation without a session must name its actor ("system:<purpose>").',
+      );
+    }
+    return;
+  }
+  if (options.actor !== undefined) {
+    throw new SudoValidationError(
+      "sudo_actor_not_allowed",
+      "A session elevation records the caller as the actor; actor must be omitted.",
+    );
+  }
 }
 
 function assertSudoOptions(options: SudoOptions, dbTables: readonly string[]): void {
-  assertElevationOptions(options, dbTables, "sudo");
-}
-
-function assertSystemOptions(options: SystemOptions, dbTables: readonly string[]): void {
-  if (
-    typeof options.actor !== "string" ||
-    !options.actor.startsWith("system:") ||
-    options.actor.length <= "system:".length
-  ) {
-    throw new SudoValidationError(
-      "system_invalid_actor",
-      'actor must be "system:<job>" for a system elevation.',
-    );
-  }
-  assertElevationOptions(options, dbTables, "system");
-}
-
-function assertElevationOptions(
-  options: {
-    readonly operation: string;
-    readonly reason: string;
-    readonly tables: readonly string[];
-  },
-  dbTables: readonly string[],
-  prefix: "sudo" | "system",
-): void {
   if (!isNonEmptyString(options.operation)) {
     throw new SudoValidationError(
-      `${prefix}_invalid_operation`,
+      "sudo_invalid_operation",
       "operation must be a non-empty string.",
     );
   }
   if (!isNonEmptyString(options.reason)) {
-    throw new SudoValidationError(`${prefix}_invalid_reason`, "reason must be a non-empty string.");
+    throw new SudoValidationError("sudo_invalid_reason", "reason must be a non-empty string.");
   }
   if (!Array.isArray(options.tables) || options.tables.length === 0) {
-    throw new SudoValidationError(`${prefix}_invalid_tables`, "tables must be a non-empty array.");
+    throw new SudoValidationError("sudo_invalid_tables", "tables must be a non-empty array.");
   }
   const declared = new Set(dbTables);
   for (const table of options.tables) {
     if (typeof table !== "string" || table.length === 0 || !declared.has(table)) {
       throw new SudoValidationError(
-        `${prefix}_invalid_tables`,
+        "sudo_invalid_tables",
         `"${String(table)}" is not one of the route's dbTables.`,
       );
     }
   }
-}
-
-function userAuditBase(
-  input: CreateElevationContextInput,
-  auth: AuthContext,
-  options: SudoOptions,
-  id: string,
-): Omit<SudoAuditEvent, "event" | "at"> {
-  return {
-    id,
-    actor: `user:${auth.userId}`,
-    actorUserId: auth.userId,
-    ...(auth.sessionHash === undefined ? {} : { sessionHash: auth.sessionHash }),
-    roles: auth.roles,
-    ...commonAuditFields(input, options),
-  };
-}
-
-function systemAuditBase(
-  input: CreateElevationContextInput,
-  options: SystemOptions,
-  id: string,
-): Omit<SudoAuditEvent, "event" | "at"> {
-  return {
-    id,
-    // The system actor is the label itself: no actorUserId and no sessionHash, even when
-    // the route happens to have a session (the callback runs as the system, not the user).
-    actor: options.actor,
-    roles: [],
-    ...commonAuditFields(input, options),
-  };
-}
-
-function commonAuditFields(
-  input: CreateElevationContextInput,
-  options: {
-    readonly operation: string;
-    readonly reason: string;
-    readonly tables: readonly string[];
-  },
-): Omit<SudoAuditEvent, "id" | "event" | "at" | "actor" | "actorUserId" | "sessionHash" | "roles"> {
-  const url = readUrl(input.event);
-  return {
-    tenantId: input.tenantId,
-    ...(url === null ? {} : { route: url.pathname }),
-    method: input.event.req.method ?? "GET",
-    ...(input.permissions[0] === undefined ? {} : { permission: input.permissions[0] }),
-    ...readRequestId(input.event.req.headers),
-    operation: options.operation,
-    reason: options.reason,
-    tables: [...options.tables],
-  };
-}
-
-function readUrl(event: FacilisRequestEvent): URL | null {
-  const url = event.req.url;
-  if (typeof url !== "string") return null;
-  try {
-    return new URL(url);
-  } catch {
-    return null;
+  if (options.actor !== undefined && !isActorLabel(options.actor)) {
+    throw new SudoValidationError(
+      "sudo_invalid_actor",
+      'actor must be "system:<purpose>" when a route has no session.',
+    );
   }
 }
 
-function readRequestId(headers: Headers): { requestId?: string } {
-  const requestId = headers.get("x-request-id");
-  return requestId === null || requestId.length === 0 ? {} : { requestId };
+function isActorLabel(value: unknown): value is `system:${string}` {
+  return (
+    typeof value === "string" && value.startsWith("system:") && value.length > "system:".length
+  );
 }
 
 function isNonEmptyString(value: unknown): value is string {

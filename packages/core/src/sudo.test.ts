@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "v
 import type { AuthContext } from "@facilis.dev/auth";
 import type { FacilisDb } from "@facilis.dev/db";
 
-import type { FacilisRequestEvent } from "./event.ts";
+import type { ServiceAccount } from "@facilis.dev/db";
+
+import type { FacilisHandlerEvent, FacilisRequestEvent } from "./event.ts";
 import type { JobsApi } from "./jobs.ts";
 import { attachRequestDatabase } from "./request-database.ts";
 import { defineAuthorizedHandler } from "./route.ts";
@@ -16,11 +18,14 @@ const dbMock = vi.hoisted(() => {
       return fn({ scopedFor: scope });
     },
   );
-  const runWithSystemRole = vi.fn(
-    async (_db: unknown, options: { sudoId: string }, fn: (tx: unknown) => Promise<unknown>) =>
-      fn({ systemFor: options.sudoId }),
+  const runWithServiceAccount = vi.fn(
+    async (
+      _db: unknown,
+      options: { sudoId: string; account: { userId: string } },
+      fn: (tx: unknown) => Promise<unknown>,
+    ) => fn({ elevatedFor: options.sudoId, account: options.account.userId }),
   );
-  return { calls, runWithPolicyScope, runWithSystemRole };
+  return { calls, runWithPolicyScope, runWithServiceAccount };
 });
 
 // Only the db transaction runners are mocked: the audit sink and its fail-closed behaviour
@@ -30,13 +35,21 @@ vi.mock("@facilis.dev/db", async (importOriginal) => {
   return {
     ...actual,
     runWithPolicyScope: dbMock.runWithPolicyScope,
-    runWithSystemRole: dbMock.runWithSystemRole,
+    runWithServiceAccount: dbMock.runWithServiceAccount,
   };
 });
 
 import { resetSudoAuditSink, setSudoAuditSink, type SudoAuditEvent } from "@facilis.dev/db";
 
 const SESSION_HASH = "a".repeat(64);
+
+/** The deployment's elevation identity: a user row with roles, resolved at boot. */
+const ACCOUNT: ServiceAccount = {
+  userId: "00000000-0000-0000-0000-0000000000aa",
+  email: "system@facilis.invalid",
+  roles: ["admin"],
+  permissions: ["orders:read", "orders:write"],
+};
 
 const AUTH: AuthContext = {
   userId: "00000000-0000-0000-0000-000000000001",
@@ -51,6 +64,8 @@ const JOBS = { enqueue: vi.fn() } as unknown as JobsApi;
 
 interface FakeEventOptions {
   auth?: AuthContext | null;
+  /** `false` models a deployment whose service account did not resolve at boot. */
+  accounts?: boolean;
   requestId?: string;
   url?: string;
   method?: string;
@@ -62,7 +77,13 @@ function makeEvent(options: FakeEventOptions = {}): FacilisRequestEvent {
   const event: FacilisRequestEvent = {
     context: {
       auth: options.auth === undefined ? AUTH : options.auth,
-      facilis: { defaultTenantId: "tenant-1", jobs: JOBS },
+      facilis: {
+        defaultTenantId: "tenant-1",
+        jobs: JOBS,
+        ...(options.accounts === false
+          ? {}
+          : { serviceAccounts: { system: ACCOUNT, jobs: ACCOUNT } }),
+      },
     },
     req: {
       headers,
@@ -72,6 +93,12 @@ function makeEvent(options: FakeEventOptions = {}): FacilisRequestEvent {
   };
   attachRequestDatabase(event, FAKE_DB);
   return event;
+}
+
+/** The wrapper answers `internal_error`; the canonical code lives on the logged error. */
+function failureCode(spy: ReturnType<typeof vi.spyOn>): string | undefined {
+  const failure = spy.mock.calls.at(-1)?.[1] as { code?: string } | undefined;
+  return failure?.code;
 }
 
 async function readBody(response: Response): Promise<{ code?: string }> {
@@ -84,7 +111,7 @@ let consoleError: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   dbMock.calls.length = 0;
   dbMock.runWithPolicyScope.mockClear();
-  dbMock.runWithSystemRole.mockClear();
+  dbMock.runWithServiceAccount.mockClear();
   audit = [];
   setSudoAuditSink((event) => audit.push(event));
   consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -111,10 +138,10 @@ describe("ctx.sudo", () => {
     );
 
     const result = (await route(makeEvent({ requestId: "req-1" }))) as {
-      systemDb: { systemFor: string };
+      systemDb: { elevatedFor: string; account: string };
     };
 
-    expect(dbMock.runWithSystemRole).toHaveBeenCalledTimes(1);
+    expect(dbMock.runWithServiceAccount).toHaveBeenCalledTimes(1);
     expect(audit.map((entry) => entry.event)).toEqual(["started", "succeeded"]);
     const [started, succeeded] = audit;
     expect(started).toMatchObject({
@@ -123,7 +150,10 @@ describe("ctx.sudo", () => {
       actor: `user:${AUTH.userId}`,
       actorUserId: AUTH.userId,
       sessionHash: SESSION_HASH,
-      roles: ["user"],
+      // The effective identity is the account; the caller is the actor.
+      roles: ACCOUNT.roles,
+      actorRoles: ["user"],
+      serviceUserId: ACCOUNT.userId,
       tenantId: "tenant-1",
       route: "/api/order-requests",
       method: "POST",
@@ -135,7 +165,8 @@ describe("ctx.sudo", () => {
     });
     expect(started?.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
     // The callback gets a distinct elevated client carrying the audit id.
-    expect(result.systemDb.systemFor).toBe(started?.id);
+    expect(result.systemDb.elevatedFor).toBe(started?.id);
+    expect(result.systemDb.account).toBe(ACCOUNT.userId);
     expect(succeeded).toMatchObject({
       id: started?.id,
       event: "succeeded",
@@ -193,7 +224,7 @@ describe("ctx.sudo", () => {
     const response = (await route(makeEvent())) as Response;
 
     expect(response.status).toBe(500);
-    expect(dbMock.runWithSystemRole).not.toHaveBeenCalled();
+    expect(dbMock.runWithServiceAccount).not.toHaveBeenCalled();
     expect(audit).toEqual([]);
   });
 
@@ -208,7 +239,7 @@ describe("ctx.sudo", () => {
     );
 
     expect(((await route(makeEvent())) as Response).status).toBe(500);
-    expect(dbMock.runWithSystemRole).not.toHaveBeenCalled();
+    expect(dbMock.runWithServiceAccount).not.toHaveBeenCalled();
     expect(audit).toEqual([]);
   });
 
@@ -227,7 +258,7 @@ describe("ctx.sudo", () => {
     const response = (await route(makeEvent())) as Response;
 
     expect(response.status).toBe(500);
-    expect(dbMock.runWithSystemRole).toHaveBeenCalledTimes(1);
+    expect(dbMock.runWithServiceAccount).toHaveBeenCalledTimes(1);
     expect(audit.map((entry) => entry.event)).toEqual(["started", "failed"]);
   });
 
@@ -251,7 +282,7 @@ describe("ctx.sudo", () => {
     const response = (await route(makeEvent())) as Response;
 
     expect(response.status).toBe(500);
-    expect(dbMock.runWithSystemRole).not.toHaveBeenCalled();
+    expect(dbMock.runWithServiceAccount).not.toHaveBeenCalled();
     expect(elevated).not.toHaveBeenCalled();
     expect(consoleError).toHaveBeenCalledWith(
       "facilis: authorized handler failed",
@@ -259,14 +290,37 @@ describe("ctx.sudo", () => {
     );
   });
 
-  it("refuses sudo without a session (system callers use runAsSystem)", async () => {
+  it("refuses a session elevation that names an actor", async () => {
+    const route = defineAuthorizedHandler(
+      { permission: "orders:read", dbTables: ["order_requests"] },
+      async (_event, ctx) =>
+        ctx.sudo(
+          {
+            operation: "order-request:create",
+            reason: "why",
+            tables: ["order_requests"],
+            actor: "system:auth",
+          },
+          async () => "never",
+        ),
+    );
+
+    const response = (await route(makeEvent())) as Response;
+
+    expect(response.status).toBe(500);
+    expect(dbMock.runWithServiceAccount).not.toHaveBeenCalled();
+    expect(audit).toEqual([]);
+    expect(readFailureCode()).toBe("sudo_actor_not_allowed");
+  });
+
+  it("refuses an anonymous elevation that does not name an actor, before auditing", async () => {
     const route = defineAuthorizedHandler(
       { permission: [], dbTables: ["order_requests"] },
       async (_event, ctx) =>
         ctx.sudo(
           {
             operation: "public:notify",
-            reason: "a public route has no session to audit",
+            reason: "a public route has no session to attribute",
             tables: ["order_requests"],
           },
           async () => "never",
@@ -275,9 +329,89 @@ describe("ctx.sudo", () => {
 
     const response = (await route(makeEvent({ auth: null }))) as Response;
 
-    expect(response.status).toBe(401);
-    expect(dbMock.runWithSystemRole).not.toHaveBeenCalled();
+    expect(response.status).toBe(500);
+    expect(dbMock.runWithServiceAccount).not.toHaveBeenCalled();
     expect(audit).toEqual([]);
+    expect(readFailureCode()).toBe("sudo_requires_actor");
+  });
+
+  it("runs an anonymous elevation as the named actor", async () => {
+    const route = defineAuthorizedHandler(
+      { permission: [], dbTables: ["order_requests"] },
+      async (_event, ctx) =>
+        ctx.sudo(
+          {
+            actor: "system:auth",
+            operation: "auth:register",
+            reason: "the anonymous caller cannot write the user row",
+            tables: ["order_requests"],
+          },
+          async (elevatedDb) => ({ elevatedDb }),
+        ),
+    );
+
+    const result = (await route(makeEvent({ auth: null }))) as { elevatedDb: { account: string } };
+
+    expect(result.elevatedDb.account).toBe(ACCOUNT.userId);
+    expect(audit.map((entry) => entry.event)).toEqual(["started", "succeeded"]);
+    expect(audit[0]).toMatchObject({
+      actor: "system:auth",
+      roles: ACCOUNT.roles,
+      serviceUserId: ACCOUNT.userId,
+    });
+    expect(audit[0]?.actorUserId).toBeUndefined();
+    expect(audit[0]?.sessionHash).toBeUndefined();
+  });
+
+  it("fails closed when the deployment has no resolved service account", async () => {
+    const route = defineAuthorizedHandler(
+      { permission: "orders:read", dbTables: ["order_requests"] },
+      async (_event, ctx) =>
+        ctx.sudo(
+          { operation: "order-request:create", reason: "why", tables: ["order_requests"] },
+          async () => "never",
+        ),
+    );
+
+    const response = (await route(makeEvent({ accounts: false }))) as Response;
+
+    expect(response.status).toBe(500);
+    expect(dbMock.runWithServiceAccount).not.toHaveBeenCalled();
+    expect(audit).toEqual([]);
+    expect(readFailureCode()).toBe("sudo_account_unavailable");
+  });
+
+  /** The wrapper answers `internal_error`; the canonical code lives on the logged error. */
+  function readFailureCode(): string | undefined {
+    return failureCode(consoleError);
+  }
+
+  it("never exposes the raw root client on the handler event", async () => {
+    const outer = makeEvent({ auth: null });
+    const route = defineAuthorizedHandler({ permission: [], dbTables: [] }, async (event, ctx) => {
+      expectTypeOf(event).toEqualTypeOf<FacilisHandlerEvent>();
+      // The type has no db; this cast lets the test also prove it at runtime.
+      const facilis = event.context.facilis as unknown as Record<string, unknown> | undefined;
+      return {
+        facilis: event.context.facilis,
+        hasDb: facilis !== undefined && "db" in facilis,
+        scoped: ctx.db,
+        reqShared: event.req === outer.req,
+      };
+    });
+
+    const result = (await route(outer)) as {
+      facilis: unknown;
+      hasDb: boolean;
+      scoped: unknown;
+      reqShared: boolean;
+    };
+
+    // The handler event carries the tenant only: never the database, never the accounts.
+    expect(result.facilis).toEqual({ defaultTenantId: "tenant-1" });
+    expect(result.hasDb).toBe(false);
+    expect(result.scoped).toBeDefined();
+    expect(result.reqShared).toBe(true);
   });
 
   it("types ctx.sudo as the elevation handler", () => {
