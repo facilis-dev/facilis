@@ -17,6 +17,14 @@ layouts, components, UI primitives) and the config files. Consumers import the c
 writing the literal; `projectPathIn` adds a project root when the file map is rooted inside a larger
 snapshot (the IDE), and `routeDirectoryOf` resolves the owning route directory in search order.
 
+The schema entry resolves in one documented order: `db/schema.ts`, then `db/schema/index.ts` (the
+order the project's `~` alias resolves), while the table set still spans all of `db/**`. Views are
+`db/views.ts` plus every `.ts` module under `db/views/` at any depth, colocated tests excluded.
+Analysis, the generated runtime modules and the revision walk read these same predicates
+(`resolveSchemaEntry`, `isViewDeclarationPath`, `viewDeclarationPaths`), and a `db/**` tree that
+declares tables while neither entry resolves fails the render with an explicit error naming both
+paths instead of mounting an empty schema (#350).
+
 This change migrates the analyzer, the Nitro module and runtime, the AI write policy and the IDE
 modules that select, analyze, release and scaffold a project (#348). The IDE's template wiring and
 the remaining copy sites move with the rest of the epic (#351, #352).

@@ -3,7 +3,16 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { PROJECT_LAYOUT, projectPathIn, routeDirectoryOf } from "./layout.ts";
+import {
+  PROJECT_LAYOUT,
+  isSchemaDeclarationPath,
+  isViewDeclarationPath,
+  projectPathIn,
+  projectRelative,
+  resolveSchemaEntry,
+  routeDirectoryOf,
+  viewDeclarationPaths,
+} from "./layout.ts";
 
 const LAYOUT_SOURCE = fileURLToPath(new URL("./layout.ts", import.meta.url));
 
@@ -16,6 +25,7 @@ describe("PROJECT_LAYOUT", () => {
   it("declares every discovery entry and directory", () => {
     expect(PROJECT_LAYOUT.schema.tree).toBe("db/");
     expect(PROJECT_LAYOUT.schema.entry).toBe("db/schema.ts");
+    expect(PROJECT_LAYOUT.schema.entries).toEqual(["db/schema.ts", "db/schema/index.ts"]);
     expect(PROJECT_LAYOUT.views.dir).toBe("db/views/");
     expect(PROJECT_LAYOUT.views.entry).toBe("db/views.ts");
     expect(PROJECT_LAYOUT.locales.dir).toBe("locales/");
@@ -89,6 +99,64 @@ describe("projectPathIn", () => {
   it("prefixes the root with exactly one slash", () => {
     expect(projectPathIn("app", PROJECT_LAYOUT.views.dir)).toBe("app/db/views/");
     expect(projectPathIn("app/", PROJECT_LAYOUT.views.dir)).toBe("app/db/views/");
+  });
+});
+
+describe("projectRelative", () => {
+  it("returns the path unchanged at the file-map root", () => {
+    expect(projectRelative("", "db/schema.ts")).toBe("db/schema.ts");
+  });
+
+  it("strips the root prefix, with or without its trailing slash", () => {
+    expect(projectRelative("app", "app/db/schema.ts")).toBe("db/schema.ts");
+    expect(projectRelative("app/", "app/db/schema.ts")).toBe("db/schema.ts");
+  });
+
+  it("leaves a path outside the root alone", () => {
+    expect(projectRelative("app", "other/db/schema.ts")).toBe("other/db/schema.ts");
+  });
+});
+
+describe("resolveSchemaEntry", () => {
+  it("prefers the single-file form", () => {
+    expect(resolveSchemaEntry((path) => path === "db/schema.ts")).toBe("db/schema.ts");
+  });
+
+  it("falls back to the folder form", () => {
+    expect(resolveSchemaEntry((path) => path === "db/schema/index.ts")).toBe("db/schema/index.ts");
+  });
+
+  it("returns undefined when neither entry resolves", () => {
+    expect(resolveSchemaEntry((path) => path === "db/schema/tables.ts")).toBeUndefined();
+  });
+});
+
+describe("schema and view declaration paths", () => {
+  it("treats the whole db/ tree as schema declarations", () => {
+    expect(isSchemaDeclarationPath("db/schema/index.ts")).toBe(true);
+    expect(isSchemaDeclarationPath("db/tables/todos.ts")).toBe(true);
+    expect(isSchemaDeclarationPath("src/db/schema.ts")).toBe(false);
+  });
+
+  it("accepts db/views.ts and db/views/** at any depth, excluding tests", () => {
+    expect(isViewDeclarationPath("db/views.ts")).toBe(true);
+    expect(isViewDeclarationPath("db/views/reports/monthly.ts")).toBe(true);
+    expect(isViewDeclarationPath("db/views/reports/monthly.test.ts")).toBe(false);
+    expect(isViewDeclarationPath("db/views.tsx")).toBe(false);
+    expect(isViewDeclarationPath("db/other/active.ts")).toBe(false);
+  });
+
+  it("collects one path-sorted list with db/views.ts first, deduped", () => {
+    expect(
+      viewDeclarationPaths([
+        "db/views/b.ts",
+        "db/views.ts",
+        "db/views/b.ts",
+        "db/views/reports/a.ts",
+        "db/views/a.test.ts",
+        "db/schema.ts",
+      ]),
+    ).toEqual(["db/views.ts", "db/views/b.ts", "db/views/reports/a.ts"]);
   });
 });
 

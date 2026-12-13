@@ -50,6 +50,12 @@ export const PROJECT_LAYOUT = {
   surfaces: SERVER_SURFACES,
   schema: {
     tree: "db/",
+    /**
+     * The runtime entry, in resolution order: the single-file form first, then the folder form
+     * the project's `~` alias resolves too (#350). A move between the two keeps working.
+     */
+    entries: ["db/schema.ts", "db/schema/index.ts"],
+    /** `entries[0]`: the conventional file form, the path diagnostics and the AI tools name. */
     entry: "db/schema.ts",
   },
   views: {
@@ -87,4 +93,48 @@ export function projectPathIn(root: string, relativePath: string): string {
  */
 export function routeDirectoryOf(relativePath: string): string | undefined {
   return ROUTE_DIRS.find((directory) => relativePath.startsWith(directory));
+}
+
+/**
+ * The project-relative form of a path that may carry the map's root prefix. Consumers that work
+ * on a file map rooted inside a larger snapshot (the IDE) need this before a layout predicate.
+ */
+export function projectRelative(root: string, path: string): string {
+  if (root.length === 0) return path;
+  const prefix = root.replace(/\/+$/, "") + "/";
+  return path.startsWith(prefix) ? path.slice(prefix.length) : path;
+}
+
+/**
+ * The schema entry a tree actually declares, in resolution order (#350). `has` answers "does
+ * this project-relative path exist" for the caller's view of the tree: a file map for the
+ * analyzer and the IDE, the filesystem for the Nitro module and the revision walk. One function,
+ * so "what is the schema" cannot drift between the surfaces that must agree.
+ */
+export function resolveSchemaEntry(has: (relativePath: string) => boolean): string | undefined {
+  return PROJECT_LAYOUT.schema.entries.find((entry) => has(entry));
+}
+
+/** Schema declarations live under `db/`; the table set spans the whole tree, not one entry. */
+export function isSchemaDeclarationPath(relativePath: string): boolean {
+  return relativePath.startsWith(PROJECT_LAYOUT.schema.tree);
+}
+
+/**
+ * `db/views.ts` or any `.ts` under `db/views/` at any depth, excluding colocated tests
+ * (SPEC §11.2, D-157). The analyzer and the generated views module share this predicate, so a
+ * view is either discovered by both or by neither (#350).
+ */
+export function isViewDeclarationPath(relativePath: string): boolean {
+  if (!relativePath.endsWith(".ts") || relativePath.endsWith(".test.ts")) return false;
+  return (
+    relativePath === PROJECT_LAYOUT.views.entry || relativePath.startsWith(PROJECT_LAYOUT.views.dir)
+  );
+}
+
+/** The view declaration files of a tree, path-sorted (`db/views.ts` sorts first). */
+export function viewDeclarationPaths(relativePaths: Iterable<string>): string[] {
+  return [...new Set(relativePaths)]
+    .filter((relativePath) => isViewDeclarationPath(relativePath))
+    .toSorted((left, right) => left.localeCompare(right));
 }

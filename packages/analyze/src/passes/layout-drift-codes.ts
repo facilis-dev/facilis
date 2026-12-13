@@ -3,7 +3,6 @@ export const LAYOUT_DRIFT = {
   routesOutsideRouteDirs: "routes-outside-route-dirs",
   schemaUnresolved: "schema-unresolved",
   tablesUnresolved: "tables-unresolved",
-  viewsUnresolved: "views-unresolved",
   localesUnresolved: "locales-unresolved",
   jobsUnresolved: "jobs-unresolved",
   workflowsUnresolved: "workflows-unresolved",

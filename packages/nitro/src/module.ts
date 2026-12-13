@@ -1,6 +1,6 @@
-import { existsSync, readdirSync, readFileSync, type Dirent } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join, relative, sep } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
 import type { Nitro, NitroEventHandler, NitroModule } from "nitro/types";
@@ -21,6 +21,7 @@ import {
   TOKEN_ROUTE,
   TOTP_ROUTE,
 } from "./constants.ts";
+import { collectProjectModules, renderDbSchemaModule, renderDbViewsModule } from "./db-modules.ts";
 import {
   VIRTUAL_CONFIG_ID,
   VIRTUAL_DB_SCHEMA_ID,
@@ -39,7 +40,6 @@ const PLUGINS_DIR = new URL("./plugins/", import.meta.url);
 // otherwise a dist build registers files that do not exist (dist/routes/manifest.get.ts).
 const RUNTIME_EXT = import.meta.url.endsWith(".ts") ? ".ts" : ".js";
 const APPLICATION_ENTRY = PROJECT_LAYOUT.config.file;
-const DB_SCHEMA_ENTRY = PROJECT_LAYOUT.schema.entry;
 const DEV_ENV = "dev";
 
 /**
@@ -106,36 +106,6 @@ function renderConfigModule(rootDir: string, versions: FrameworkVersions): strin
   return [...body, ...metadata].join("\n");
 }
 
-function renderDbSchemaModule(rootDir: string): string {
-  const schemaPath = join(rootDir, DB_SCHEMA_ENTRY);
-  if (!existsSync(schemaPath)) return "export default {};";
-  return `import * as schema from ${JSON.stringify(schemaPath)};\nexport default schema;`;
-}
-
-const DB_VIEWS_ENTRY = PROJECT_LAYOUT.views.entry;
-const DB_VIEWS_DIR = PROJECT_LAYOUT.views.dir;
-
-/**
- * db/views/*.ts (and the single-file db/views.ts form) as one array of namespaces, so the
- * runtime can create every declared view without importing the project's module graph.
- * A missing directory renders as an empty array: a project without views is valid.
- */
-function renderDbViewsModule(rootDir: string): string {
-  const files: string[] = [];
-  const single = join(rootDir, DB_VIEWS_ENTRY);
-  if (existsSync(single)) files.push(single);
-  const directory = join(rootDir, DB_VIEWS_DIR);
-  if (existsSync(directory)) {
-    for (const name of readdirSync(directory).toSorted()) {
-      if (name.endsWith(".ts") && !name.endsWith(".test.ts")) files.push(join(directory, name));
-    }
-  }
-  if (files.length === 0) return "export default [];";
-  const imports = files.map((file, index) => `import * as v${index} from ${JSON.stringify(file)};`);
-  const list = files.map((_file, index) => `v${index}`).join(", ");
-  return [...imports, `export default [${list}];`].join("\n");
-}
-
 const JOBS_ENTRY = PROJECT_LAYOUT.jobs.dir;
 const WORKFLOWS_ENTRY = PROJECT_LAYOUT.workflows.dir;
 
@@ -158,36 +128,15 @@ function renderWorkflowsModule(rootDir: string): string {
 
 /** Shared renderer for a definition directory; `prefix` names the generated bindings. */
 function renderDefinitionModule(rootDir: string, entry: string, prefix: string): string {
-  const files = collectDefinitionFiles(join(rootDir, entry));
+  const files = collectProjectModules(rootDir, entry).filter((file) => !file.endsWith(".test.ts"));
   if (files.length === 0) return "export default [];";
   const imports = files.map(
-    (file, index) => `import ${prefix}${index} from ${JSON.stringify(file)};`,
+    (file, index) => `import ${prefix}${index} from ${JSON.stringify(join(rootDir, file))};`,
   );
-  const entries = files.map((file, index) => {
-    const projectPath = relative(rootDir, file).split(sep).join("/");
-    return `{ file: ${JSON.stringify(projectPath)}, definition: ${prefix}${index} }`;
-  });
+  const entries = files.map(
+    (file, index) => `{ file: ${JSON.stringify(file)}, definition: ${prefix}${index} }`,
+  );
   return [...imports, `export default [${entries.join(", ")}];`].join("\n");
-}
-
-/** Depth-first, explicitly sorted so the registry (and its warnings) is deterministic. */
-function collectDefinitionFiles(directory: string): string[] {
-  let entries: Dirent[];
-  try {
-    entries = readdirSync(directory, { withFileTypes: true });
-  } catch {
-    return [];
-  }
-  const files: string[] = [];
-  for (const entry of entries.toSorted((a, b) => a.name.localeCompare(b.name))) {
-    const filePath = join(directory, entry.name);
-    if (entry.isDirectory()) {
-      files.push(...collectDefinitionFiles(filePath));
-    } else if (entry.isFile() && entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts")) {
-      files.push(filePath);
-    }
-  }
-  return files;
 }
 
 function readTextFile(filePath: string): string | null {

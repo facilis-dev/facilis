@@ -1,10 +1,9 @@
+import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import type { LocaleCatalogs, SchemaFileRevisionSource } from "@facilis.dev/core";
-import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
+import { PROJECT_LAYOUT, resolveSchemaEntry } from "@facilis.dev/analyze/layout";
 
-/** SPEC §6.5 hashes db/schema.ts and the modules it imports (transitively). */
-const SCHEMA_ENTRY = PROJECT_LAYOUT.schema.entry;
 const LOCALES_DIR = PROJECT_LAYOUT.locales.dir;
 const MAX_SCHEMA_FILES = 32;
 const MAX_SCHEMA_DEPTH = 8;
@@ -19,17 +18,21 @@ export async function readTextFile(filePath: string): Promise<string | null> {
 }
 
 /**
- * Follow db/schema.ts and its relative imports, returning path + content pairs.
+ * Follow the schema entry and its relative imports, returning path + content pairs.
  *
- * A static regex walk is enough here: the revision only needs the file set and its
- * bytes (SPEC §6.5), not a resolved module graph. Missing files are skipped so a
+ * The entry is resolved through the shared layout contract (`db/schema.ts`, then
+ * `db/schema/index.ts`), so moving the schema changes the discovered file set and therefore the
+ * revision, as SPEC §6.5 requires (#350). A static regex walk is enough here: the revision only
+ * needs the file set and its bytes, not a resolved module graph. Missing files are skipped so a
  * half-written schema never breaks the endpoint.
  */
 export async function collectSchemaFiles(
   rootDir: string,
 ): Promise<readonly SchemaFileRevisionSource[]> {
+  const entry = resolveSchemaEntry((relativePath) => existsSync(join(rootDir, relativePath)));
+  if (entry === undefined) return [];
   const files = new Map<string, string>();
-  await visitSchemaFile(join(rootDir, SCHEMA_ENTRY), files, 0);
+  await visitSchemaFile(join(rootDir, entry), files, 0);
   return [...files.entries()]
     .map(([absolute, content]) => ({
       path: relative(rootDir, absolute).split(sep).join("/"),

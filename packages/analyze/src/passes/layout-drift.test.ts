@@ -42,7 +42,13 @@ function view(binding: string, name: string): string {
 }
 
 function config(sections = ""): string {
-  return CORE + "export default defineConfig({ " + AUTH + (sections.length > 0 ? ", " + sections : "") + " });\n";
+  return (
+    CORE +
+    "export default defineConfig({ " +
+    AUTH +
+    (sections.length > 0 ? ", " + sections : "") +
+    " });\n"
+  );
 }
 
 function route(dbTables: string[] = [], handler = "async () => ({})"): string {
@@ -80,7 +86,9 @@ function diagnosticsOf(files: Record<string, string>) {
 }
 
 function codesOf(files: Record<string, string>): string[] {
-  return diagnosticsOf(files).map((entry) => entry.code).toSorted();
+  return diagnosticsOf(files)
+    .map((entry) => entry.code)
+    .toSorted();
 }
 
 describe("layout-drift: routes outside the route directories", () => {
@@ -111,19 +119,31 @@ describe("layout-drift: routes outside the route directories", () => {
   });
 });
 
-describe("layout-drift: schema entry", () => {
-  it("errors when db/** declares tables but db/schema.ts does not resolve", () => {
+describe("layout-drift: schema entry (#350)", () => {
+  it("accepts either entry in the contract's order", () => {
+    expect(codesOf({ "facilis.config.ts": config(), "db/schema.ts": SCHEMA })).toEqual([]);
+    // The folder form the ~ alias resolves: analyzed and mounted, so not drift.
+    expect(
+      codesOf({
+        "facilis.config.ts": config(),
+        "db/schema/index.ts": SCHEMA,
+        "server/routes/todos/index.get.ts": route(["todos"]),
+      }),
+    ).toEqual([]);
+  });
+
+  it("errors when db/** declares tables but no entry resolves", () => {
     const diagnostics = diagnosticsOf({
       "facilis.config.ts": config(),
-      "db/schema/index.ts": SCHEMA,
+      "db/tables/schema.ts": SCHEMA,
+      "server/routes/todos/index.get.ts": route(["todos"]),
     });
     expect(diagnostics.map((entry) => entry.code)).toEqual([LAYOUT_DRIFT.schemaUnresolved]);
     expect(diagnostics[0]?.message).toContain("db/schema.ts");
     expect(diagnostics[0]?.message).toContain("db/schema/index.ts");
   });
 
-  it("is silent when the entry resolves or the project declares no schema", () => {
-    expect(codesOf({ "facilis.config.ts": config(), "db/schema.ts": SCHEMA })).toEqual([]);
+  it("is silent when the project declares no schema", () => {
     expect(
       codesOf({
         "facilis.config.ts": config(),
@@ -166,22 +186,27 @@ describe("layout-drift: declared but empty table set", () => {
   });
 });
 
-describe("layout-drift: views the runtime cannot see", () => {
-  it("errors on a view nested below db/views/ (the runtime reads one level)", () => {
-    const diagnostics = diagnosticsOf({
-      "facilis.config.ts": config(),
-      "db/schema.ts": SCHEMA,
-      "db/views/reports/active.ts": view("activeTodos", "active_todos"),
-    });
-    expect(diagnostics.map((entry) => entry.code)).toEqual([LAYOUT_DRIFT.viewsUnresolved]);
-    expect(diagnostics[0]?.message).toContain("db/views/reports/active.ts");
-    expect(diagnostics[0]?.message).toContain("db/views/*.ts");
+describe("layout-drift: view discovery (#350)", () => {
+  // Since #350 analysis and the generated views module share one predicate, so neither a nested
+  // view nor the single-file entry is drift: flagging them would block a layout that works.
+  it("is silent for a view nested below db/views/ at any depth", () => {
+    expect(
+      codesOf({
+        "facilis.config.ts": config(),
+        "db/schema.ts": SCHEMA,
+        "db/views/reports/active.ts": view("activeTodos", "active_todos"),
+      }),
+    ).toEqual([]);
   });
 
-  it("errors on a view declared in the single-file db/views.ts entry", () => {
-    const diagnostics = diagnosticsOf({ "db/views.ts": view("activeTodos", "active_todos") });
-    expect(diagnostics.map((entry) => entry.code)).toEqual([LAYOUT_DRIFT.viewsUnresolved]);
-    expect(diagnostics[0]?.message).toContain("db/views.ts");
+  it("is silent for a view declared in the single-file db/views.ts entry", () => {
+    expect(
+      codesOf({
+        "facilis.config.ts": config(),
+        "db/schema.ts": SCHEMA,
+        "db/views.ts": view("activeTodos", "active_todos"),
+      }),
+    ).toEqual([]);
   });
 
   it("is silent for one view per file under db/views/", () => {
@@ -245,9 +270,9 @@ describe("layout-drift: jobs and workflows", () => {
   });
 
   it("errors when the config declares a workflows section with no definition", () => {
-    expect(
-      codesOf({ "facilis.config.ts": config("workflows: { tickIntervalMs: 1000 }") }),
-    ).toEqual([LAYOUT_DRIFT.workflowsUnresolved]);
+    expect(codesOf({ "facilis.config.ts": config("workflows: { tickIntervalMs: 1000 }") })).toEqual(
+      [LAYOUT_DRIFT.workflowsUnresolved],
+    );
   });
 
   it("errors when a route starts a workflow with no definition", () => {
@@ -265,7 +290,9 @@ describe("layout-drift: jobs and workflows", () => {
   it("is silent when the definitions exist", () => {
     expect(
       codesOf({
-        "facilis.config.ts": config('jobs: { maxConcurrent: 2 }, workflows: { tickIntervalMs: 1000 }'),
+        "facilis.config.ts": config(
+          "jobs: { maxConcurrent: 2 }, workflows: { tickIntervalMs: 1000 }",
+        ),
         "server/jobs/sync.ts": JOB,
         "server/workflows/purge.ts": WORKFLOW,
       }),

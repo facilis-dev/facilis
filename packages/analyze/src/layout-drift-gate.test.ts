@@ -6,14 +6,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -54,13 +47,12 @@ function shippedApps(): string[] {
     .toSorted((left, right) => left.localeCompare(right));
 }
 
-function moved(
-  files: ReadonlyMap<string, string>,
-  from: string,
-  to: string,
-): Map<string, string> {
+function moved(files: ReadonlyMap<string, string>, from: string, to: string): Map<string, string> {
   return new Map(
-    [...files].map(([path, source]) => [path.startsWith(from) ? to + path.slice(from.length) : path, source]),
+    [...files].map(([path, source]) => [
+      path.startsWith(from) ? to + path.slice(from.length) : path,
+      source,
+    ]),
   );
 }
 
@@ -68,7 +60,13 @@ const CORE = 'import { defineConfig, defineAuthorizedHandler } from "@facilis.de
 const AUTH = 'auth: { defaultRole: "user", roles: { user: [] } }';
 
 function config(sections = ""): string {
-  return CORE + "export default defineConfig({ " + AUTH + (sections.length > 0 ? ", " + sections : "") + " });\n";
+  return (
+    CORE +
+    "export default defineConfig({ " +
+    AUTH +
+    (sections.length > 0 ? ", " + sections : "") +
+    " });\n"
+  );
 }
 
 describe("layout-drift gate (D-20261213)", () => {
@@ -108,11 +106,13 @@ describe("layout-drift gate (D-20261213)", () => {
         observed: "dbTables",
       },
       {
-        name: "db/schema.ts -> db/schema/index.ts",
-        files: moved(todoApp, "db/schema.ts", "db/schema/index.ts"),
+        // The folder form db/schema/index.ts is a supported entry (#350); a schema that keeps
+        // the db/ tree but leaves neither entry in place is what must fail.
+        name: "db/schema.ts -> db/tables/schema.ts",
+        files: moved(todoApp, "db/schema.ts", "db/tables/schema.ts"),
         code: LAYOUT_DRIFT.schemaUnresolved,
-        expected: "db/schema.ts",
-        observed: "db/schema/index.ts",
+        expected: "db/schema/index.ts",
+        observed: "db/tables/schema.ts",
       },
       {
         name: "server/jobs -> server/queues",
@@ -141,17 +141,21 @@ describe("layout-drift gate (D-20261213)", () => {
     expect(locales.map((entry) => entry.code)).toEqual([LAYOUT_DRIFT.localesUnresolved]);
     expect(locales[0]?.message).toContain("locales/it.json");
 
+    // A nested view is no longer drift: analysis and the generated views module share one
+    // discovery predicate, so db/views/reports/active.ts is both analyzed and created (#350).
     const view = driftOf(
       new Map([
         [
           "db/schema.ts",
           'import { pgTable, text } from "drizzle-orm/pg-core";\nexport const todos = pgTable("todos", { id: text("id") });\n',
         ],
-        ["db/views/reports/active.ts", 'import { sql } from "drizzle-orm";\nimport { defineView } from "@facilis.dev/db";\nexport const active = defineView({ name: "active", query: sql`select 1` });\n'],
+        [
+          "db/views/reports/active.ts",
+          'import { sql } from "drizzle-orm";\nimport { defineView } from "@facilis.dev/db";\nexport const active = defineView({ name: "active", query: sql`select 1` });\n',
+        ],
       ]),
     );
-    expect(view.map((entry) => entry.code)).toEqual([LAYOUT_DRIFT.viewsUnresolved]);
-    expect(view[0]?.message).toContain("db/views/reports/active.ts");
+    expect(view).toEqual([]);
   });
 
   it("exits non-zero in gate mode when a tree moved", () => {
@@ -161,7 +165,8 @@ describe("layout-drift gate (D-20261213)", () => {
       writeFileSync(join(directory, "facilis.config.ts"), config());
       writeFileSync(
         join(directory, "server", "endpoints", "todos.get.ts"),
-        CORE + 'export default defineAuthorizedHandler({ permission: [], dbTables: [] }, async () => ({}));\n',
+        CORE +
+          "export default defineAuthorizedHandler({ permission: [], dbTables: [] }, async () => ({}));\n",
       );
       const script = join(REPO_ROOT, "packages", "analyze", "scripts", "analyze.ts");
       let failure: { status?: number | null; stderr?: string } | undefined;

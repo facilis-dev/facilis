@@ -13,10 +13,8 @@
  * live in `layout-drift-client.ts` so both stay under the 300-line limit.
  */
 
-import { identifierName, type AstNode } from "../ast/node.ts";
-import { walk } from "../ast/walk.ts";
 import { error } from "../diagnostics.ts";
-import { PROJECT_LAYOUT, projectPathIn, routeDirectoryOf } from "../layout.ts";
+import { PROJECT_LAYOUT, projectPathIn, resolveSchemaEntry, routeDirectoryOf } from "../layout.ts";
 import type { ModuleGraph } from "../module-graph.ts";
 import type { JobFact } from "../types-jobs.ts";
 import type {
@@ -96,7 +94,7 @@ function routeFilesOutsideRouteDirs(graph: ModuleGraph): Diagnostic[] {
           location.method +
           " " +
           location.path +
-          ') sits outside ' +
+          ") sits outside " +
           expected +
           ": the file router mounts only those directories (D-226), so the handler is never served. Move it under " +
           PROJECT_LAYOUT.routes.dirs[0] +
@@ -108,31 +106,31 @@ function routeFilesOutsideRouteDirs(graph: ModuleGraph): Diagnostic[] {
   return diagnostics;
 }
 
-/** `db/**` declares the DSL but the runtime entry `db/schema.ts` does not resolve. */
+/** `db/**` declares the DSL but no schema entry in the contract's order resolves (#350). */
 function schemaUnresolved(
   graph: ModuleGraph,
   tables: readonly TableFact[],
   views: readonly ViewFact[],
 ): Diagnostic[] {
   if (tables.length === 0 && views.length === 0) return [];
-  const entry = projectPathIn(graph.root, PROJECT_LAYOUT.schema.entry);
-  if (graph.file(entry) !== undefined) return [];
+  const resolves = (relativePath: string): boolean =>
+    graph.file(projectPathIn(graph.root, relativePath)) !== undefined;
+  if (resolveSchemaEntry(resolves) !== undefined) return [];
   const first = tables[0]?.source ?? views[0]?.source ?? null;
   return [
     error(
       LAYOUT_DRIFT.schemaUnresolved,
-      PROJECT_LAYOUT.schema.entry +
-        " is the runtime schema entry and does not resolve, while " +
+      "neither " +
+        PROJECT_LAYOUT.schema.entries.join(" nor ") +
+        " resolves as the runtime schema entry, while " +
         PROJECT_LAYOUT.schema.tree +
         "** declares " +
         tables.length +
         " table(s) and " +
         views.length +
         " view(s) (first: " +
-        (first === null ? "unknown" : '"' + first.file + ':' + first.line + '"') +
-        "): Nitro mounts an empty schema. Restore the entry file at " +
-        PROJECT_LAYOUT.schema.entry +
-        ".",
+        (first === null ? "unknown" : '"' + first.file + ":" + first.line + '"') +
+        "): Nitro mounts an empty schema. Restore one of those entry files.",
       first,
     ),
   ];
@@ -162,7 +160,7 @@ function tablesUnresolved(
     error(
       LAYOUT_DRIFT.tablesUnresolved,
       declarations.length +
-        " declaration(s) name dbTables (first: \"" +
+        ' declaration(s) name dbTables (first: "' +
         first.names.join(", ") +
         '" in ' +
         first.ref.file +
@@ -176,65 +174,6 @@ function tablesUnresolved(
   ];
 }
 
-function defineViewCalls(program: AstNode): number {
-  let count = 0;
-  walk(program, (node) => {
-    if (node.type !== "CallExpression") return;
-    if (identifierName(node.callee) === "defineView") count += 1;
-  });
-  return count;
-}
-
-/** Declared views the runtime entry cannot see — and the reverse, a view only the runtime sees. */
-function viewsUnresolved(graph: ModuleGraph, views: readonly ViewFact[]): Diagnostic[] {
-  const diagnostics: Diagnostic[] = [];
-  const dir = PROJECT_LAYOUT.views.dir;
-  for (const view of views) {
-    const relative = relativePath(graph.root, view.source.file);
-    const remainder = relative.startsWith(dir) ? relative.slice(dir.length) : relative;
-    if (!remainder.includes("/")) continue;
-    diagnostics.push(
-      error(
-        LAYOUT_DRIFT.viewsUnresolved,
-        'view "' +
-          view.name +
-          '" is declared in "' +
-          relative +
-          '", but the runtime imports only "' +
-          dir +
-          '*.ts" (one directory level) and "' +
-          PROJECT_LAYOUT.views.entry +
-          '": the view is never created. Move it to ' +
-          dir +
-          remainder.slice(remainder.lastIndexOf("/") + 1) +
-          ".",
-        view.source,
-      ),
-    );
-  }
-  const single = graph.file(projectPathIn(graph.root, PROJECT_LAYOUT.views.entry));
-  if (single !== undefined) {
-    const calls = defineViewCalls(single.program);
-    if (calls > 0) {
-      diagnostics.push(
-        error(
-          LAYOUT_DRIFT.viewsUnresolved,
-          PROJECT_LAYOUT.views.entry +
-            " declares " +
-            calls +
-            " view(s) with defineView(...), but the analyzer reads only " +
-            dir +
-            "**: those views are invisible to the dbTables check. Move each view to " +
-            dir +
-            "<name>.ts.",
-          at(single.path),
-        ),
-      );
-    }
-  }
-  return diagnostics;
-}
-
 /**
  * Every layout-drift diagnostic of the project. Absence is not drift: a surface the project does
  * not use (no `server/`, no schema declarations, no i18n/jobs/workflows section, no router) stays
@@ -245,7 +184,6 @@ export function layoutDriftDiagnostics(input: LayoutDriftInput): Diagnostic[] {
     ...routeFilesOutsideRouteDirs(input.graph),
     ...schemaUnresolved(input.graph, input.tables, input.views),
     ...tablesUnresolved(input.tables, input.routes, input.jobs),
-    ...viewsUnresolved(input.graph, input.views),
     ...localesUnresolved(input.config, input.locales),
     ...jobsUnresolved(input.config, input.routes, input.jobs),
     ...workflowsUnresolved(input.config, input.routes, input.workflows),
