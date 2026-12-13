@@ -4,7 +4,11 @@ How a Facilis project's client is organised. This is the **generated app's** fro
 thing a developer builds in the IDE), not the IDE itself. The UI layer is template v2 (D-090):
 Tailwind CSS v4 + Base UI, with shadcn-style primitives copied into the project and owned by it.
 The v1 `@facilis.dev/ui` kit was removed (D-096); projects created before D-090 are not
-supported. The stack builds on
+supported. The stack's third-party dependencies are not the project's:
+`@facilis.dev/frontend` owns Base UI, the utility libraries, the icons and toast primitives and the
+Tailwind version, `@facilis.dev/app` owns the router, and the project's `package.json` declares only
+the framework surface (D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface).
+The stack builds on
 the date logic (`@facilis.dev/time`, D-056) and the i18n runtime (`@facilis.dev/core/i18n`, plus the
 optional `@facilis.dev/i18n-db/client`, D-057).
 
