@@ -1,11 +1,11 @@
 // The wrappers of a static template (frontend only): the generated package.json, its
 // tsconfig include and its README (D-168).
 //
-// A static example ships a real package.json (no @facilis.dev dependencies, no backend),
-// so this one is not rebuilt from a full-stack shape: the example's dependency versions
-// are kept and only the VM constraints are added — the npm the IDE vendors with its
-// preinstall guard, the wasm32 bindings Vite 8 and Tailwind v4 need where
-// process.arch is "wasm32" (DEV.md 6.1). Test/lint tooling stays out: the generated
+// A static example ships no backend, so this manifest is not rebuilt from the full-stack
+// shape: the example's dependency versions are kept, each @facilis.dev/* entry pinned to the
+// package's own released version (D-166/D-198), and only the VM constraints are added — the
+// npm the IDE vendors with its preinstall guard, the wasm32 bindings Vite 8 and Tailwind v4
+// need where process.arch is "wasm32" (DEV.md 6.1). Test tooling stays out: the generated
 // project is a site, not a workspace member.
 
 import { frameworkPackageMinimums, tailwindVersion } from "@/deploy/current";
@@ -25,7 +25,7 @@ type StaticPackage = {
 export const STATIC_TSCONFIG_INCLUDE = ["src", "vite.config.ts"] as const;
 
 /** Dev dependencies that belong to the example's own workspace setup, not the project. */
-const EXAMPLE_ONLY_DEV_DEPENDENCIES = new Set(["oxlint", "typescript", "vitest"]);
+const EXAMPLE_ONLY_DEV_DEPENDENCIES = new Set(["typescript", "vitest"]);
 
 export const SHOWCASE_README = `# facilis-app
 

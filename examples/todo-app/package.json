@@ -9,11 +9,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run",
-    "lint": "oxlint src server db"
+    "test": "vitest run"
   },
   "dependencies": {
-    "@electric-sql/pglite": "0.5.11",
     "@facilis.dev/analyze": "workspace:*",
     "@facilis.dev/app": "workspace:*",
     "@facilis.dev/auth": "workspace:*",
@@ -24,7 +22,6 @@
     "@facilis.dev/rum": "workspace:*",
     "@facilis.dev/storage": "workspace:*",
     "@facilis.dev/time": "workspace:*",
-    "nitro": "3.0.260903-beta",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -32,7 +29,6 @@
     "@facilis.dev/vite": "workspace:*",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
-    "oxlint": "catalog:",
     "typescript": "catalog:",
     "vite": "8.3.5",
     "vitest": "catalog:"

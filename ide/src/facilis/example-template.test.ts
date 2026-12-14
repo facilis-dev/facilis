@@ -53,7 +53,11 @@ describe("example project source", () => {
   });
 
   it("reads the package.json the generated one is built from", () => {
-    const pkg = JSON.parse(examplePackageJson()) as { dependencies: Record<string, string> };
+    const pkg = JSON.parse(examplePackageJson()) as {
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+      scripts: Record<string, string>;
+    };
     // Template v2 copies its UI primitives into src/components/ui: the v1 kit is gone, and
     // the UI stack's libraries come from the frontend package (D-20261213).
     expect(pkg.dependencies["@facilis.dev/ui"]).toBeUndefined();
@@ -63,6 +67,13 @@ describe("example project source", () => {
     // package would give a pnpm install a second instance (D-20261213 §2/§3).
     expect(pkg.dependencies["@facilis.dev/app"]).toBe("workspace:*");
     expect(pkg.dependencies["react-router-dom"]).toBeUndefined();
+    // Redundant entries stay out (issue #358): nitro is a required peer of @facilis.dev/nitro
+    // and PGlite a dependency of @facilis.dev/db, so declaring one here installs a second copy;
+    // the per-example lint script duplicated the root gate over the same sources.
+    expect(pkg.dependencies["nitro"]).toBeUndefined();
+    expect(pkg.dependencies["@electric-sql/pglite"]).toBeUndefined();
+    expect(pkg.devDependencies["oxlint"]).toBeUndefined();
+    expect(pkg.scripts["lint"]).toBeUndefined();
   });
 });
 

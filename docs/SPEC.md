@@ -1,11 +1,20 @@
 # 📘 Facilis — Full Specification
 
-**Version:** 1.60 (The app shell package, D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface)
+**Version:** 1.61 (The minimal example manifest, D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface)
 **Status:** Phases 0–4 are complete and verified (headless suites + the browser harness, `pnpm ide:smoke`); Phase 5 is retired (D-131) and Phase 6 (polish + demo) is in progress; Phase 7+ is the post-MVP backlog. The current state is in [`STATUS.md`](./STATUS.md); the phase table is §12.
 **Purpose:** Single source of truth for development
 
 **Changelog:**
 
+- v1.61 — The examples declare only the framework packages, `react`, `react-dom` and `vite`
+  (epic #347, issue #358). `nitro` leaves every example because `@facilis.dev/nitro` declares it a
+  **required** peer (npm ≥ 7 installs it) and `@electric-sql/pglite` leaves because
+  `@facilis.dev/db` owns the engine: an entry a Facilis package already carries is a second
+  instance, not a declaration. `oxlint` and the per-example `lint` script leave too — the root
+  `pnpm lint` already walks `examples/` — so the exception list shrinks to `typescript`,
+  `vitest`, `@types/react`/`@types/react-dom` and the docs example's Markdown pipeline. The
+  generated manifests follow: starter 16 → 13 entries, todo 20 → 17, docs 14 → 13, showcase
+  12 → 11 (at the epic's filing: 29, 32, 18, 16). §4.2 follows.
 - v1.60 — `@facilis.dev/app` is the app shell (epic #347): the router re-export and the one
   `appBasePath()` implementation. The root entry re-exports `react-router-dom` v7's declarative
   surface verbatim (`BrowserRouter`, `Routes`, `Route`, `Navigate`, `Outlet`, `Link`, `NavLink`,
@@ -691,10 +700,13 @@ when the project installs. A dev build keeps the local route unchanged (D-196).
 
 **The allowed direct dependency surface (D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface).**
 A generated manifest declares only `@facilis.dev/*`, `react`, `react-dom` and `vite`, plus a closed
-exception list in which every entry names the change that retires it: `typescript`, `vitest` and
-`oxlint` (the binaries the example's own scripts run — pnpm links binaries from direct dependencies
-only), `@types/react`/`@types/react-dom` (pnpm exposes no transitive `@types`), and `marked` +
-`@mdx-js/mdx` in `docs-app` (the Markdown pipeline stays example-local, SPEC v1.39). Every other
+exception list in which every entry names the change that retires it: `typescript` and `vitest`
+(the binaries the example's own `typecheck`/`test` scripts run — pnpm links binaries from direct
+dependencies only; the examples are linted from the repo root, so no per-example `oxlint`),
+`@types/react`/`@types/react-dom` (pnpm exposes no transitive `@types`), and `marked` +
+`@mdx-js/mdx` in `docs-app` (the Markdown pipeline stays example-local, SPEC v1.39). The framework
+packages carry their own runtime — `nitro` is a required peer of `@facilis.dev/nitro`,
+`@electric-sql/pglite` a dependency of `@facilis.dev/db` — so an example declares neither. Every other
 third-party library is owned by a Facilis package and reached through its entry point or a subpath
 (`@facilis.dev/core/zod`, `@facilis.dev/db/pg-core`, `@facilis.dev/auth/browser`): a project never
 declares a library a Facilis package already owns, because pnpm's isolated layout would give it a
