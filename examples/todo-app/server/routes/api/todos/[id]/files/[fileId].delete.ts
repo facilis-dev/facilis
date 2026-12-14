@@ -1,5 +1,5 @@
-import { z } from "zod";
-import { and, eq } from "drizzle-orm";
+import { z } from "@facilis.dev/core/zod";
+import { and, eq } from "@facilis.dev/db/pg-core";
 import { defineAuthorizedHandler, fail } from "@facilis.dev/core";
 import { facilisFiles, todoFiles } from "~/db/schema";
 

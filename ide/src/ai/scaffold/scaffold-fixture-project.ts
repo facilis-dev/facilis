@@ -15,7 +15,7 @@ export default defineConfig({
 });
 `;
 
-const SCHEMA = `import { boolean, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+const SCHEMA = `import { boolean, pgTable, text, timestamp, uuid } from "@facilis.dev/db/pg-core";
 import { ownerIsolationPolicy, tenantColumn, tenantIsolationPolicy } from "@facilis.dev/db";
 
 export const todos = pgTable(
@@ -136,10 +136,8 @@ const PACKAGE = JSON.stringify(
     dependencies: {
       "@facilis.dev/core": "workspace:*",
       "@facilis.dev/db": "workspace:*",
-      "drizzle-orm": "0.45.4",
       react: "19.3.1",
       "react-router-dom": "7.18.5",
-      zod: "4.6.7",
     },
   },
   null,

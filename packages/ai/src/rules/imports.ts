@@ -1,8 +1,10 @@
 /**
  * Rules 9 `no-raw-db-access` and 12 `import-resolves` (SPEC §9.3).
  *
- * Rule 9 keeps raw database clients inside `@facilis.dev/db` (invariant 5); drizzle operators
- * and `drizzle-orm/pg-core` are the schema DSL and stay allowed. Rule 12 checks that every
+ * Rule 9 keeps raw database clients inside `@facilis.dev/db` (invariant 5); the drizzle
+ * operators and the `@facilis.dev/db/pg-core` schema DSL stay allowed (the direct `drizzle-orm`
+ * specifiers too: a Facilis subpath is never the only route to a classified specifier).
+ * Rule 12 checks that every
  * module reference resolves against the effective file set, the project's aliases and the
  * packages package.json declares — no filesystem, no node_modules walk.
  *

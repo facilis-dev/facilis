@@ -1,5 +1,5 @@
-import { z } from "zod";
-import { eq } from "drizzle-orm";
+import { z } from "@facilis.dev/core/zod";
+import { eq } from "@facilis.dev/db/pg-core";
 import { defineAuthorizedHandler } from "@facilis.dev/core";
 import {
   hashPassword,

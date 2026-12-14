@@ -206,7 +206,7 @@ export const block = Mystery;
 });
 
 describe("rule 8 route-input-validated", () => {
-  const header = `import { z } from "zod";
+  const header = `import { z } from "@facilis.dev/core/zod";
 import { defineAuthorizedHandler } from "@facilis.dev/core";
 `;
 

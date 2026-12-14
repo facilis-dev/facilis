@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@facilis.dev/core/zod";
 import { defineAuthorizedHandler, fail, TaskError } from "@facilis.dev/core";
 
 // The manual flag is this decision write (D-135): decided_by comes from the session, never

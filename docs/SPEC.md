@@ -3073,7 +3073,7 @@ reported by the analyzer as `route-direct-db` (warning, "not recommended").
 
 ```typescript
 // documents.ts (your schema)
-import { pgTable, pgPolicy, uuid, text, sql } from "drizzle-orm/pg-core"
+import { pgTable, pgPolicy, uuid, text, sql } from "@facilis.dev/db/pg-core"
 import { tenantColumn } from "@facilis.dev/db"
 
 export const documents = pgTable("documents", {
@@ -4263,7 +4263,7 @@ export default defineConfig({
 
 ```typescript
 // server/routes/api/todos/index.post.ts
-import { z } from "zod"
+import { z } from "@facilis.dev/core/zod"
 import { defineAuthorizedHandler } from "@facilis.dev/core"
 import { todos } from "~/db/schema"
 

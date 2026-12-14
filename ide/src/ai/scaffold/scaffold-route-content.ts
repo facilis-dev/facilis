@@ -24,8 +24,8 @@ export interface RouteSkeleton {
 
 const CORE = 'import { defineAuthorizedHandler } from "@facilis.dev/core";';
 const CORE_FAIL = 'import { defineAuthorizedHandler, fail } from "@facilis.dev/core";';
-const EQUALS = 'import { eq } from "drizzle-orm";';
-const ZOD = 'import { z } from "zod";';
+const EQUALS = 'import { eq } from "@facilis.dev/db/pg-core";';
+const ZOD = 'import { z } from "@facilis.dev/core/zod";';
 
 /** The `params` schema: the record's own key is typed from the schema, a parent key is a string. */
 function paramLine(params: readonly string[], zod: string): string[] {

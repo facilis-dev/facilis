@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@facilis.dev/core/zod";
 import { defineAuthorizedHandler, fail } from "@facilis.dev/core";
 
 export default defineAuthorizedHandler(

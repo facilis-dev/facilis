@@ -169,9 +169,8 @@ export function buildViewSource(input: ViewSourceInput): ViewSource {
   const permissionLine = permission === undefined ? [] : ['  permission: "' + permission + '",'];
   const contents = [
     ...commentLines,
-    'import { sql } from "drizzle-orm";',
     'import { defineView } from "@facilis.dev/db";',
-    "import { " + imported.join(", ") + ' } from "drizzle-orm/pg-core";',
+    "import { " + ["sql", ...imported].join(", ") + ' } from "@facilis.dev/db/pg-core";',
     "",
     "export const " + exportName + " = defineView({",
     '  name: "' + input.name + '",',

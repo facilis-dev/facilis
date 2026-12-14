@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@facilis.dev/core/zod";
 import { defineWorkflow } from "@facilis.dev/core";
 
 // One default export per file: the #facilis/workflows virtual module imports it by path.

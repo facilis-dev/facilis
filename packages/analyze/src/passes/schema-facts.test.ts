@@ -49,16 +49,18 @@ function withHeader(tableSource: string): string {
 describe("schema facts: indexes", () => {
   it("reads plain-column and unique indexes with SQL column names", () => {
     const result = factsOf(
-      withHeader([
-        'export const users = pgTable("users", {',
-        '  id: uuid("id").primaryKey(),',
-        '  tenantId: uuid("tenant_id").notNull(),',
-        '  email: text("email").notNull(),',
-        "}, (table) => [",
-        '  index("users_email_idx").on(table.email),',
-        '  uniqueIndex("users_tenant_email_idx").on(table.tenantId, table.email),',
-        "]);",
-      ].join("\n")),
+      withHeader(
+        [
+          'export const users = pgTable("users", {',
+          '  id: uuid("id").primaryKey(),',
+          '  tenantId: uuid("tenant_id").notNull(),',
+          '  email: text("email").notNull(),',
+          "}, (table) => [",
+          '  index("users_email_idx").on(table.email),',
+          '  uniqueIndex("users_tenant_email_idx").on(table.tenantId, table.email),',
+          "]);",
+        ].join("\n"),
+      ),
     );
     const users = table(result, "users");
     expect(users.indexes).toHaveLength(2);
@@ -77,15 +79,38 @@ describe("schema facts: indexes", () => {
     expect(users.unsupported).toEqual([]);
   });
 
-  it("renders a single sql expression index as table-qualified SQL", () => {
+  it("reads an expression index built through the @facilis.dev/db/pg-core subpath", () => {
     const result = factsOf(
-      withHeader([
+      [
+        'import { index, pgTable, sql, text, uuid } from "@facilis.dev/db/pg-core";',
+        "",
         'export const users = pgTable("users", {',
+        '  id: uuid("id").primaryKey(),',
         '  email: text("email").notNull(),',
         "}, (table) => [",
-        '  uniqueIndex("users_email_lower_idx").on(sql`lower(${table.email})`),',
+        '  index("users_email_lower_idx").on(sql`lower(${table.email})`),',
         "]);",
-      ].join("\n")),
+        "",
+      ].join("\n"),
+    );
+    expect(table(result, "users").indexes[0]).toMatchObject({
+      name: "users_email_lower_idx",
+      columns: [],
+      expression: 'lower("users"."email")',
+    });
+  });
+
+  it("renders a single sql expression index as table-qualified SQL", () => {
+    const result = factsOf(
+      withHeader(
+        [
+          'export const users = pgTable("users", {',
+          '  email: text("email").notNull(),',
+          "}, (table) => [",
+          '  uniqueIndex("users_email_lower_idx").on(sql`lower(${table.email})`),',
+          "]);",
+        ].join("\n"),
+      ),
     );
     const users = table(result, "users");
     expect(users.indexes[0]).toMatchObject({
@@ -99,17 +124,19 @@ describe("schema facts: indexes", () => {
 
   it("never flattens a partial, non-btree, mixed, multi-expression or ordered index", () => {
     const result = factsOf(
-      withHeader([
-        'export const users = pgTable("users", {',
-        '  email: text("email").notNull(),',
-        "}, (table) => [",
-        '  index("users_partial_idx").on(table.email).where(sql`${table.email} IS NOT NULL`),',
-        '  index("users_hash_idx").using("hash", table.email),',
-        '  index("users_mixed_idx").on(table.email, sql`lower(${table.email})`),',
-        '  index("users_multi_expr_idx").on(sql`lower(${table.email})`, sql`upper(${table.email})`),',
-        '  index("users_desc_idx").on(table.email.desc()),',
-        "]);",
-      ].join("\n")),
+      withHeader(
+        [
+          'export const users = pgTable("users", {',
+          '  email: text("email").notNull(),',
+          "}, (table) => [",
+          '  index("users_partial_idx").on(table.email).where(sql`${table.email} IS NOT NULL`),',
+          '  index("users_hash_idx").using("hash", table.email),',
+          '  index("users_mixed_idx").on(table.email, sql`lower(${table.email})`),',
+          '  index("users_multi_expr_idx").on(sql`lower(${table.email})`, sql`upper(${table.email})`),',
+          '  index("users_desc_idx").on(table.email.desc()),',
+          "]);",
+        ].join("\n"),
+      ),
     );
     const users = table(result, "users");
     for (const indexFact of users.indexes) {
@@ -137,15 +164,17 @@ describe("schema facts: indexes", () => {
 describe("schema facts: checks, uniques and enums", () => {
   it("reads a check expression and a table-level unique constraint", () => {
     const result = factsOf(
-      withHeader([
-        'export const users = pgTable("users", {',
-        '  email: text("email").notNull(),',
-        '  tenantId: uuid("tenant_id").notNull(),',
-        "}, (table) => [",
-        '  check("users_email_ck", sql`length(${table.email}) > 0`),',
-        '  unique("users_email_tenant_unique").on(table.email, table.tenantId),',
-        "]);",
-      ].join("\n")),
+      withHeader(
+        [
+          'export const users = pgTable("users", {',
+          '  email: text("email").notNull(),',
+          '  tenantId: uuid("tenant_id").notNull(),',
+          "}, (table) => [",
+          '  check("users_email_ck", sql`length(${table.email}) > 0`),',
+          '  unique("users_email_tenant_unique").on(table.email, table.tenantId),',
+          "]);",
+        ].join("\n"),
+      ),
     );
     const users = table(result, "users");
     expect(users.checks).toHaveLength(1);
@@ -164,14 +193,16 @@ describe("schema facts: checks, uniques and enums", () => {
 
   it("carries an unreadable check and an unreadable unique as unsupported", () => {
     const result = factsOf(
-      withHeader([
-        'export const users = pgTable("users", {',
-        '  email: text("email").notNull(),',
-        "}, (table) => [",
-        '  check("users_dynamic_ck", dynamicExpression()),',
-        '  unique("users_dynamic_unique").on(dynamicExpression()),',
-        "]);",
-      ].join("\n")),
+      withHeader(
+        [
+          'export const users = pgTable("users", {',
+          '  email: text("email").notNull(),',
+          "}, (table) => [",
+          '  check("users_dynamic_ck", dynamicExpression()),',
+          '  unique("users_dynamic_unique").on(dynamicExpression()),',
+          "]);",
+        ].join("\n"),
+      ),
     );
     const users = table(result, "users");
     expect(users.checks[0]?.expression).toBeNull();
@@ -186,14 +217,16 @@ describe("schema facts: checks, uniques and enums", () => {
 
   it("collects pgEnum declarations and keeps unreadable values explicit", () => {
     const result = factsOf(
-      withHeader([
-        'export const mood = pgEnum("mood", ["happy", "sad"]);',
-        'export const bad = pgEnum(enumName, enumValues);',
-        'export const users = pgTable("users", {',
-        '  id: uuid("id").primaryKey(),',
-        '  mood: mood("mood"),',
-        "});",
-      ].join("\n")),
+      withHeader(
+        [
+          'export const mood = pgEnum("mood", ["happy", "sad"]);',
+          "export const bad = pgEnum(enumName, enumValues);",
+          'export const users = pgTable("users", {',
+          '  id: uuid("id").primaryKey(),',
+          '  mood: mood("mood"),',
+          "});",
+        ].join("\n"),
+      ),
     );
     expect(result.enums.map((entry) => entry.name)).toEqual(["mood", "bad"]);
     expect(result.enums[0]).toMatchObject({ name: "mood", values: ["happy", "sad"] });
@@ -208,35 +241,39 @@ describe("schema facts: checks, uniques and enums", () => {
 describe("schema facts: policies", () => {
   it("reads using/withCheck SQL and still parses for/as from the same options object", () => {
     const result = factsOf(
-      withHeader([
-        'export const users = pgTable("users", {',
-        '  tenantId: uuid("tenant_id").notNull(),',
-        "}, (table) => [",
-        '  pgPolicy("users_read", { for: "select", using: sql`true`, withCheck: sql`true` }),',
-        '  tenantIsolationPolicy("tenant_id"),',
-        "]).enableRLS();",
-      ].join("\n")),
+      withHeader(
+        [
+          'export const users = pgTable("users", {',
+          '  tenantId: uuid("tenant_id").notNull(),',
+          "}, (table) => [",
+          '  pgPolicy("users_read", { for: "select", using: sql`true`, withCheck: sql`true` }),',
+          '  tenantIsolationPolicy("tenant_id"),',
+          "]).enableRLS();",
+        ].join("\n"),
+      ),
     );
     const users = table(result, "users");
     const read = users.policies.find((policy) => policy.name === "users_read");
     expect(read).toMatchObject({ command: "SELECT", using: "true", withCheck: "true" });
     const tenant = users.policies.find((policy) => policy.name === "tenant_isolation");
     expect(tenant?.using).toBe(
-      '"tenant_id" = nullif(current_setting(\'app.tenant_id\', true), \'\')::uuid',
+      "\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid",
     );
     expect(tenant?.withCheck).toBe(tenant?.using);
   });
 
   it("refuses an interpolated policy predicate instead of guessing it", () => {
     const result = factsOf(
-      withHeader([
-        'export const users = pgTable("users", {',
-        '  tenantId: uuid("tenant_id").notNull(),',
-        "}, (table) => [",
-        '  pgPolicy("users_expr", { for: "update", using: sql`tenant_id = ${table.tenantId}` }),',
-        '  pgPolicy("users_dynamic", { using: dynamicPredicate }),',
-        "]).enableRLS();",
-      ].join("\n")),
+      withHeader(
+        [
+          'export const users = pgTable("users", {',
+          '  tenantId: uuid("tenant_id").notNull(),',
+          "}, (table) => [",
+          '  pgPolicy("users_expr", { for: "update", using: sql`tenant_id = ${table.tenantId}` }),',
+          '  pgPolicy("users_dynamic", { using: dynamicPredicate }),',
+          "]).enableRLS();",
+        ].join("\n"),
+      ),
     );
     const users = table(result, "users");
     expect(users.policies.map((policy) => policy.name)).toEqual(["users_expr", "users_dynamic"]);

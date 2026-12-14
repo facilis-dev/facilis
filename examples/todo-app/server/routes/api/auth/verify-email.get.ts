@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@facilis.dev/core/zod";
 import { defineAuthorizedHandler, fail } from "@facilis.dev/core";
 import { consumeEmailVerification, EMAIL_VERIFICATION_TABLES } from "@facilis.dev/auth";
 import config from "~/facilis.config";

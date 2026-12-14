@@ -7,7 +7,7 @@ import {
   type AstNode,
 } from "../ast/node.ts";
 import { staticString, type StaticContext } from "../static-eval.ts";
-import type { DslResolver } from "./schema-dsl.ts";
+import { isDrizzleSymbol, type DslResolver } from "./schema-dsl.ts";
 
 export interface SqlRenderInput {
   readonly context: StaticContext;
@@ -69,7 +69,7 @@ function renderInterpolation(node: AstNode, input: SqlRenderInput): SqlRender {
   if (expression.type === "CallExpression") {
     const callee = unwrapExpression(expression.callee);
     const symbol = callee === undefined ? null : input.resolver(callee);
-    if (symbol?.pkg === "drizzle-orm" && symbol.name === "identifier") {
+    if (isDrizzleSymbol(symbol, "identifier")) {
       const args = nodeArray(expression, "arguments");
       const name = staticString(args[0], input.context);
       return name.ok
@@ -87,7 +87,7 @@ export function renderSqlTemplate(node: AstNode | undefined, input: SqlRenderInp
   }
   const tag = unwrapExpression(value.tag);
   const symbol = tag === undefined ? null : input.resolver(tag);
-  if (symbol?.pkg !== "drizzle-orm" || symbol.name !== "sql") {
+  if (!isDrizzleSymbol(symbol, "sql")) {
     return unreadable("not the drizzle sql template tag");
   }
   const quasi = asNode(value.quasi);

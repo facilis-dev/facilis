@@ -12,6 +12,7 @@
     "./egress-origin": "./src/egress-origin.ts",
     "./release": "./src/release-preview.ts",
     "./dev-approvals": "./src/dev-approvals.ts",
+    "./zod": "./src/zod.ts",
     "./package.json": "./package.json"
   },
   "files": [

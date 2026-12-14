@@ -93,7 +93,7 @@ A definition may override `maxAttempts` and `timeoutMs`; otherwise the config ap
 
 ```ts
 // server/jobs/purge-completed-todos.ts — one default export per file.
-import { z } from "zod";
+import { z } from "@facilis.dev/core/zod";
 import { defineJob } from "@facilis.dev/core";
 import { todos } from "~/db/schema";
 

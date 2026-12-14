@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@facilis.dev/core/zod";
 import { revokeApiClient } from "@facilis.dev/auth";
 import { defineAuthorizedHandler, fail } from "@facilis.dev/core";
 

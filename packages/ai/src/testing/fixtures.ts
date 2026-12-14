@@ -40,7 +40,7 @@ export const CONFIG_IT = CONFIG.replace(
   'i18n: { defaultLocale: "it", locales: ["en", "it"] },',
 );
 
-export const SCHEMA = `import { boolean, pgTable, text, uuid } from "drizzle-orm/pg-core";
+export const SCHEMA = `import { boolean, pgTable, text, uuid } from "@facilis.dev/db/pg-core";
 import { ownerIsolationPolicy, tenantColumn, tenantIsolationPolicy } from "@facilis.dev/db";
 
 export const todos = pgTable(
@@ -66,9 +66,7 @@ const PACKAGE_JSON =
         "@facilis.dev/blocks": "workspace:*",
         "@facilis.dev/core": "workspace:*",
         "@facilis.dev/db": "workspace:*",
-        "drizzle-orm": "0.45.4",
         react: "19.3.1",
-        zod: "4.6.7",
       },
       devDependencies: { typescript: "7.0.2", vite: "8.3.5" },
     },
@@ -78,7 +76,7 @@ const PACKAGE_JSON =
 
 const TSCONFIG = JSON.stringify({ compilerOptions: { paths: { "~/*": ["./*"] } } }, null, 2) + "\n";
 
-export const ROUTE_SOURCE = `import { z } from "zod";
+export const ROUTE_SOURCE = `import { z } from "@facilis.dev/core/zod";
 import { defineAuthorizedHandler } from "@facilis.dev/core";
 import { todos } from "~/db/schema";
 

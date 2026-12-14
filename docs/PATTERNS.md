@@ -78,8 +78,8 @@ maps the code to `errors.<code>` through `errorMessageKey` in `src/lib/api.ts`. 
 ## 3. Server route shape (list)
 
 ```ts
-import { z } from "zod";
-import { and, asc, count, desc, eq, ilike } from "drizzle-orm";
+import { z } from "@facilis.dev/core/zod";
+import { and, asc, count, desc, eq, ilike } from "@facilis.dev/db/pg-core";
 import { defineAuthorizedHandler } from "@facilis.dev/core";
 import { projects } from "~/db/schema";
 
