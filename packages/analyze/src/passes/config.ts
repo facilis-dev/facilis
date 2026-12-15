@@ -9,6 +9,7 @@
 
 import { callArguments, identifierName, unwrapExpression, type AstNode } from "../ast/node.ts";
 import { error } from "../diagnostics.ts";
+import { PROJECT_LAYOUT } from "../layout.ts";
 import { defaultExportDeclaration } from "../module-info.ts";
 import type { ModuleGraph, ProjectFile } from "../module-graph.ts";
 import { sourceRef } from "../source.ts";
@@ -27,7 +28,7 @@ import {
   type StaticObject,
 } from "./static-read.ts";
 
-const CONFIG_FILE = "facilis.config.ts";
+const CONFIG_FILE = PROJECT_LAYOUT.config.file;
 const CORE_SPECIFIER = "@facilis.dev/core";
 // Mirrors packages/core/src/config.ts. The analyzer is browser-safe and must not import the
 // server package, so the defaults are restated here and covered by a test.
@@ -45,6 +46,7 @@ function configDefaults(): ConfigFacts {
   return {
     parsed: false,
     source: null,
+    declaredSections: [],
     permissions: [],
     roles: {},
     defaultRole: null,
@@ -246,6 +248,9 @@ export function buildConfigFacts(graph: ModuleGraph): ConfigResult {
   const facts: ConfigFacts = {
     parsed: true,
     source: at,
+    // The declared section names, so a drift check can tell "declares i18n/jobs/workflows"
+    // from "never used the surface".
+    declaredSections: [...root.fields.keys()],
     permissions: auth === null ? [] : stringArrayField(auth, "permissions", [], unknown, authRef),
     roles: auth === null ? {} : rolesField(auth, unknown, authRef),
     defaultRole: auth === null ? null : stringField(auth, "defaultRole", null, unknown, authRef),

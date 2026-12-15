@@ -7,6 +7,7 @@
 // editor fails closed on anything ambiguous; this module turns that into a result the panel
 // renders, then drops the analysis source cache so the graph refresh reads the new bytes.
 
+import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
 import type { IdeController } from "@/vv/controller";
 import { invalidateProjectSources } from "./analyze-client";
 import { setConfigPrerenderRoute, setVitePrerenderRoute } from "./prerender-declaration";
@@ -14,8 +15,8 @@ import { setConfigPrerenderRoute, setVitePrerenderRoute } from "./prerender-decl
 export type PrerenderWriteResult =
   { readonly ok: true; readonly file: string } | { readonly ok: false; readonly error: string };
 
-const CONFIG_FILE = "facilis.config.ts";
-const VITE_FILE = "vite.config.ts";
+const CONFIG_FILE = PROJECT_LAYOUT.config.file;
+const VITE_FILE = PROJECT_LAYOUT.config.vite;
 
 /**
  * Add or remove one page route in the project's prerender allowlist. The target file is the
@@ -40,7 +41,10 @@ export async function writePrerenderDeclaration(
   const hasConfig = (await controller.pathInfo(configPath)).exists;
   const target = hasConfig ? configPath : vitePath;
   if (!hasConfig && !(await controller.pathInfo(vitePath)).exists) {
-    return { ok: false, error: "no facilis.config.ts or vite.config.ts to declare routes in" };
+    return {
+      ok: false,
+      error: "no " + CONFIG_FILE + " or " + VITE_FILE + " to declare routes in",
+    };
   }
   const source = await controller.readFileText(target);
   const next = hasConfig

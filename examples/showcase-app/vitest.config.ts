@@ -4,7 +4,8 @@ import { defineConfig } from "vitest/config";
 // Vite plugin chain. The dev server config is deliberately not loaded here.
 export default defineConfig({
   test: {
-    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    // Every test the app owns, wherever the file lives (issue #352).
+    include: ["**/*.test.ts", "**/*.test.tsx"],
     environment: "node",
   },
 });

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 // The /config subpath keeps the Vite config phase from loading @facilis.dev/core's entry, which
 // re-exports the route/db runtime: the plugin only needs the schema and its types here.
+import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
 import {
   facilisConfigSchema,
   type FacilisConfig,
@@ -16,7 +17,7 @@ import type { NitroConfig } from "nitro/types";
  * A Facilis project commits ONE config: Nitro options live in its `nitro` section, so
  * there is no `nitro.config.ts` and the project's `vite.config.ts` never names Nitro.
  */
-export const PROJECT_CONFIG_FILE = "facilis.config.ts";
+export const PROJECT_CONFIG_FILE = PROJECT_LAYOUT.config.file;
 
 /**
  * Facilis defaults for Nitro (SPEC §4.1/§4.2).

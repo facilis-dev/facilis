@@ -44,7 +44,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: node scripts/check-release-bump.mjs --base origin/${{ github.base_ref }}
 
-      - name: Lint (oxlint + file length)
+      - name: Lint (oxlint, file length, gate coverage)
         run: pnpm lint
 
       - name: Typecheck

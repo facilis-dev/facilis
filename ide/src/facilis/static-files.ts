@@ -8,6 +8,7 @@
 // process.arch is "wasm32" (DEV.md 6.1). Test/lint tooling stays out: the generated
 // project is a site, not a workspace member.
 
+import { PROJECT_LAYOUT, directoryName } from "@facilis.dev/analyze/layout";
 import { frameworkPackageMinimums } from "@/deploy/current";
 import { publishedFrameworkPin } from "./package-minimums";
 import { localPackageSpec, localPackagesEnabled } from "./local-packages";
@@ -22,7 +23,10 @@ type StaticPackage = {
 };
 
 /** Paths a static project typechecks: the client and its Vite config. */
-export const STATIC_TSCONFIG_INCLUDE = ["src", "vite.config.ts"] as const;
+export const STATIC_TSCONFIG_INCLUDE = [
+  directoryName(PROJECT_LAYOUT.client.tree),
+  PROJECT_LAYOUT.config.vite,
+] as const;
 
 /** Dev dependencies that belong to the example's own workspace setup, not the project. */
 const EXAMPLE_ONLY_DEV_DEPENDENCIES = new Set(["oxlint", "typescript", "vitest"]);

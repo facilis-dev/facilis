@@ -7,6 +7,7 @@
 // the static wrappers. Content files (.md/.mdx) are part of the example sources: they are
 // the pages, so the glob carries them like any other source file.
 
+import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
 import type { ProjectTemplate } from "../vv/project-manifest";
 import { exampleSources } from "./example-sources";
 import { staticPackageJson, DOCS_README, STATIC_TSCONFIG_INCLUDE } from "./static-files";
@@ -24,13 +25,16 @@ const EXAMPLE_DIR = "examples/docs-app/";
 /** The example's dotfiles, keyed by their path in the project. */
 const DOTFILES: Readonly<Record<string, string>> = { ".gitignore": gitignoreSource };
 
+// One pattern per layout tree it has (D-20261213); the docs site adds its content pipeline.
+// Vite requires literal glob patterns, so template-coverage.test.ts proves the coverage file by
+// file against the layout contract.
 const rawSources = import.meta.glob<string>(
   [
     "../../../examples/docs-app/src/**/*.{ts,tsx,css}",
     "!../../../examples/docs-app/src/**/*.test.*",
     "../../../examples/docs-app/src/content/docs/**/*.md",
     "../../../examples/docs-app/src/content/docs/**/*.mdx",
-    "../../../examples/docs-app/locales/*.json",
+    "../../../examples/docs-app/locales/**/*.json",
     "../../../examples/docs-app/index.html",
     "../../../examples/docs-app/DESIGN.md",
     "../../../examples/docs-app/vite.config.ts",
@@ -59,7 +63,7 @@ export function createDocsTemplate(): ProjectTemplate {
   const manifest: FacilisManifest = {
     id: "facilis-docs",
     name: "Facilis docs",
-    entry: "src/app.tsx",
+    entry: PROJECT_LAYOUT.client.appFile,
     hmr: true,
     reload: false,
     install: "npm install",

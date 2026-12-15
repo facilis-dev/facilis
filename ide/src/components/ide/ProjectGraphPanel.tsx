@@ -279,6 +279,7 @@ export function ProjectGraphPanel() {
         stats={stats}
         diagnostics={diagnostics}
         layoutInvalid={graph.layoutInvalid}
+        layoutHints={result !== null && result.ok ? result.layoutHints : []}
       />
     </section>
   );

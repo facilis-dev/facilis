@@ -5,6 +5,8 @@
 // and enforces the size caps so a pathological project fails with a clear error instead of
 // exhausting browser memory in the wasm parser.
 
+import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
+
 /** Extensions the analyzer can read. JSON carries facilis.config and locale catalogs. */
 export const ANALYSIS_EXTENSIONS: readonly string[] = [
   ".ts",
@@ -19,14 +21,19 @@ export const ANALYSIS_EXTENSIONS: readonly string[] = [
 ];
 
 /** Project subtrees that can contain DSL facts (routes, schema, config, pages, locales). */
-const INCLUDED_TREES: readonly string[] = ["db/", "server/", "src/", "locales/"];
+const INCLUDED_TREES: readonly string[] = [
+  PROJECT_LAYOUT.schema.tree,
+  PROJECT_LAYOUT.server.root,
+  PROJECT_LAYOUT.client.tree,
+  PROJECT_LAYOUT.locales.dir,
+];
 
 /** Root files the analyzer reads even though they sit outside the included trees. */
 const INCLUDED_ROOT_FILES: ReadonlySet<string> = new Set([
-  "facilis.config.ts",
+  PROJECT_LAYOUT.config.file,
   // Static templates declare the prerender allowlist as a vite.config.ts plugin option
   // (D-202 §2, passes/prerender-vite.ts); the analyzer must see the file to read it.
-  "vite.config.ts",
+  PROJECT_LAYOUT.config.vite,
   "package.json",
   "tsconfig.json",
 ]);
@@ -61,6 +68,29 @@ export const ANALYSIS_MAX_TOTAL_CHARS = 6 * 1024 * 1024;
 export type AnalysisFileSelection =
   | { readonly ok: true; readonly paths: readonly string[] }
   | { readonly ok: false; readonly error: string };
+
+/**
+ * A top-level folder the analysis holds back because the layout contract does not own it: the
+ * files it contains produce no facts, and a silent omission is how a moved tree goes unnoticed
+ * (#346, D-20261213). `files` is the number of analyzable files the selection dropped.
+ */
+export interface UnanalyzedFolder {
+  readonly folder: string;
+  readonly files: number;
+}
+
+/**
+ * Top-level folders that are never project DSL, so a hint about them would be noise: the
+ * dependencies, the generated output, the static assets and the npm wrapper the IDE itself
+ * writes into every generated project (scripts/check-pm.mjs).
+ */
+const NON_SOURCE_TOP_LEVEL: ReadonlySet<string> = new Set([
+  "node_modules",
+  "vendor",
+  "scripts",
+  "public",
+  ...SKIPPED_SEGMENTS,
+]);
 
 /** Project-relative path (POSIX separators) of an absolute VFS path, or null outside root. */
 export function projectRelativePath(root: string, absolutePath: string): string | null {
@@ -123,6 +153,33 @@ export function selectAnalysisFiles(paths: readonly string[], root: string): Ana
     };
   }
   return { ok: true, paths: ordered };
+}
+
+/**
+ * The top-level folders the selection withheld that are not part of the layout contract, in
+ * path order. A folder counts only when it holds files the analyzer could read (a moved schema
+ * tree, a renamed locale folder), so an assets folder or a README is not a hint; tests and
+ * artifacts are excluded for the same reason `isAnalysisPath` excludes them.
+ */
+export function unanalyzedFolders(paths: readonly string[], root: string): UnanalyzedFolder[] {
+  const counted = new Map<string, number>();
+  for (const path of paths) {
+    const relative = projectRelativePath(root, path);
+    if (relative === null || isAnalysisPath(relative)) continue;
+    const segments = relative.split("/");
+    const top = segments[0];
+    if (top === undefined || segments.length < 2) continue;
+    // A dot folder (.github, .vite-cache) and an included tree's own artifact subtree are not
+    // a moved surface: the first is editor/CI state, the second is generated output.
+    if (top.startsWith(".") || NON_SOURCE_TOP_LEVEL.has(top)) continue;
+    if (INCLUDED_TREES.some((tree) => tree === top + "/")) continue;
+    if (SKIPPED_FILE_MARKERS.some((marker) => relative.includes(marker))) continue;
+    if (!ANALYSIS_EXTENSIONS.some((extension) => relative.endsWith(extension))) continue;
+    counted.set(top, (counted.get(top) ?? 0) + 1);
+  }
+  return [...counted.entries()]
+    .toSorted(([left], [right]) => left.localeCompare(right))
+    .map(([folder, files]) => ({ folder, files }));
 }
 
 /** Null when the accumulated source fits the browser budget, else a user-facing reason. */

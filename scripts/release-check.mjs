@@ -16,6 +16,8 @@ const SCOPE = "@facilis.dev/";
 /** Test-only edits never reach the tarball (publish-packages.mjs filters them). */
 const NOT_SHIPPED = [/\.test\.tsx?$/, /\.test-fixtures\.ts$/, /\/test-fixtures\//];
 const MANIFEST = /^packages\/[^/]+\/package\.json$/;
+/** Directories a package walk must never treat as another package (issue #352). */
+const NOT_PACKAGES = new Set(["node_modules", "dist", ".turbo", "test-fixtures"]);
 const SEMVER = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
 
 export function isShippedPath(file) {
@@ -36,6 +38,92 @@ export function readManifests(root = REPO_ROOT) {
     }))
     .filter((manifest) => typeof manifest.name === "string" && manifest.name.startsWith(SCOPE))
     .map((manifest) => ({ file: manifest.file, name: manifest.name, version: manifest.version }));
+}
+
+/** The member globs declared under `packages:` in pnpm-workspace.yaml. */
+export function workspaceGlobs(root = REPO_ROOT) {
+  const file = path.join(root, "pnpm-workspace.yaml");
+  if (!fs.existsSync(file)) return [];
+  const globs = [];
+  let inPackages = false;
+  for (const line of fs.readFileSync(file, "utf8").split("\n")) {
+    if (/^packages:\s*$/.test(line)) {
+      inPackages = true;
+      continue;
+    }
+    if (!inPackages) continue;
+    const entry = /^\s+-\s+"?([^"#]+)"?\s*$/.exec(line);
+    if (entry) {
+      globs.push(entry[1].trim());
+      continue;
+    }
+    if (/^\S/.test(line)) break;
+  }
+  return globs;
+}
+
+/** Manifests a member glob resolves to: a star is one level deep, a plain path is the directory. */
+function globManifests(root, glob) {
+  const base = path.join(root, glob.replace(/\/\*$/, ""));
+  if (!fs.existsSync(base)) return [];
+  const candidates = glob.endsWith("/*")
+    ? fs
+        .readdirSync(base, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => path.join(base, entry.name, "package.json"))
+    : [path.join(base, "package.json")];
+  return candidates
+    .filter((file) => fs.existsSync(file))
+    .map((file) => path.relative(root, file));
+}
+
+/** Every manifest under a directory, at any depth, skipping generated and fixture trees. */
+function manifestsUnder(directory) {
+  const found = [];
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    if (!entry.isDirectory() || NOT_PACKAGES.has(entry.name)) continue;
+    const child = path.join(directory, entry.name);
+    const manifest = path.join(child, "package.json");
+    if (fs.existsSync(manifest)) found.push(manifest);
+    found.push(...manifestsUnder(child));
+  }
+  return found;
+}
+
+/**
+ * Publishable `@facilis.dev/*` packages the release checks would not see: a manifest below
+ * `packages/<name>/` (a nested package is not a workspace member, so never installed, marked or
+ * published) or a non-private one anywhere else in the workspace (issue #352). Fixture manifests
+ * live under `test-fixtures/` and are skipped like generated directories.
+ */
+export function placementProblems(root = REPO_ROOT) {
+  const problems = [];
+  const packagesDir = path.join(root, "packages");
+  if (fs.existsSync(packagesDir)) {
+    for (const manifest of manifestsUnder(packagesDir)) {
+      const depth = path.relative(packagesDir, path.dirname(manifest)).split(path.sep).length;
+      if (depth === 1) continue;
+      problems.push(
+        path.relative(root, manifest) +
+          " is not a direct child of packages/: the release checks and publish-packages.mjs only see packages/<name>/package.json",
+      );
+    }
+  }
+  for (const glob of workspaceGlobs(root)) {
+    if (glob.replace(/\/\*$/, "") === "packages") continue;
+    for (const file of globManifests(root, glob)) {
+      const manifest = JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
+      if (typeof manifest.name !== "string" || !manifest.name.startsWith(SCOPE)) continue;
+      if (manifest.private === true) continue;
+      problems.push(
+        file +
+          " publishes " +
+          manifest.name +
+          " outside packages/: a publishable package must live at packages/<name>/package.json",
+      );
+    }
+  }
+  return problems;
 }
 
 /** `0.1.22-dev` -> { parts: [0, 1, 22], prerelease: "dev" }; null when it is not semver. */

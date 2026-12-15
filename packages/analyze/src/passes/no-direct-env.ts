@@ -9,6 +9,7 @@
 import { identifierName, memberName, type AstNode } from "../ast/node.ts";
 import { walk } from "../ast/walk.ts";
 import { warning } from "../diagnostics.ts";
+import { PROJECT_LAYOUT } from "../layout.ts";
 import type { ModuleGraph } from "../module-graph.ts";
 import { sourceRef } from "../source.ts";
 import type { Diagnostic } from "../types.ts";
@@ -16,7 +17,10 @@ import type { Diagnostic } from "../types.ts";
 export const NO_DIRECT_ENV = "no-direct-env";
 
 /** Vite's config runs before the bundle exists; it is the one legitimate non-runtime reader. */
-const EXEMPT_FILES = new Set(["facilis.config.ts", "vite.config.ts"]);
+const EXEMPT_FILES: ReadonlySet<string> = new Set([
+  PROJECT_LAYOUT.config.file,
+  PROJECT_LAYOUT.config.vite,
+]);
 
 export function noDirectEnvDiagnostics(graph: ModuleGraph): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];

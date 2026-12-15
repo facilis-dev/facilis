@@ -5,6 +5,7 @@
 
 import type { Diagnostic } from "@facilis.dev/analyze";
 import { t, type MessageKey } from "@/i18n";
+import type { UnanalyzedFolder } from "@/facilis/analyze-files";
 import { GRAPH_EDGE_KINDS } from "@/facilis/graph-layout";
 import type { ProjectGraphStats } from "@/facilis/graph-model";
 import {
@@ -28,10 +29,13 @@ export function ProjectGraphFooter({
   stats,
   diagnostics,
   layoutInvalid,
+  layoutHints,
 }: {
   stats: ProjectGraphStats | null;
   diagnostics: readonly Diagnostic[];
   layoutInvalid: boolean;
+  /** Top-level folders the analysis withheld (analyze-files.ts); they produce no facts. */
+  layoutHints: readonly UnanalyzedFolder[];
 }) {
   const statsText =
     stats === null
@@ -55,6 +59,16 @@ export function ProjectGraphFooter({
       {layoutInvalid && (
         <p className="mb-1 rounded border border-warning/40 bg-warning/5 px-1.5 py-1 text-warning">
           {t("projectGraph.layoutInvalid")}
+        </p>
+      )}
+      {layoutHints.length > 0 && (
+        <p
+          data-testid="project-graph-layout-hint"
+          className="mb-1 rounded border border-warning/40 bg-warning/5 px-1.5 py-1 text-warning"
+        >
+          {t("projectGraph.layoutHint", {
+            folders: layoutHints.map((hint) => hint.folder + "/").join(", "),
+          })}
         </p>
       )}
       <div className="flex items-center gap-2">

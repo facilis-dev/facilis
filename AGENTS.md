@@ -117,6 +117,10 @@ A change is done when all of the following are true:
   sequential counter, so parallel branches never collide). `pnpm lint` validates it; the index
   (`pnpm decisions:index`) is generated locally and gitignored — never committed.
 - No new file exceeds 300 lines.
+- Every tracked source file is paired with a gate: `scripts/check-gate-coverage.mjs` (inside
+  `pnpm lint`) fails on a TypeScript file no `tsconfig` program typechecks, a test no Vitest
+  project runs, or a file no gate covers. A deliberate exception is recorded, with its reason, in
+  `scripts/gate-coverage-allowlist.json` — never by narrowing an include pattern.
 
 ## Working style — match effort to risk
 

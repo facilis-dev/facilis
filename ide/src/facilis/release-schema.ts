@@ -7,12 +7,13 @@
 // stays pure apart from the reads it is handed.
 
 import { schemaSnapshotFromAnalysis } from "@facilis.dev/analyze";
+import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
 import { isAnalysisPath } from "./analyze-files";
 import type { ProjectAnalysisResult } from "./project-analysis";
 import type { SchemaSnapshot } from "./release-engine";
 
-const CONFIG_FILE = "facilis.config.ts";
-const SCHEMA_DIR = "db/";
+const CONFIG_FILE = PROJECT_LAYOUT.config.file;
+const SCHEMA_DIR = PROJECT_LAYOUT.schema.tree;
 /** The schema DSL is TypeScript/JavaScript; `db/migrations/meta/*.json` is not schema source. */
 const SCHEMA_EXTENSIONS: readonly string[] = [
   ".ts",

@@ -58,23 +58,44 @@ describe("framework project files", () => {
 });
 
 // Why this guard: framework tables reach the graph only because this module inlines their
-// package. A future template package that starts declaring pgTable would silently vanish
-// from the graph again unless it is listed here, so this test fails instead.
+// package. The list is derived here from the packages' own sources, not restated: a table that
+// moves into another installed package fails until the list and the glob follow, and a listed
+// package that stops declaring tables fails the same way (#346).
 describe("framework table package drift", () => {
   const packagesRoot = fileURLToPath(new URL("../../../packages/", import.meta.url));
   const tableDeclaration = /pgTable\(\s*["'`]/;
 
-  function declaresTable(packageName: string): boolean {
-    const source = join(packagesRoot, packageName, "src");
-    return readdirSync(source, { recursive: true })
-      .filter((file) => file.endsWith(".ts") && !/\.(test|spec)\.ts$/.test(file))
-      .some((file) => tableDeclaration.test(readFileSync(join(source, file), "utf8")));
+  /** Every package under packages/ whose sources declare a pgTable, from the sources alone. */
+  function declaringPackages(): string[] {
+    const names = new Set<string>();
+    for (const file of readdirSync(packagesRoot, { recursive: true })) {
+      const [name, second, ...rest] = file.split(/[\\/]/);
+      if (name === undefined || second !== "src" || rest.length === 0) continue;
+      if (!file.endsWith(".ts") || /\.(test|spec)\.ts$/.test(file)) continue;
+      if (tableDeclaration.test(readFileSync(join(packagesRoot, file), "utf8"))) names.add(name);
+    }
+    return [...names].toSorted((left, right) => left.localeCompare(right));
   }
 
-  it("lists every template package that declares a pgTable", () => {
-    const declaring = TEMPLATE_PACKAGES.filter(declaresTable);
-    const missing = declaring.filter((name) => !FRAMEWORK_TABLE_PACKAGES.includes(name));
-    expect(missing).toEqual([]);
+  it("derives the list from the installed packages' own sources", () => {
+    // i18n-db also declares tables, but no template installs it: only an installed package can
+    // put a table in the graph, so only those may appear here.
+    const installed = declaringPackages().filter((name) =>
+      (TEMPLATE_PACKAGES as readonly string[]).includes(name),
+    );
+    expect([...FRAMEWORK_TABLE_PACKAGES].toSorted()).toEqual(installed);
+  });
+
+  it("inlines exactly the packages the list names", () => {
+    // The other half of the derivation: the literal glob cannot be generated, so a package
+    // added to the list (or dropped from it) without a matching pattern fails here.
+    const inlined = new Set(
+      paths
+        .filter((path) => path.startsWith("node_modules/@facilis.dev/"))
+        .map((path) => path.split("/")[2])
+        .filter((name) => name !== undefined),
+    );
+    expect([...inlined].toSorted()).toEqual([...FRAMEWORK_TABLE_PACKAGES].toSorted());
   });
 
   it("only lists packages the template actually installs", () => {

@@ -7,6 +7,7 @@
 // with the full-stack wrappers (fullstack-files.ts) and the IDE overrides
 // (template-overrides.ts), and carries the run manifest.
 
+import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
 import type { ProjectTemplate } from "../vv/project-manifest";
 import { todoExampleSources } from "./example-template";
 import {
@@ -59,7 +60,7 @@ export function createFacilisTemplate(): ProjectTemplate {
   const manifest: FacilisManifest = {
     id: "facilis",
     name: "Facilis",
-    entry: "src/app.tsx",
+    entry: PROJECT_LAYOUT.client.appFile,
     hmr: true,
     reload: false,
     // The @facilis.dev/* deps are ordinary registry dependencies, each pinned to its

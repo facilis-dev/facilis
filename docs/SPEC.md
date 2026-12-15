@@ -652,7 +652,10 @@ when the project installs. A dev build keeps the local route unchanged (D-196).
 
 `db/migrations/` and its `meta/` journal are not part of the generated project: DDL is a release
 artifact generated from the tag pair, never a directory the app carries (D-158). The dev boot
-materializes the declaration in `db/schema.ts`; nothing replays committed SQL (D-193/D-201).
+materializes the declaration in `db/schema.ts` (or its folder form `db/schema/index.ts`, #350);
+nothing replays committed SQL (D-193/D-201). A tree that declares tables under `db/**` while
+neither entry resolves does not boot with an empty schema: the generated module fails with an
+explicit error naming both paths (D-20261213).
 
 ---
 
@@ -1490,7 +1493,7 @@ interface FacilisMetaResponse {
 `revision` = SHA-1 of concatenated hashes of:
 
 - `facilis.config.ts` content
-- Sorted list of `db/schema.ts` and its imports
+- Sorted list of the schema entry and its imports — the entry resolves in one order, `db/schema.ts` then `db/schema/index.ts` (the order the project's `~` alias resolves, D-20261213/#350), and the discovered paths are hashed with their content, so moving the schema changes the revision
 - Generated OpenAPI spec JSON
 - Sorted `node_modules/*/manifest.*` for block packages — reserved, always empty (D-131)
 - Sorted `locales/*.json`
@@ -3776,6 +3779,9 @@ in the `data` activity view on the left.
   declared permissions (the endpoint answers `invalid_permission` otherwise) and the file keeps
   the choice; with a permission the dialog says the underlying RLS does not apply. One file per
   view means no import/barrel merge, and the array module `#facilis/db-views` collects them.
+  Analysis and the generated module read **one** discovery rule (`isViewDeclarationPath`,
+  D-20261213/#350): `db/views.ts` plus every `.ts` module under `db/views/` at any depth, colocated
+  tests excluded — so a view under `db/views/reports/` is both analyzed and created.
 - **Two permission modes (D-098).** Without `permission` the view keeps D-097's behaviour:
   `security_invoker = true`, it runs as the policy-scoped `facilis_app` a route already runs as,
   and the base tables' RLS/grants are its permissions. With `permission` it is a **definer** view

@@ -85,6 +85,38 @@ describe("defineView facts (D-157)", () => {
     expect(scan.diagnostics[0]?.severity).toBe("error");
   });
 
+  it("reads the single-file db/views.ts entry (#350)", () => {
+    const scan = viewsOf({
+      "db/views.ts":
+        HEADER +
+        "export const todoCount = defineView({\n" +
+        '  name: "todo_count",\n' +
+        '  columns: { total: text("total") },\n' +
+        "  query: " +
+        QUERY_B +
+        ",\n" +
+        "});\n",
+    });
+    expect(scan.diagnostics).toEqual([]);
+    expect(scan.views.map((view) => view.name)).toEqual(["todo_count"]);
+    expect(scan.views[0]?.source.file).toBe("db/views.ts");
+  });
+
+  it("reads a view nested below db/views/ at any depth (#350)", () => {
+    const scan = viewsOf({
+      "db/views/reports/monthly.ts":
+        HEADER +
+        "export const monthly = defineView({\n" +
+        '  name: "monthly",\n' +
+        '  columns: { total: text("total") },\n' +
+        "  query: " +
+        QUERY_B +
+        ",\n" +
+        "});\n",
+    });
+    expect(scan.views.map((view) => view.name)).toEqual(["monthly"]);
+  });
+
   it("ignores files outside db/views and non-defineView declarations", () => {
     const scan = viewsOf({
       "db/schema.ts":

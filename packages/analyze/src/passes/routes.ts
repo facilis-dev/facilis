@@ -8,6 +8,7 @@
 
 import { identifierName, unwrapExpression, type AstNode } from "../ast/node.ts";
 import { error, info, warning } from "../diagnostics.ts";
+import { routeDirectoryOf } from "../layout.ts";
 import { defaultExportDeclaration } from "../module-info.ts";
 import type { ModuleGraph, ProjectFile } from "../module-graph.ts";
 import { sourceRef } from "../source.ts";
@@ -32,7 +33,6 @@ import {
 } from "./static-read.ts";
 
 const CORE_SPECIFIER = "@facilis.dev/core";
-const ROUTE_DIRS = ["server/routes/", "server/api/"];
 
 export interface RouteResult {
   readonly routes: readonly RouteFact[];
@@ -113,7 +113,7 @@ function scanRoute(
   config: ConfigFacts,
 ): { route: RouteFact | null; diagnostics: readonly Diagnostic[] } {
   const relative = relativePath(graph.root, file.path);
-  const dir = ROUTE_DIRS.find((candidate) => relative.startsWith(candidate));
+  const dir = routeDirectoryOf(relative);
   const declaration = defaultExportDeclaration(file.program);
   const anchor = declaration?.start ?? 0;
   if (dir === undefined) return { route: null, diagnostics: [] };
@@ -267,7 +267,7 @@ export function resolveWrapperCall(file: ProjectFile): AstNode | null {
 /** Read `server/routes/**` and `server/api/**` into route facts. */
 export function buildRouteFacts(graph: ModuleGraph, config: ConfigFacts): RouteResult {
   const files = [...graph.files.values()]
-    .filter((file) => ROUTE_DIRS.some((dir) => relativePath(graph.root, file.path).startsWith(dir)))
+    .filter((file) => routeDirectoryOf(relativePath(graph.root, file.path)) !== undefined)
     .toSorted((left, right) => left.path.localeCompare(right.path));
   const routes: RouteFact[] = [];
   const diagnostics: Diagnostic[] = [];

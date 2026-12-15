@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
@@ -10,6 +13,23 @@ describe("collectSchemaFiles", () => {
     const files = await collectSchemaFiles(projectRoot);
     expect(files.map((file) => file.path)).toEqual(["db/schema.ts", "db/todos.ts"]);
     expect(files[0]?.content).toContain('export * from "./todos"');
+  });
+
+  it("follows the folder form of the entry and reports the moved paths (#350)", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "facilis-schema-entry-"));
+    try {
+      mkdirSync(join(directory, "db", "schema"), { recursive: true });
+      writeFileSync(join(directory, "db", "schema", "index.ts"), 'export * from "./todos";\n');
+      writeFileSync(
+        join(directory, "db", "schema", "todos.ts"),
+        'export const todos = { name: "todos" };\n',
+      );
+
+      const moved = await collectSchemaFiles(directory);
+      expect(moved.map((file) => file.path)).toEqual(["db/schema/index.ts", "db/schema/todos.ts"]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it("returns an empty list when the project has no schema", async () => {

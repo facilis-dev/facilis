@@ -11,11 +11,13 @@
 
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { appsWithSurface } from "../test-fixtures/apps.ts";
 import { loadProjectFiles } from "./fs.ts";
+import { PROJECT_LAYOUT } from "./layout.ts";
 import { createModuleGraph } from "./module-graph.ts";
 import { createOxcParser } from "./node.ts";
 import { emptyConfigFacts } from "./passes/config.ts";
@@ -26,8 +28,8 @@ import { buildViewFacts } from "./passes/views.ts";
 import type { Parser } from "./parser.ts";
 import type { Diagnostic } from "./types.ts";
 
-/** Directory the analyzer lists as jobs; keep in sync with passes/jobs.ts. */
-const JOBS_DIR = "server/jobs/";
+/** Directory the analyzer lists as jobs, from the one layout contract. */
+const JOBS_DIR = PROJECT_LAYOUT.jobs.dir;
 
 /** D-157 error codes: the gate fails on any of these (the unused warning does not block). */
 const JOB_ERROR_CODES = new Set(["job-table-undeclared", "job-table-unresolved", "job-raw-sql"]);
@@ -103,16 +105,17 @@ const FIXTURE_SCHEMA =
 const IMPORT_RELATIONS = 'import { todos, notes } from "~/db/schema";\n';
 
 describe("jobs gate", () => {
-  it("passes on every job shipped in examples/todo-app", () => {
-    const app = join(REPO_ROOT, "examples", "todo-app");
-    expect(existsSync(join(app, JOBS_DIR)), "examples/todo-app has no server/jobs directory").toBe(
-      true,
-    );
-    const scan = scanApp(app, "examples/todo-app", createOxcParser());
-    expect(scan.jobFiles, "the gate found no job files").toBeGreaterThan(0);
+  it("passes on every job shipped by an app that declares the jobs surface", () => {
+    const apps = appsWithSurface(REPO_ROOT, "jobs");
+    const scans = apps.map((app) => scanApp(app, relative(REPO_ROOT, app), createOxcParser()));
     expect(
-      scan.violations,
-      "handwritten jobs violate the applied dbTables declaration:\n" + scan.violations.join("\n"),
+      scans.reduce((total, scan) => total + scan.jobFiles, 0),
+      "the gate found no job files",
+    ).toBeGreaterThan(0);
+    const violations = scans.flatMap((scan) => scan.violations);
+    expect(
+      violations,
+      "handwritten jobs violate the applied dbTables declaration:\n" + violations.join("\n"),
     ).toEqual([]);
   });
 
