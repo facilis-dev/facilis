@@ -130,13 +130,16 @@ export function addVmNitro(configSource: string, exampleDir = "examples/todo-app
  * /preview/<port>/ scope and 404s at the IDE origin. preserveSymlinks keeps the import on its
  * node_modules path, so Vite optimizes and serves it under the preview base like a registry
  * package. Only the dev local path needs it; a release build installs real registry dirs.
+ *
+ * The preset owns the defaults (D-20261213), so the edit is an option rather than a resolve
+ * block: facilis() merges `config` over them and keeps its own alias.
  */
 export function injectPreserveSymlinks(viteSource: string): string {
   return replaceOnce(
     viteSource,
-    "  resolve: {\n    alias:",
-    "  resolve: {\n    preserveSymlinks: true,\n    alias:",
-    "vite.config.ts resolve block",
+    "export default facilis();",
+    "export default facilis({\n  config: { resolve: { preserveSymlinks: true } },\n});",
+    "vite.config.ts facilis() call",
   );
 }
 

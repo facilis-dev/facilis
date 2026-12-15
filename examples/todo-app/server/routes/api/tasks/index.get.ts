@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@facilis.dev/core/zod";
 import { defineAuthorizedHandler } from "@facilis.dev/core";
 
 // The framework keeps the task API server-only (D-135, docs/WORKFLOWS.md §7); this route is

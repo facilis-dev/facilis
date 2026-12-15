@@ -23,20 +23,41 @@ export interface DslSymbol {
 /** Resolves a callee expression to a whitelisted DSL symbol imported from a known package. */
 export type DslResolver = (callee: unknown) => DslSymbol | null;
 
+/** The @facilis.dev/db subpath that re-exports the schema DSL (SPEC §5.2). */
+const FACILIS_DB = "@facilis.dev/db";
+const FACILIS_PG_CORE = FACILIS_DB + "/pg-core";
+
+/** The subpath's emitted module, whichever of src/ or dist/ is installed. */
+const RESOLVED_PG_CORE = /node_modules\/@facilis\.dev\/db\/(?:src|dist)\/pg-core\.[cm]?[jt]s$/;
+
 function packageOf(specifier: string): DslPackage | null {
   if (specifier === "drizzle-orm/pg-core" || specifier.startsWith("drizzle-orm/pg-core/")) {
     return "pg-core";
   }
   if (specifier === "drizzle-orm" || specifier.startsWith("drizzle-orm/")) return "drizzle-orm";
-  if (specifier === "@facilis.dev/db" || specifier.startsWith("@facilis.dev/db/"))
-    return "facilis-db";
+  // Checked before the package it belongs to: the subpath re-exports pg-core, so a pgTable
+  // reached through it must stay a table builder instead of reading as a "facilis-db" helper.
+  if (specifier === FACILIS_PG_CORE || specifier.startsWith(FACILIS_PG_CORE + "/")) {
+    return "pg-core";
+  }
+  if (specifier === FACILIS_DB || specifier.startsWith(FACILIS_DB + "/")) return "facilis-db";
   return null;
+}
+
+/**
+ * True when the symbol is one of drizzle-orm's own helpers (`sql`, `relations`, `identifier`),
+ * whichever surface re-exported it: the pg-core builders live in a separate module, so a
+ * "pg-core" symbol can only be one of these through the @facilis.dev/db subpath.
+ */
+export function isDrizzleSymbol(symbol: DslSymbol | null, name: string): boolean {
+  return symbol?.name === name && (symbol.pkg === "drizzle-orm" || symbol.pkg === "pg-core");
 }
 
 /** Package classification for an aliased specifier that resolved into an installed package. */
 function packageOfResolved(path: string): DslPackage | null {
   if (path.includes("node_modules/drizzle-orm/pg-core/")) return "pg-core";
   if (path.includes("node_modules/drizzle-orm/")) return "drizzle-orm";
+  if (RESOLVED_PG_CORE.test(path)) return "pg-core";
   if (path.includes("node_modules/@facilis.dev/db/")) return "facilis-db";
   return null;
 }

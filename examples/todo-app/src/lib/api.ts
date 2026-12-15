@@ -5,9 +5,9 @@
  * page. One place translates HTTP/JSON into that contract so pages only see ApiError.
  */
 
-import { hasIslandResponse, readIslandResponse } from "./prerender.tsx";
+import { appBasePath } from "@facilis.dev/app";
 
-const PREVIEW_PATH = /^\/preview\/([^/]+)/;
+import { hasIslandResponse, readIslandResponse } from "./prerender.tsx";
 
 const KNOWN_ERROR_CODES = new Set([
   "unauthorized",
@@ -27,18 +27,6 @@ const KNOWN_ERROR_CODES = new Set([
   "unsupported_media_type",
   "too_many_requests",
 ]);
-
-/**
- * The base path the app is mounted under: "/preview/<port>" in the IDE preview, "" when it is
- * deployed normally. It is derived from the pathname so react-router and fetch agree on where
- * the routes and the API live (the preview frame is served under the same prefix).
- */
-export function appBasePath(pathname?: string): string {
-  const path =
-    pathname ?? (typeof globalThis.location === "undefined" ? "/" : globalThis.location.pathname);
-  const match = PREVIEW_PATH.exec(path);
-  return match === null ? "" : "/preview/" + match[1];
-}
 
 /** One API failure: a framework error code plus the HTTP status and optional details. */
 export class ApiError extends Error {

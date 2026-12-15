@@ -1,9 +1,8 @@
 import { StrictMode, useEffect } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
+import { BrowserRouter, appBasePath } from "@facilis.dev/app";
 import "./styles.css";
 import { App } from "./app.tsx";
-import { appBasePath } from "./lib/api.ts";
 import { applyStoredLocale, initI18n } from "./lib/i18n.tsx";
 import { PrerenderDataProvider, readPrerenderIsland, shouldHydrate } from "./lib/prerender.tsx";
 import { initTheme } from "./lib/theme.ts";

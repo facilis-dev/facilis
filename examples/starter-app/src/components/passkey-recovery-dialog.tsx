@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { toast } from "sonner";
+import { useLocation, useNavigate } from "@facilis.dev/app";
+import { toast } from "@facilis.dev/frontend";
 import { t } from "@facilis.dev/core/i18n";
 import { Alert } from "./ui/alert.tsx";
 import { Button } from "./ui/button.tsx";

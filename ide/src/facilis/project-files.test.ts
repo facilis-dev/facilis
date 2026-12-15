@@ -4,6 +4,7 @@
 // import would only surface as a scaffold that does not boot in the WebContainer.
 
 import { describe, expect, it } from "vitest";
+import { tailwindVersion } from "@/deploy/current";
 import { resolveDeployment } from "@/deploy/resolve";
 import { createFacilisTemplate } from "./facilis-template";
 import { projectFiles } from "./project-files";
@@ -39,12 +40,16 @@ describe("generated project config", () => {
     expect(projectFiles()).not.toHaveProperty("nitro.config.ts");
   });
 
-  it("never imports Nitro in vite.config.ts; facilis() mounts it", () => {
+  it("never imports Nitro in vite.config.ts; the preset mounts it", () => {
     const viteConfig = files["vite.config.ts"];
     expect(viteConfig).not.toMatch(/from ["']nitro/);
     expect(viteConfig).not.toContain("nitro(");
-    // The v2 styling layer runs in the same Vite dev server.
-    expect(viteConfig).toContain("plugins: [tailwindcss(), facilis(), react()]");
+    // One plugin (D-20261213): the preset composes the Tailwind v4 layer, facilis() — which
+    // mounts Nitro in the same Vite dev server — and React, with the framework defaults.
+    expect(viteConfig).toContain('import { facilis } from "@facilis.dev/vite";');
+    expect(viteConfig).toContain("export default facilis();");
+    expect(viteConfig).not.toContain("@vitejs/plugin-react");
+    expect(viteConfig).not.toContain("@tailwindcss/vite");
   });
 
   it("keeps the in-VM Nitro runner in facilis.config.ts", () => {
@@ -71,24 +76,33 @@ describe("generated project config", () => {
     expect(tsconfig.compilerOptions.types).toEqual(["vite/client"]);
   });
 
-  it("pins the Tailwind toolchain and the VM-only oxide binding to one version", () => {
-    // Tailwind CSS v4 is the v2 template's styling layer. The wasm32 oxide binding is
-    // generated-project only: the VM reports process.arch "wasm32", so it resolves there,
-    // while the same dependency breaks the host install with EBADPLATFORM.
+  it("installs the Vite preset and pins the VM-only oxide binding to its engine", () => {
+    // Tailwind CSS v4 is the v2 template's styling layer, and its toolchain reaches the project
+    // through @facilis.dev/vite (D-20261213): the generated manifest must not declare the two
+    // Vite plugins or the engine itself. The wasm32 oxide binding is generated-project only —
+    // the VM reports process.arch "wasm32", so it resolves there, while the same dependency
+    // breaks the host install with EBADPLATFORM — and moves with the framework's Tailwind pin.
     const devDependencies = parse<PackageJson>("package.json").devDependencies;
-    const tailwindcss = devDependencies["tailwindcss"];
-    expect(tailwindcss).toBe("4.3.5");
-    expect(devDependencies["@tailwindcss/vite"]).toBe(tailwindcss);
-    expect(devDependencies["@tailwindcss/oxide-wasm32-wasi"]).toBe(tailwindcss);
+    expect(devDependencies["@facilis.dev/vite"]).toMatch(/^[0-9]+\.[0-9]+\.[0-9]+$/);
+    expect(devDependencies["@vitejs/plugin-react"]).toBeUndefined();
+    expect(devDependencies["@tailwindcss/vite"]).toBeUndefined();
+    expect(devDependencies["tailwindcss"]).toBeUndefined();
+    expect(devDependencies["@tailwindcss/oxide-wasm32-wasi"]).toBe(tailwindVersion);
   });
 
-  it("never ships a UI kit tarball in the generated package.json", () => {
+  it("ships no UI kit, only the frontend dependency surface", () => {
     // Template v2 copies its shadcn-style primitives into src/components/ui, so the kit is
     // neither a dependency nor a vendored tarball: there is nothing to install or fetch.
+    // The UI stack's libraries arrive through @facilis.dev/frontend — dependencies and a
+    // stylesheet, not components (D-20261213) — which is why @base-ui/react is no longer a
+    // direct dependency of the generated project.
     const pkg = parse<PackageJson>("package.json");
     expect(pkg.dependencies["@facilis.dev/ui"]).toBeUndefined();
     expect(JSON.stringify(pkg)).not.toContain("facilis-ui-");
-    expect(Object.keys(pkg.dependencies)).toContain("@base-ui/react");
+    expect(pkg.dependencies["@facilis.dev/frontend"]).toBeDefined();
+    expect(pkg.dependencies["@base-ui/react"]).toBeUndefined();
+    // The components themselves still ship, copied into the project.
+    expect(files["src/components/ui/button.tsx"]).toContain("BaseButton");
   });
 
   it("keeps the VM npm flags and adds no registry for the open profile", () => {

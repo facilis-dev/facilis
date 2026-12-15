@@ -1,4 +1,4 @@
-import { count, eq } from "drizzle-orm";
+import { count, eq } from "@facilis.dev/db/pg-core";
 import { defineAuthorizedHandler } from "@facilis.dev/core";
 import { todos } from "~/db/schema";
 

@@ -1,6 +1,4 @@
-import { Select as SelectPrimitive } from "@base-ui/react/select";
-import { Check, ChevronDown } from "lucide-react";
-import { cn } from "../../lib/utils.ts";
+import { BaseSelect as SelectPrimitive, Check, ChevronDown, cn } from "@facilis.dev/frontend";
 
 const Select = SelectPrimitive.Root;
 

@@ -1,6 +1,6 @@
 import { cloneElement, useId, type AriaAttributes, type ReactElement } from "react";
 import { Label } from "./label.tsx";
-import { cn } from "../../lib/utils.ts";
+import { cn } from "@facilis.dev/frontend";
 
 /** The props Field injects into its single child control (an existing value wins). */
 type FieldControlProps = {

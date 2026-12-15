@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq } from "@facilis.dev/db/pg-core";
 import { defineAuthorizedHandler, fail } from "@facilis.dev/core";
 import { users } from "@facilis.dev/auth";
 import config from "~/facilis.config";

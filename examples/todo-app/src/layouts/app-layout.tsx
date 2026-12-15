@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet } from "@facilis.dev/app";
 import { t } from "@facilis.dev/core/i18n";
 import { IconList, IconLogOut } from "../components/icons.tsx";
 import { Avatar } from "../components/ui/avatar.tsx";
@@ -6,7 +6,7 @@ import { Button } from "../components/ui/button.tsx";
 import { LocaleSwitch } from "../components/locale-switch.tsx";
 import { ThemeToggle } from "../components/theme-toggle.tsx";
 import { rememberedEmail, useSession } from "../lib/session.tsx";
-import { cn } from "../lib/utils.ts";
+import { cn } from "@facilis.dev/frontend";
 
 /**
  * Project-owned A shell: sidebar (brand, workspace nav, identity footer) plus a topbar with

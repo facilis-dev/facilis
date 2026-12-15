@@ -607,6 +607,16 @@ async function main() {
   let page = null;
   try {
     page = await openPage(chrome.browser, dev.url);
+    // Headless Chrome defaults to 800x600, and the shell switches to the narrow layout below
+    // 1024px (issue #195), where one surface fills the frame: the project-graph footer this
+    // gate reads its stats from is then not in the document while the preview tab is active.
+    // Pin the desktop layout the graph assertions were written against (as the IDE gate does).
+    await page.send("Emulation.setDeviceMetricsOverride", {
+      width: 1440,
+      height: 900,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
 
     // ---- 1. boot + create the full-stack project through the dialog --------------------
     check(await waitFor(page, KERNEL_READY, BOOT_TIMEOUT_MS, "kernel"), "IDE kernel boots");

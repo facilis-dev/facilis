@@ -1,5 +1,5 @@
-import { and, eq, lt } from "drizzle-orm";
-import { z } from "zod";
+import { and, eq, lt } from "@facilis.dev/db/pg-core";
+import { z } from "@facilis.dev/core/zod";
 import { defineJob } from "@facilis.dev/core";
 import { todos } from "~/db/schema";
 

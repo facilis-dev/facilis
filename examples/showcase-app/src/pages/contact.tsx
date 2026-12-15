@@ -1,4 +1,4 @@
-import { Clock, Mail, MapPin } from "lucide-react";
+import { Clock, Mail, MapPin } from "@facilis.dev/frontend";
 import { useState, type FormEvent } from "react";
 import { PageHero } from "../components/page-hero.tsx";
 import { Button } from "../components/ui/button.tsx";

@@ -43,3 +43,37 @@ export function readPackageMinimums(packagesDir: string): Record<string, string>
   // readdir order.
   return Object.fromEntries(Object.entries(table).toSorted(([a], [b]) => a.localeCompare(b)));
 }
+
+/**
+ * The Tailwind version the generated template pins `@tailwindcss/oxide-wasm32-wasi` to (D-090).
+ *
+ * One source of truth (D-20261213 §6, SPEC v1.57 §4.2): `@facilis.dev/frontend` owns
+ * `tailwindcss` and the stylesheet entry, `@facilis.dev/vite` owns the Vite plugin that
+ * compiles it. The template used to read the example's devDependency, which meant dropping the
+ * engine from an example silently changed the binding a generated project installed; reading
+ * both manifests here makes a drift a build error instead.
+ */
+export function readTailwindVersion(packagesDir: string): string {
+  const read = (packageDir: string): string => {
+    const manifestPath = path.join(packagesDir, packageDir, "package.json");
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as {
+      dependencies?: Record<string, string>;
+    };
+    const version = manifest.dependencies?.tailwindcss;
+    if (typeof version !== "string" || version === "") {
+      throw new Error("package has no tailwindcss dependency: " + manifestPath);
+    }
+    return version;
+  };
+  const engine = read("frontend");
+  const preset = read("vite");
+  if (engine !== preset) {
+    throw new Error(
+      "tailwindcss pins disagree: @facilis.dev/frontend " +
+        engine +
+        ", @facilis.dev/vite " +
+        preset,
+    );
+  }
+  return engine;
+}

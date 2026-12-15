@@ -30,9 +30,8 @@ describe("buildViewSource", () => {
       [
         "// active_todos — created from the Data Explorer query console (D-097).",
         "// Views run with the permissions (RLS) of the tables they select (security_invoker).",
-        'import { sql } from "drizzle-orm";',
         'import { defineView } from "@facilis.dev/db";',
-        'import { boolean, text, timestamp, uuid } from "drizzle-orm/pg-core";',
+        'import { sql, boolean, text, timestamp, uuid } from "@facilis.dev/db/pg-core";',
         "",
         "export const activeTodos = defineView({",
         '  name: "active_todos",',
@@ -63,9 +62,8 @@ describe("buildViewSource", () => {
         "// active_todos — created from the Data Explorer query console (D-097).",
         '// Permission view (D-098): runs with the "stats:read" permission as a definer view;',
         "// the underlying tables' RLS does not apply.",
-        'import { sql } from "drizzle-orm";',
         'import { defineView } from "@facilis.dev/db";',
-        'import { uuid } from "drizzle-orm/pg-core";',
+        'import { sql, uuid } from "@facilis.dev/db/pg-core";',
         "",
         "export const activeTodos = defineView({",
         '  name: "active_todos",',
@@ -113,7 +111,7 @@ describe("buildViewSource", () => {
         query: "select value from t",
       });
       expect(source.contents, pgType).toContain(
-        "import { " + importName + ' } from "drizzle-orm/pg-core";',
+        "import { sql, " + importName + ' } from "@facilis.dev/db/pg-core";',
       );
       expect(source.contents, pgType).toContain("    value: " + expression + ",");
     }
@@ -131,7 +129,9 @@ describe("buildViewSource", () => {
       ],
       query: "select 1",
     });
-    expect(source.contents).toContain('import { boolean, text, uuid } from "drizzle-orm/pg-core";');
+    expect(source.contents).toContain(
+      'import { sql, boolean, text, uuid } from "@facilis.dev/db/pg-core";',
+    );
   });
 
   it("escapes backticks and interpolation and strips trailing semicolons", () => {

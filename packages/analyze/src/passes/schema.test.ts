@@ -211,3 +211,83 @@ export const orphan = pgTable("orphan", {
     ]);
   });
 });
+
+describe("schema DSL reached through @facilis.dev/db/pg-core (SPEC §5.2)", () => {
+  const BODY = [
+    "export const notes = pgTable(",
+    '  "notes",',
+    "  {",
+    '    id: uuid("id").primaryKey().defaultRandom(),',
+    "    tenantId: tenantColumn(),",
+    '    title: text("title").notNull(),',
+    "  },",
+    "  () => [tenantIsolationPolicy()],",
+    ").enableRLS();",
+    "",
+  ].join("\n");
+
+  function schemaThrough(importer: string): SchemaResult {
+    return schemaOf(
+      singleFile(
+        'import { pgTable, text, uuid } from "' +
+          importer +
+          '";\nimport { tenantColumn, tenantIsolationPolicy } from "@facilis.dev/db";\n' +
+          BODY,
+      ),
+    );
+  }
+
+  it("produces the same table facts as the drizzle-orm/pg-core specifier", () => {
+    const direct = schemaThrough("drizzle-orm/pg-core");
+    const subpath = schemaThrough("@facilis.dev/db/pg-core");
+    expect(subpath.tables).toEqual(direct.tables);
+    expect(subpath.tables.map((entry) => entry.name)).toEqual(["notes"]);
+    expect(subpath.diagnostics).toEqual(direct.diagnostics);
+  });
+
+  it("classifies an alias that resolves into the package's pg-core module", () => {
+    const graph = createModuleGraph({
+      files: new Map([
+        [
+          "db/schema.ts",
+          [
+            'import { pgTable, text, uuid } from "@db/pg-core";',
+            "",
+            'export const notes = pgTable("notes", {',
+            '  id: uuid("id").primaryKey(),',
+            '  title: text("title").notNull(),',
+            "});",
+            "",
+          ].join("\n"),
+        ],
+        ["node_modules/@facilis.dev/db/package.json", JSON.stringify({ name: "@facilis.dev/db" })],
+        ["node_modules/@facilis.dev/db/src/pg-core.ts", "export const pgTable = null;\n"],
+      ]),
+      parser,
+      aliases: [{ prefix: "@db/", target: "node_modules/@facilis.dev/db/src/" }],
+    });
+    expect(schemaOf(graph).tables.map((entry) => entry.name)).toEqual(["notes"]);
+  });
+
+  it("reads relations() through the same subpath", () => {
+    const graph = singleFile(
+      [
+        'import { pgTable, relations, uuid } from "@facilis.dev/db/pg-core";',
+        "",
+        'export const projects = pgTable("projects", { id: uuid("id").primaryKey() });',
+        'export const todos = pgTable("todos", {',
+        '  id: uuid("id").primaryKey(),',
+        '  projectId: uuid("project_id"),',
+        "});",
+        "",
+        "export const todosRelations = relations(todos, ({ one }) => ({",
+        "  project: one(projects, { fields: [todos.projectId], references: [projects.id] }),",
+        "}));",
+        "",
+      ].join("\n"),
+    );
+    expect(schemaOf(graph).relations).toMatchObject([
+      { from: "todos", to: "projects", cardinality: "one" },
+    ]);
+  });
+});

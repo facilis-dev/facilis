@@ -6,6 +6,7 @@
   "license": "MIT",
   "exports": {
     ".": "./src/index.ts",
+    "./browser": "./src/browser.ts",
     "./package.json": "./package.json"
   },
   "files": [
@@ -33,6 +34,7 @@
   "dependencies": {
     "@facilis.dev/db": "workspace:*",
     "@node-saml/node-saml": "5.2.0",
+    "@simplewebauthn/browser": "14.0.0",
     "@simplewebauthn/server": "14.1.0",
     "drizzle-orm": "0.45.4",
     "jose": "6.2.13"

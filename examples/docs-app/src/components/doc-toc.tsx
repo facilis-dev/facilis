@@ -1,6 +1,6 @@
 import type { TocEntry } from "../lib/markdown.ts";
 import { t } from "../lib/i18n.tsx";
-import { cn } from "../lib/utils.ts";
+import { cn } from "@facilis.dev/frontend";
 
 /** The per-page table of contents: depth-2/3 headings, anchored to the rendered ids. */
 export function DocToc({ entries }: { entries: TocEntry[] }) {

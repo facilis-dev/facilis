@@ -15,7 +15,7 @@ import {
   type PublicKeyCredentialCreationOptionsJSON,
   type PublicKeyCredentialRequestOptionsJSON,
   type RegistrationResponseJSON,
-} from "@simplewebauthn/browser";
+} from "@facilis.dev/auth/browser";
 import { ApiError, api } from "./api.ts";
 
 const PASSKEY_BASE = "/api/auth/passkey";

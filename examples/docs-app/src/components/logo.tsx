@@ -1,5 +1,5 @@
 import { t } from "../lib/i18n.tsx";
-import { cn } from "../lib/utils.ts";
+import { cn } from "@facilis.dev/frontend";
 
 /** The docs mark plus wordmark; the surrounding link supplies the destination. */
 export function Logo({ className }: { className?: string }) {

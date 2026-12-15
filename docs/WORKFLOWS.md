@@ -129,7 +129,7 @@ orphan reference — pruning is out of scope anyway.
 `server/workflows/**/*.ts` — one default export per file, scanned through `#facilis/workflows`
 the way `server/jobs/**` reaches `#facilis/jobs`:
 
-    import { z } from "zod";
+    import { z } from "@facilis.dev/core/zod";
     import { defineWorkflow } from "@facilis.dev/core";
 
     export default defineWorkflow({

@@ -101,7 +101,7 @@ export const value = api;
   it("accepts relative, alias and installed-package imports", () => {
     const content = `import { api } from "./lib/api";
 import { todos } from "~/db/schema";
-import { z } from "zod";
+import { z } from "@facilis.dev/core/zod";
 
 export const value = [api, todos, z];
 `;

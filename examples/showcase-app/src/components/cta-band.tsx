@@ -1,5 +1,5 @@
-import { ArrowRight } from "lucide-react";
-import { Link } from "react-router-dom";
+import { ArrowRight } from "@facilis.dev/frontend";
+import { Link } from "@facilis.dev/app";
 import { t } from "../lib/i18n.tsx";
 import { buttonClass } from "./ui/button.tsx";
 

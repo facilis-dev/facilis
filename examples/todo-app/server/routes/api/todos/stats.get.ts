@@ -1,5 +1,5 @@
-import { z } from "zod";
-import { gte } from "drizzle-orm";
+import { z } from "@facilis.dev/core/zod";
+import { gte } from "@facilis.dev/db/pg-core";
 import { defineAuthorizedHandler } from "@facilis.dev/core";
 import { todos } from "~/db/schema";
 import { MAX_WEEKS, weekBuckets } from "../../../utils/week-buckets.ts";

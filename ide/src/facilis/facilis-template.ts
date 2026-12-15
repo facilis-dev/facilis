@@ -33,12 +33,16 @@ export type { FacilisManifest, TemplateAsset } from "./template-types";
  *
  * "ui" is absent: the v1 component kit was removed (D-096), and template v2 copies its
  * primitives into the project (src/components/ui) instead of shipping a package.
+ * "frontend" is not a kit either: it carries the UI stack's dependencies and the Tailwind
+ * stylesheet entry, and the project still owns its copied components (D-20261213).
  */
 export const TEMPLATE_PACKAGES = [
   "analyze",
+  "app",
   "auth",
   "core",
   "db",
+  "frontend",
   "nitro",
   "rum",
   "storage",

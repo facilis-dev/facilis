@@ -1,5 +1,5 @@
-import { ArrowLeft, ArrowRight } from "lucide-react";
-import { Link } from "react-router-dom";
+import { ArrowLeft, ArrowRight } from "@facilis.dev/frontend";
+import { Link } from "@facilis.dev/app";
 import { docPager } from "../lib/docs.ts";
 import { t } from "../lib/i18n.tsx";
 

@@ -1,4 +1,4 @@
-import type { RegistrationResponseJSON } from "@simplewebauthn/browser";
+import type { RegistrationResponseJSON } from "@facilis.dev/auth/browser";
 import { call, promptRegistration, registrationOptions, type PasskeyResult } from "./passkeys.ts";
 
 /**

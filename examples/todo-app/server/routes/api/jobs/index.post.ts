@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@facilis.dev/core/zod";
 import { defineAuthorizedHandler } from "@facilis.dev/core";
 
 // The framework exposes ctx.jobs to server code only (D-107, JOBS §6); this route is the

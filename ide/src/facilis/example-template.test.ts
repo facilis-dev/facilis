@@ -17,7 +17,7 @@ describe("example project source", () => {
         "src/app.tsx",
         "src/main.tsx",
         "src/lib/api.ts",
-        "src/lib/utils.ts",
+        "src/lib/theme.ts",
         "src/styles.css",
         "server/routes/api/todos/[id].patch.ts",
         "db/schema.ts",
@@ -53,11 +53,27 @@ describe("example project source", () => {
   });
 
   it("reads the package.json the generated one is built from", () => {
-    const pkg = JSON.parse(examplePackageJson()) as { dependencies: Record<string, string> };
-    // Template v2 copies its UI primitives into src/components/ui: the v1 kit is gone.
+    const pkg = JSON.parse(examplePackageJson()) as {
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+      scripts: Record<string, string>;
+    };
+    // Template v2 copies its UI primitives into src/components/ui: the v1 kit is gone, and
+    // the UI stack's libraries come from the frontend package (D-20261213).
     expect(pkg.dependencies["@facilis.dev/ui"]).toBeUndefined();
-    expect(pkg.dependencies["@base-ui/react"]).toBeTruthy();
-    expect(pkg.dependencies["react-router-dom"]).toBeTruthy();
+    expect(pkg.dependencies["@facilis.dev/frontend"]).toBe("workspace:*");
+    expect(pkg.dependencies["@base-ui/react"]).toBeUndefined();
+    // The router is the framework's too: the project imports @facilis.dev/app, and the bare
+    // package would give a pnpm install a second instance (D-20261213 §2/§3).
+    expect(pkg.dependencies["@facilis.dev/app"]).toBe("workspace:*");
+    expect(pkg.dependencies["react-router-dom"]).toBeUndefined();
+    // Redundant entries stay out (issue #358): nitro is a required peer of @facilis.dev/nitro
+    // and PGlite a dependency of @facilis.dev/db, so declaring one here installs a second copy;
+    // the per-example lint script duplicated the root gate over the same sources.
+    expect(pkg.dependencies["nitro"]).toBeUndefined();
+    expect(pkg.dependencies["@electric-sql/pglite"]).toBeUndefined();
+    expect(pkg.devDependencies["oxlint"]).toBeUndefined();
+    expect(pkg.scripts["lint"]).toBeUndefined();
   });
 });
 
@@ -95,8 +111,9 @@ describe("generated template", () => {
 
   it("keeps the v2 Tailwind entry and appends the HMR hint in plain CSS", () => {
     // The example stylesheet is verbatim except for the appended IDE hint: v2 starts with
-    // the Tailwind v4 import, and the hint pins only the class name the smoke replaces.
-    expect(files["src/styles.css"]).toContain('@import "tailwindcss";');
+    // the package stylesheet (Tailwind v4 plus the stack's fonts and theme hooks), and the
+    // hint pins only the class name the smoke replaces.
+    expect(files["src/styles.css"]).toContain('@import "@facilis.dev/frontend/styles.css";');
     expect(files["src/styles.css"]).toContain(".muted {");
     // No v1 @facilis.dev/ui tokens: the v2 template does not define them.
     expect(files["src/styles.css"]).not.toContain("var(--space-4)");

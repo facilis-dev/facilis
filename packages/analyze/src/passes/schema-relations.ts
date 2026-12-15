@@ -14,6 +14,7 @@ import type { Diagnostic, RelationFact, UnknownFact } from "../types.ts";
 import {
   callbackExpression,
   createDslResolver,
+  isDrizzleSymbol,
   nodeRef,
   schemaDiagnostics,
   schemaUnknown,
@@ -210,7 +211,7 @@ export function buildRelationFacts(
       const call = unwrapExpression(declarator.init);
       if (call?.type !== "CallExpression") continue;
       const symbol = resolver(call.callee);
-      if (symbol?.pkg !== "drizzle-orm" || symbol.name !== "relations") continue;
+      if (!isDrizzleSymbol(symbol, "relations")) continue;
       const scan = readRelations({ graph, file, call, lookup });
       relations.push(...scan.relations);
       diagnostics.push(...scan.diagnostics);

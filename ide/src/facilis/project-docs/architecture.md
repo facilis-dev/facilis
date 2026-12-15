@@ -5,10 +5,13 @@ assistant reads before it touches the server or the schema.
 
 ## One dev server
 
-`vite.config.ts` has four plugins: `tailwindcss()`, `facilis()`, `react()` and the static
-prerender pass where it applies. `facilis()` mounts Nitro inside Vite on the same origin, so
-`npm run dev` is the whole runtime: the client, the API and the database live in one process.
-Nitro's options come from `facilis.config.ts`; this app never names Nitro directly.
+`vite.config.ts` names one plugin, `facilis()` from `@facilis.dev/vite`: the preset composes
+the Tailwind layer, the framework's Nitro mount and React, and supplies the framework defaults
+(project-root optimizer cache, `~` alias, dev-server port and vhosts). A static template uses
+`staticApp()` from `@facilis.dev/vite/static` and passes its `prerender()` pass through
+`plugins` instead. `facilis()` mounts Nitro inside Vite on the same origin, so `npm run dev` is
+the whole runtime: the client, the API and the database live in one process. Nitro's options
+come from `facilis.config.ts`; this app never names Nitro directly.
 
 ## Client (`src/`)
 

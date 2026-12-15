@@ -32,6 +32,13 @@ function repositoryRoot(): string {
 
 const REPO_ROOT = repositoryRoot();
 
+/**
+ * This one test parses all four shipped examples, four times the work of the per-surface gates
+ * that set the package-wide 60 s ceiling: CI measured 37-38 s on an idle runner and 64 s beside
+ * the other turbo tasks, so it carries its own budget instead of widening everyone's.
+ */
+const SHIPPED_EXAMPLES_TIMEOUT_MS = 180_000;
+
 function diagnosticsOf(files: Record<string, string>) {
   return analyzeProject({ files: new Map(Object.entries(files)), parser: PARSER }).diagnostics;
 }
@@ -76,23 +83,31 @@ describe("i18n gate (D-218)", () => {
     expect(diagnostics.filter((entry) => entry.code === I18N_LOCALE_PARITY_CODE)).toEqual([]);
   });
 
-  it("reports the shipped examples' dynamic and parity warnings only", () => {
-    const apps = shippedAppDirectories(REPO_ROOT);
-    expect(apps.length, "no app under examples/").toBeGreaterThan(0);
-    const counts: string[] = [];
-    const findings: string[] = [];
-    for (const app of apps) {
-      const analysis = analyzeProject({ files: loadProjectFiles(app), parser: PARSER });
-      const dynamic = analysis.diagnostics.filter((entry) => entry.code === I18N_DYNAMIC_KEY_CODE);
-      const parity = analysis.diagnostics.filter((entry) => entry.code === I18N_LOCALE_PARITY_CODE);
-      const name = app.slice(REPO_ROOT.length + 1);
-      counts.push(name + "=dynamic:" + dynamic.length + ",parity:" + parity.length);
-      for (const finding of [...dynamic, ...parity]) {
-        if (finding.severity !== "warning") findings.push(name + ": " + finding.severity);
+  it(
+    "reports the shipped examples' dynamic and parity warnings only",
+    () => {
+      const apps = shippedAppDirectories(REPO_ROOT);
+      expect(apps.length, "no app under examples/").toBeGreaterThan(0);
+      const counts: string[] = [];
+      const findings: string[] = [];
+      for (const app of apps) {
+        const analysis = analyzeProject({ files: loadProjectFiles(app), parser: PARSER });
+        const dynamic = analysis.diagnostics.filter(
+          (entry) => entry.code === I18N_DYNAMIC_KEY_CODE,
+        );
+        const parity = analysis.diagnostics.filter(
+          (entry) => entry.code === I18N_LOCALE_PARITY_CODE,
+        );
+        const name = app.slice(REPO_ROOT.length + 1);
+        counts.push(name + "=dynamic:" + dynamic.length + ",parity:" + parity.length);
+        for (const finding of [...dynamic, ...parity]) {
+          if (finding.severity !== "warning") findings.push(name + ": " + finding.severity);
+        }
       }
-    }
-    expect(findings, "i18n findings must warn, never error").toEqual([]);
-    // Visible in CI output so the counts are reported instead of silently tolerated.
-    console.info("[i18n] shipped examples: " + counts.join(", "));
-  });
+      expect(findings, "i18n findings must warn, never error").toEqual([]);
+      // Visible in CI output so the counts are reported instead of silently tolerated.
+      console.info("[i18n] shipped examples: " + counts.join(", "));
+    },
+    SHIPPED_EXAMPLES_TIMEOUT_MS,
+  );
 });

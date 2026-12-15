@@ -309,8 +309,9 @@ No raw driver or client imports in project code: `@electric-sql/pglite`, `pg`,
 `postgres`, `drizzle-orm/node-postgres`, etc. The handler context already provides
 `db`, `sudo` and `system` — use those.
 
-- ✅ `import { eq, desc } from "drizzle-orm";` (query operators) and
-  `drizzle-orm/pg-core` (the schema DSL) are allowed.
+- ✅ `import { eq, desc, pgTable } from "@facilis.dev/db/pg-core";` (the query operators and the
+  schema DSL) is the project's route to both; the direct `drizzle-orm` specifiers stay allowed and
+  classified, they are just never the only route.
 - ❌ `import { PGlite } from "@electric-sql/pglite";` in `server/utils/db.ts` — a private
   client would bypass RLS, declarations and audit.
 

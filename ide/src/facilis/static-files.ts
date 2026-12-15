@@ -1,15 +1,15 @@
 // The wrappers of a static template (frontend only): the generated package.json, its
 // tsconfig include and its README (D-168).
 //
-// A static example ships a real package.json (no @facilis.dev dependencies, no backend),
-// so this one is not rebuilt from a full-stack shape: the example's dependency versions
-// are kept and only the VM constraints are added — the npm the IDE vendors with its
-// preinstall guard, the wasm32 bindings Vite 8 and Tailwind v4 need where
-// process.arch is "wasm32" (DEV.md 6.1). Test/lint tooling stays out: the generated
+// A static example ships no backend, so this manifest is not rebuilt from the full-stack
+// shape: the example's dependency versions are kept, each @facilis.dev/* entry pinned to the
+// package's own released version (D-166/D-198), and only the VM constraints are added — the
+// npm the IDE vendors with its preinstall guard, the wasm32 bindings Vite 8 and Tailwind v4
+// need where process.arch is "wasm32" (DEV.md 6.1). Test tooling stays out: the generated
 // project is a site, not a workspace member.
 
 import { PROJECT_LAYOUT, directoryName } from "@facilis.dev/analyze/layout";
-import { frameworkPackageMinimums } from "@/deploy/current";
+import { frameworkPackageMinimums, tailwindVersion } from "@/deploy/current";
 import { publishedFrameworkPin } from "./package-minimums";
 import { localPackageSpec, localPackagesEnabled } from "./local-packages";
 import { PROJECT_PACKAGE_MANAGER, VM_OVERRIDES, vmDevDependencies } from "./template-files";
@@ -29,7 +29,7 @@ export const STATIC_TSCONFIG_INCLUDE = [
 ] as const;
 
 /** Dev dependencies that belong to the example's own workspace setup, not the project. */
-const EXAMPLE_ONLY_DEV_DEPENDENCIES = new Set(["oxlint", "typescript", "vitest"]);
+const EXAMPLE_ONLY_DEV_DEPENDENCIES = new Set(["typescript", "vitest"]);
 
 export const SHOWCASE_README = `# facilis-app
 
@@ -106,10 +106,10 @@ export function staticPackageJson(
   const devDependencies: Record<string, string> = {};
   for (const [name, spec] of Object.entries(example.devDependencies ?? {})) {
     if (EXAMPLE_ONLY_DEV_DEPENDENCIES.has(name) || spec === "catalog:") continue;
-    // The static template carries one build-time-only framework devDependency: the prerender
-    // Vite plugin (D-202/D-168 amendment). Pin it like a runtime dep — each package's own exact
-    // version (D-166/D-198) or the dev local path (D-196) — never a workspace spec; the runtime
-    // stays framework-free.
+    // The static template's framework devDependencies are build-time only: the Vite preset and
+    // the prerender pass it composes (D-202/D-168, D-20261213). Pin them like a runtime dep —
+    // each package's own exact version (D-166/D-198) or the dev local path (D-196) — never a
+    // workspace spec; the runtime stays framework-free.
     devDependencies[name] = name.startsWith("@facilis.dev/")
       ? local
         ? localPackageSpec(name)
@@ -133,7 +133,10 @@ export function staticPackageJson(
         dependencies,
         devDependencies: {
           ...devDependencies,
-          ...vmDevDependencies(example.devDependencies?.["tailwindcss"]),
+          // The engine comes through @facilis.dev/frontend's stylesheet, so the oxide pin
+          // reads the framework manifests, never the example's own devDependencies
+          // (D-20261213 §6).
+          ...vmDevDependencies(tailwindVersion),
         },
         overrides: VM_OVERRIDES,
         ...(example.engines === undefined ? {} : { engines: example.engines }),

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "@facilis.dev/app";
 import { t } from "@facilis.dev/core/i18n";
 import { Button } from "./ui/button.tsx";
 import { PasskeyRecoveryDialog } from "./passkey-recovery-dialog.tsx";

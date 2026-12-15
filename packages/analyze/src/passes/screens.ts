@@ -2,7 +2,8 @@
  * Static screen facts for the project graph: route-table paths, a bounded component preview
  * per page and explicit page-to-page navigation links.
  *
- * Only explicit client navigation counts (react-router `Link`, `NavLink`, `useNavigate`).
+ * Only explicit client navigation counts (the router's `Link`, `NavLink`, `useNavigate`, from
+ * react-router-dom or its `@facilis.dev/app` re-export).
  * Guards and `<Navigate>` redirects are intentionally out of scope for the graph: they are
  * conditional control flow, not a link the page declares.
  */
@@ -11,6 +12,7 @@ import { asNode, nodeArray, unwrapExpression, type AstNode } from "../ast/node.t
 import { PROJECT_LAYOUT } from "../layout.ts";
 import { walk } from "../ast/walk.ts";
 import type { ModuleGraph, ProjectFile } from "../module-graph.ts";
+import { isRouterSpecifier } from "../router-specifiers.ts";
 import { evaluateStatic } from "../static-eval.ts";
 import type { PageFact, PageLink, PagePreview, ScreenFacts } from "../types.ts";
 import { elementName, jsxAttribute, jsxAttributeValue } from "./jsx.ts";
@@ -147,7 +149,7 @@ function linkBindings(file: ProjectFile): LinkBindings {
   const links = new Map<string, "link" | "navlink">();
   const useNavigate = new Set<string>();
   for (const imported of file.module.imports) {
-    if (imported.specifier !== "react-router-dom") continue;
+    if (!isRouterSpecifier(imported.specifier)) continue;
     if (imported.imported === "Link") links.set(imported.local, "link");
     if (imported.imported === "NavLink") links.set(imported.local, "navlink");
     if (imported.imported === "useNavigate") useNavigate.add(imported.local);

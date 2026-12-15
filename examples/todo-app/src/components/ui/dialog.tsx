@@ -1,8 +1,6 @@
-import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { X } from "lucide-react";
+import { BaseDialog as DialogPrimitive, X, cn } from "@facilis.dev/frontend";
 import type { ComponentProps } from "react";
 import { Button } from "./button.tsx";
-import { cn } from "../../lib/utils.ts";
 
 function Dialog(props: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;

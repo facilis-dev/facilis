@@ -1,7 +1,7 @@
-import { NavLink } from "react-router-dom";
+import { NavLink } from "@facilis.dev/app";
 import { t } from "../lib/i18n.tsx";
 import { NAV_ITEMS } from "../lib/navigation.ts";
-import { cn } from "../lib/utils.ts";
+import { cn } from "@facilis.dev/frontend";
 
 type SiteNavProps = { ariaLabel: string; className?: string };
 

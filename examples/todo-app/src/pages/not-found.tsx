@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link } from "@facilis.dev/app";
 import { t } from "@facilis.dev/core/i18n";
 import { buttonVariants } from "../components/ui/button.tsx";
 

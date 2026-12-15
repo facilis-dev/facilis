@@ -1,5 +1,4 @@
-import { LoaderCircle } from "lucide-react";
-import { cn } from "../../lib/utils.ts";
+import { LoaderCircle, cn } from "@facilis.dev/frontend";
 
 /** One loading indicator; a label turns it into a polite status for assistive tech. */
 export function Spinner({ label, className }: { label?: string; className?: string }) {

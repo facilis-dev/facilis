@@ -1,6 +1,6 @@
 import type { Project, ProjectTone } from "../lib/content.ts";
 import { t } from "../lib/i18n.tsx";
-import { cn } from "../lib/utils.ts";
+import { cn } from "@facilis.dev/frontend";
 
 const TONES: Record<ProjectTone, { shell: string; shape: string }> = {
   ember: { shell: "bg-primary text-primary-foreground", shape: "bg-accent/60" },

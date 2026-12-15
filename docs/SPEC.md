@@ -1,11 +1,58 @@
 # 📘 Facilis — Full Specification
 
-**Version:** 1.56 (An identity on the `users` policy; authentication reads are a definer surface, D-20261212-authentication-reads-are-a-definer-surface-not-an-elevation)
+**Version:** 1.61 (The minimal example manifest, D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface)
 **Status:** Phases 0–4 are complete and verified (headless suites + the browser harness, `pnpm ide:smoke`); Phase 5 is retired (D-131) and Phase 6 (polish + demo) is in progress; Phase 7+ is the post-MVP backlog. The current state is in [`STATUS.md`](./STATUS.md); the phase table is §12.
 **Purpose:** Single source of truth for development
 
 **Changelog:**
 
+- v1.61 — The examples declare only the framework packages, `react`, `react-dom` and `vite`
+  (epic #347, issue #358). `nitro` leaves every example because `@facilis.dev/nitro` declares it a
+  **required** peer (npm ≥ 7 installs it) and `@electric-sql/pglite` leaves because
+  `@facilis.dev/db` owns the engine: an entry a Facilis package already carries is a second
+  instance, not a declaration. `oxlint` and the per-example `lint` script leave too — the root
+  `pnpm lint` already walks `examples/` — so the exception list shrinks to `typescript`,
+  `vitest`, `@types/react`/`@types/react-dom` and the docs example's Markdown pipeline. The
+  generated manifests follow: starter 16 → 13 entries, todo 20 → 17, docs 14 → 13, showcase
+  12 → 11 (at the epic's filing: 29, 32, 18, 16). §4.2 follows.
+- v1.60 — `@facilis.dev/app` is the app shell (epic #347): the router re-export and the one
+  `appBasePath()` implementation. The root entry re-exports `react-router-dom` v7's declarative
+  surface verbatim (`BrowserRouter`, `Routes`, `Route`, `Navigate`, `Outlet`, `Link`, `NavLink`,
+  `StaticRouter`, the location/navigate/param hooks and their types) — the same bindings, so
+  context, navigation and hydration are unchanged — and owns the `/preview/<port>` helper the
+  four examples had copied. A project imports it and no longer declares the router; `react` and
+  `react-dom` stay optional peers, `react-router-dom` an exact pinned dependency. The analyzer
+  classifies `@facilis.dev/app` as the router wherever it classified `react-router-dom` (route
+  table, screens, render guards), so a generated project keeps its graph facts. §4.2, §5.14 and
+  docs/FRONTEND.md §2 follow.
+- v1.59 — `@facilis.dev/vite` is the Vite preset (epic #347): one plugin in `vite.config.ts`.
+  `facilis()` composes the Tailwind v4 layer, the framework's Nitro mount and React; `staticApp()`
+  in `@facilis.dev/vite/static` does the same without the Nitro mount and composes the project's
+  `prerender()` pass. Both return the framework defaults a project would otherwise repeat
+  (`cacheDir: ".vite-cache"`, the `~` alias, port 3000 and the dev vhosts), and a project keeps
+  only its own overrides. The four examples name one plugin and no longer declare
+  `@vitejs/plugin-react`, `@tailwindcss/vite` or `tailwindcss`; the generated manifest carries the
+  preset as a build dependency, and the IDE reads the `@tailwindcss/oxide-wasm32-wasi` pin from
+  the framework manifests instead of the example's devDependency — one number, and a drift between
+  the frontend package and the preset fails the build. §5.6, §5.13, Appendix E and
+  docs/FRONTEND.md §12 follow.
+- v1.58 — `@facilis.dev/frontend` ships the UI stack's dependency and stylesheet surface
+  (epic #347). The root entry re-exports `cn`/`clsx`/`twMerge`/`cva`, the Base UI parts the
+  templates copy (under a `Base` prefix), the icon surface and the toast hooks; `./styles.css`
+  is the single route to the Tailwind import, the Geist fonts, the `data-theme` dark variant and
+  the `@utility` hooks, and its `@source "./dist"` is what keeps the package's own utilities in
+  the emitted CSS — Tailwind v4 does not scan `node_modules`. The four examples no longer declare
+  any UI library, the `cn()` copy or the font packages; §5.12 and docs/FRONTEND.md §1/§5 follow.
+- v1.57 — The examples' dependency list is the product's install surface
+  (D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface, epic #347). A generated project declares only `@facilis.dev/*`,
+  `react`, `react-dom` and `vite`, plus a closed exception list — `typescript`, `vitest`,
+  `oxlint`, `@types/react`/`@types/react-dom` and the docs example's Markdown pipeline — where each
+  entry names the change that retires it; every other third-party library is owned by a Facilis
+  package and reached through its entry point or a subpath (`core/zod`, `db/pg-core`,
+  `auth/browser`). `@facilis.dev/frontend` owns the UI stack and the Tailwind version,
+  `@facilis.dev/vite` the Vite preset and `@facilis.dev/app` the router, and a Facilis subpath that
+  re-exports a specifier the analyzer classifies carries its class in the same change. §2.1, §4.2,
+  §5.1–§5.3, §5.7 and `docs/FRONTEND.md` follow; the epic's children #354–#359 implement it.
 - v1.56 — The `users` policy requires an identity, and authentication reads are a definer
   surface (D-20261212-authentication-reads-are-a-definer-surface-not-an-elevation, issue #340).
   `users_tenant_access` now also requires `app.user_id`, so an anonymous `ctx.db` read returns
@@ -325,7 +372,7 @@ Pre-constructed elements are **code**: NPM packages that export components, rout
 | ORM | **Drizzle ORM** |
 | In-browser DB | **PGlite** (WASM Postgres) |
 | Production DB | **PostgreSQL** |
-| Frontend | **React 19 + Tailwind CSS v4 + shadcn/ui** (Base UI primitives), with the components copied into the project (template v2, D-090) |
+| Frontend | **React 19 + Tailwind CSS v4 + shadcn/ui** (Base UI primitives), with the components copied into the project (template v2, D-090); the stack's dependencies come from `@facilis.dev/frontend` (D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface) |
 | Validation | **Zod** via `nitro-openapi-schemas` |
 | Runtime | **Vivari** (WebContainer) — Vite + Nitro plugin + PGlite in browser |
 | API contract | Nitro OpenAPI (`/_openapi.json`), `x-db-tables` extension |
@@ -586,7 +633,7 @@ User chat ──→ AI (BYO key) ──→ AIResponse (JSON)
 ├── locales/en.json, it.json
 ├── .facilis/                     dev-only state, never source: db/snapshot.tar.gz, binary/, logs/*.jsonl (D-119)
 ├── index.html
-├── vite.config.ts                plugins: [tailwindcss(), facilis(), react()]
+├── vite.config.ts                one plugin: facilis() / staticApp() (@facilis.dev/vite, D-20261213)
 ├── facilis.config.ts             the one config: roles, permissions, storage, nitro options
 ├── tsconfig.json
 ├── package.json                  scripts.dev = "vite dev"; @facilis.dev/* pinned exactly (D-166)
@@ -611,8 +658,9 @@ above is the full-stack
 template (`examples/todo-app`), which also gets the liveness `ping` route, the HMR hint/style
 and the in-process Nitro runner. The static template (`examples/showcase-app`) is the same
 IDE-owned files over a plain Vite + React + Tailwind tree — no `server/`, `db/` or
-`facilis.config.ts`, and its `package.json` carries no `@facilis.dev/*` runtime dependency —
-only the build-time-only prerender plugin devDependency (D-202/D-168). The documentation
+`facilis.config.ts`, and its `package.json` carries no **server-side** `@facilis.dev/*` runtime dependency —
+only the UI dependency surface and the build-time-only prerender plugin devDependency
+(D-202/D-168, D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface). The documentation
 template (`examples/docs-app`) is the same static shape plus a content tree: Markdown/MDX
 pages under `src/content/docs/` whose frontmatter, file-derived routes, sidebar, prev/next
 links and page TOCs are an example-local convention (issue #163), with the same prerender
@@ -649,6 +697,30 @@ not boot silently: the IDE blocks and offers an explicit update through the upgr
 dependencies pass. The generated tree therefore carries no `vendor/` directory and no
 tarball-path shim — `scripts/` holds only `check-pm.mjs` — and npm fetches the framework packages
 when the project installs. A dev build keeps the local route unchanged (D-196).
+
+**The allowed direct dependency surface (D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface).**
+A generated manifest declares only `@facilis.dev/*`, `react`, `react-dom` and `vite`, plus a closed
+exception list in which every entry names the change that retires it: `typescript` and `vitest`
+(the binaries the example's own `typecheck`/`test` scripts run — pnpm links binaries from direct
+dependencies only; the examples are linted from the repo root, so no per-example `oxlint`),
+`@types/react`/`@types/react-dom` (pnpm exposes no transitive `@types`), and `marked` +
+`@mdx-js/mdx` in `docs-app` (the Markdown pipeline stays example-local, SPEC v1.39). The framework
+packages carry their own runtime — `nitro` is a required peer of `@facilis.dev/nitro`,
+`@electric-sql/pglite` a dependency of `@facilis.dev/db` — so an example declares neither. Every other
+third-party library is owned by a Facilis package and reached through its entry point or a subpath
+(`@facilis.dev/core/zod`, `@facilis.dev/db/pg-core`, `@facilis.dev/auth/browser`): a project never
+declares a library a Facilis package already owns, because pnpm's isolated layout would give it a
+second instance. The manifest is a copy of the example's, so an example declares what it imports, and
+the static path's drop-list is explicit data rather than an implicit set. An example declares its
+framework **build** dependencies too (`@facilis.dev/vite` in `devDependencies`, §5.13) and the
+generated manifest carries them: copying only `dependencies` would silently drop the preset the
+project's `vite.config.ts` imports. `@facilis.dev/frontend` owns `tailwindcss` and the
+`./styles.css` entry, `@facilis.dev/vite` owns `@tailwindcss/vite`, and the IDE build reads the
+Tailwind version from the framework manifests when it emits the `@tailwindcss/oxide-wasm32-wasi`
+pin (D-090) — one source of truth, not the example's devDependency, and a frontend/preset drift
+fails the build.
+An allowlist guard enforces the surface and fails on a new unapproved dependency or a bare
+third-party import in an example's sources (epic #347).
 
 `db/migrations/` and its `meta/` journal are not part of the generated project: DDL is a release
 artifact generated from the tag pair, never a directory the app carries (D-158). The dev boot
@@ -804,6 +876,11 @@ the egress strings from that subpath; `ide/src/browser-graph.test.ts` walks the 
 closure and fails on any `packages/db` module, unresolved `@facilis.dev/*` specifier or `node:`
 value import it reaches — the class of regression a production bundle hides by tree-shaking.
 
+`@facilis.dev/core/zod` re-exports `z` and the types projects use from the package's own
+`zod` dependency, so a schema is one instance instead of two (D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface). It is
+deliberately **outside** the root barrel: the root entry is server-heavy, and a client bundle must
+not inherit it to get a validator.
+
 ### 5.2 `@facilis.dev/db`
 
 Exports:
@@ -857,6 +934,14 @@ Exports:
   D-162) and the `rawSql` flag, guards the elevated client with that declaration and audits the
   observed relations; `ctx.sudo` still requires a non-empty subset of the route's `dbTables`
 
+**Subpath `@facilis.dev/db/pg-core`.** The table-builder and operator surface the schema DSL uses
+— `pgTable`, `pgEnum`, the column types, `sql`, `relations`, the index helpers and the
+`drizzle-orm` operators — re-exported from the package's own `drizzle-orm` dependency, so
+`db/schema.ts` imports one specifier instead of the library (D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface). The
+analyzer classifies the subpath as `pg-core` in the same change that adds it
+(`packages/analyze/src/passes/schema-dsl.ts`): a table builder it cannot classify stops producing
+D-157 facts, so the mapping and its fixture are part of the subpath's contract.
+
 ### 5.3 `@facilis.dev/auth`
 
 Exports:
@@ -900,6 +985,12 @@ Exports:
 - Single sign-on (D-120): `ssoProviderList()` (the public provider list), the start/callback orchestration for OIDC/OAuth2/SAML, the `auth_identities` and `auth_sso_states` tables, and the framework-owned routes `GET /api/auth/sso/providers`, `GET /api/auth/sso/:provider/start` and `GET|POST /api/auth/sso/:provider/callback` (implemented by `@facilis.dev/nitro`)
 - TOTP second factor (D-20261211-totp-is-the-second-factor-for-password-logins): the RFC 6238 primitives (base32 secret, HOTP/TOTP code, ±1-step verification, `otpauth://` URI, recovery-code generation and SHA-256 hashing), `startTotpEnrollment()`, `confirmTotpEnrollment()`, `disableTotp()`, `totpStatus()`, `totpLoginGate(config, hasConfirmed)`, `beginTotpChallenge()`, `verifyTotpLogin()`, `recoverWithRecoveryCode()`, the `auth_totp_credentials`, `auth_totp_recovery_codes` and `auth_totp_challenges` tables, and the framework-owned `/api/auth/totp/**` namespace (implemented by `@facilis.dev/nitro`). Only a password login is challenged: a passkey session never is, and an SSO login delegates MFA to the IdP. Disabling requires the current password and is refused for a passkey-only account (`totp_passkey_only`).
 - Passkeys (D-20261206, D-20261207): `resolvePasskeyRelyingParty()`, `createPasskeyRegistrationOptions()`, `verifyPasskeyRegistration()`, `createPasskeyAuthenticationOptions()`, `verifyPasskeyAuthentication()`, `listPasskeys()`, `renamePasskey()`, `removePasskey()`, `enablePasskeyOnly()`, `disablePasskeyOnly()`, `startPasskeyRecovery()`, `completePasskeyRecovery()`, `countPasskeyCredentials()`, `issueRecoveryEmailToken()`, `startEmailPasskeyRecovery()`, `passwordLoginAllowed(user, policy)`, the `auth_passkeys`, `auth_passkey_challenges`, `auth_passkey_recovery_codes` and `auth_passkey_recovery_tokens` tables, and the framework-owned `/api/auth/passkey/**` namespace (implemented by `@facilis.dev/nitro`). WebAuthn verification uses `@simplewebauthn/server`; attestation is `none`. The SSO callback refuses a passkey-only account with `sso_passkey_required`, and under `enforcement` it refuses every account with a credential ("enrolled") or every account ("all"). Email recovery is opt-in, single-use and delivered through the D-156 webhook.
+
+**Subpath `@facilis.dev/auth/browser`.** The browser half of WebAuthn — the registration and
+authentication helpers and their response types — re-exported from the package's own
+`@simplewebauthn/browser` dependency, with no server import and no `node:` value import reachable
+from it (D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface). The server half stays in the root entry, so a
+client module never pulls `@simplewebauthn/server`, the db or the session middleware into its bundle.
 
 **Auth tables (from `@facilis.dev/auth/db`):**
 
@@ -1154,13 +1245,11 @@ When `auth.sso.providers` is non-empty, the module also registers one handler fo
 **Registration in the starter's `vite.config.ts`:**
 
 ```typescript
-import { defineConfig } from "vite"
-import { facilis } from "@facilis.dev/nitro/vite"
-import react from "@vitejs/plugin-react"
+import { facilis } from "@facilis.dev/vite"
 
-export default defineConfig({
-  plugins: [facilis(), react()], // facilis() mounts Nitro; order in this array does not matter
-})
+// The preset composes the Tailwind layer, facilis() (which mounts Nitro) and React, and
+// supplies the framework defaults (cacheDir, the "~" alias, port 3000, the dev vhosts).
+export default facilis()
 ```
 
 **Nitro options in `facilis.config.ts`:**
@@ -1320,7 +1409,11 @@ approval steps, advanced by the same server process that runs the jobs. The desi
 ### 5.7 `@facilis.dev/ui` — removed (D-096)
 
 The v1 plain-CSS kit and its example apps are gone. Template v2 ships Tailwind CSS v4 + Base UI
-with the shadcn-style components copied into the project (`src/components/ui`, §5.1).
+with the shadcn-style components copied into the project (`src/components/ui`, §5.1). The stack's
+dependencies come from `@facilis.dev/frontend` — a dependency and stylesheet surface, not a
+component kit and not a resurrection of this package (D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface):
+the components stay copied into the project (D-090), and the template guard keeps asserting that no
+component kit ships.
 
 ### 5.8 `@facilis.dev/time`
 
@@ -1422,6 +1515,90 @@ values are explicit (`null`/unknown entries, never defaults), the DSL is forced 
 `defineAuthorizedHandler`/`defineConfig`/`pgTable`/`api()`/`t()` contract, and the runtime
 wrapper remains the security boundary. Used by the IDE project graph and patch validation, the
 AI validator, and the Nitro manifest/OpenAPI facts. The browser IDE supplies the installed framework declarations it would otherwise lack by inlining `@facilis.dev/auth` and `@facilis.dev/db`'s source at build time (D-130), so re-exported framework tables and their edges reach the graph without a `node_modules` crawl. It also reports `import-cycle` (warning) once per strongly connected component of the project's static import/re-export graph, naming a representative cycle path capped at eight entries; framework and `node_modules` overlays are excluded, and a self-import is a one-node cycle (D-217).
+
+### 5.12 `@facilis.dev/frontend`
+
+The UI stack's **dependency and stylesheet surface** — not a component kit and not a resurrection of
+the v1 `@facilis.dev/ui` (D-096): the components stay copied into the project's
+`src/components/ui` (D-090). A generated project declares this package instead of
+`@base-ui/react`, `clsx`, `tailwind-merge`, `class-variance-authority`, `lucide-react`,
+`sonner`, the Geist fontsource packages and `tailwindcss` (D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface).
+
+Exports:
+
+- Root: `cn` plus `clsx`, `twMerge`, `cva` and their types (`ClassValue`, `VariantProps`); the
+  Base UI parts the templates copy under a `Base` prefix (`BaseButton`, `BaseCheckbox`,
+  `BaseDialog`, `BaseInput`, `BaseSelect`, whose type namespaces carry through — `BaseDialog.Popup.Props`
+  resolves); the icon surface the templates use (`ArrowLeft`…`Zap`, plus the `LucideIcon` type);
+  and the toast hooks (`toast`, `Toaster`, `ToasterProps`, `toastClassNames`).
+- `./styles.css`: the single route to `@import "tailwindcss"` for a project. It also imports the
+  Geist fonts, defines the `data-theme` dark variant (`@custom-variant dark`), the
+  `@utility toast-surface` role-token hook the copied `Toaster` applies, and registers
+  `@source "./dist"`.
+
+`@source` is load-bearing: Tailwind v4 does not scan `node_modules`, so a class written only in this
+package reaches a project's CSS only through that registration. `packages/frontend/src/styles.test.ts`
+builds a fixture and turns red when it breaks or drifts. `react` stays an optional peer, so the project
+keeps the single React instance it declares, and the package owns `tailwindcss`'s exact version (§4.2).
+A project's own `src/styles.css` imports the package entry first and keeps its `@theme` mapping,
+palettes and base layer local.
+
+### 5.13 `@facilis.dev/vite`
+
+The **Vite preset**: one import in a project's `vite.config.ts` instead of the four decisions
+every example repeated (D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface).
+It owns `@vitejs/plugin-react`, `@tailwindcss/vite` and `tailwindcss` at the repository's exact
+pins; `vite` stays a peer, and the project declares it.
+
+Exports:
+
+- Root: `facilis(options?)` — the full-stack config. It composes `tailwindcss()`, the
+  framework's `facilis()` (§5.6, which mounts Nitro) and `react()`, and returns the framework
+  defaults: `cacheDir: ".vite-cache"` (§4.2 — the VM never mirrors `node_modules`, so the
+  optimizer cache must live at the project root), the `~` project-root alias, port 3000 with
+  `strictPort`, and the dev vhost allowlist (DEV.md §4).
+- `./static`: `staticApp(options?)` — the static-template config: `tailwindcss()`, `react()` and
+  the same defaults, without the Nitro mount. The project passes its build-time `prerender()`
+  pass through `plugins` (D-202), because that allowlist is the project's declared surface,
+  analyzed statically and edited by the IDE (`docs/FRONTEND.md` §11).
+- Both accept `config` (a partial Vite config merged over the defaults) and `plugins` (project
+  plugins composed after the preset's own), so a project keeps only its own overrides.
+
+A preset returns a plain config object, never a callback: the config file stays loadable by
+Node's native ESM loader (`vite --configLoader native`) with no transform step of its own. The
+package is a **build** dependency of a generated project — the example declares it in
+`devDependencies` and the IDE copies it into the generated manifest with the package's own
+exact released version (§4.2). The preset and `@facilis.dev/frontend` must agree on the
+`tailwindcss` version; the IDE build refuses to compile a template when they disagree (§4.2).
+
+### 5.14 `@facilis.dev/app`
+
+The **app shell**: the router a project imports instead of declaring `react-router-dom`
+(D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface). The root entry is a
+re-export, never a wrapper — the declarative surface the contract exposes, from the one copy the
+package owns.
+
+Exports:
+
+- Router, verbatim from `react-router-dom` v7 in declarative mode: `BrowserRouter`, `Routes`,
+  `Route`, `Navigate`, `Outlet`, `Link`, `NavLink`, `StaticRouter`, `useLocation`,
+  `useNavigate`, `useParams`, `useSearchParams` (plus `useHref`, `useMatch`,
+  `useResolvedPath`) and the `Location`/`NavigateFunction`/`NavigateOptions`/`Params`/
+  `Path`/`To` types. The data-router API (`createBrowserRouter`, `RouterProvider`) stays out:
+  the contract is one explicit route table in `app.tsx` (docs/FRONTEND.md §2), never a second
+  routing model.
+- `appBasePath(pathname?)`: `"/preview/<port>"` inside the IDE preview, `""` elsewhere, derived
+  from the pathname with a numeric port only — the rule the dev shim applies too (D-237). The
+  router's `basename` and the project's fetch wrapper read the same value.
+
+`react` and `react-dom` are optional peers (`^18 || ^19`): a Facilis package never pulls a
+React runtime into a project, and the project keeps the single instance it declares.
+`react-router-dom` is an exact pinned dependency of this package, so the install tree carries one
+router; a router major is a breaking change of `@facilis.dev/app` — for a 0.x package, a minor
+bump — never a patch. The analyzer classifies the specifier as the router wherever it classifies
+`react-router-dom` (`packages/analyze/src/router-specifiers.ts`), so route-table, screen and
+render-guard facts are identical through either entry point, and a project that still imports the
+bare package keeps working.
 
 ## 6. The `/__facilis/manifest` Endpoint
 
@@ -2911,7 +3088,7 @@ reported by the analyzer as `route-direct-db` (warning, "not recommended").
 
 ```typescript
 // documents.ts (your schema)
-import { pgTable, pgPolicy, uuid, text, sql } from "drizzle-orm/pg-core"
+import { pgTable, pgPolicy, uuid, text, sql } from "@facilis.dev/db/pg-core"
 import { tenantColumn } from "@facilis.dev/db"
 
 export const documents = pgTable("documents", {
@@ -4104,7 +4281,7 @@ export default defineConfig({
 
 ```typescript
 // server/routes/api/todos/index.post.ts
-import { z } from "zod"
+import { z } from "@facilis.dev/core/zod"
 import { defineAuthorizedHandler } from "@facilis.dev/core"
 import { todos } from "~/db/schema"
 
@@ -4198,16 +4375,13 @@ leaves the account pending and logs the delivery failure.
 ### `vite.config.ts`
 
 ```typescript
-import { defineConfig } from "vite"
-import { facilis } from "@facilis.dev/nitro/vite"
-import react from "@vitejs/plugin-react"
+import { facilis } from "@facilis.dev/vite"
 
-export default defineConfig({
-  plugins: [facilis(), react()],
-})
+export default facilis()
 ```
 
-`facilis()` mounts Nitro and reads the project's Nitro options from the optional `nitro` section
+The project names one plugin (§5.13): `facilis()` from `@facilis.dev/vite` composes the
+Tailwind v4 layer, the framework's Nitro mount and React. It mounts Nitro and reads the project's Nitro options from the optional `nitro` section
 of `facilis.config.ts` (Appendix B). The framework supplies `serverDir: "./server"` and
 `experimental.openAPI: true`; a project overrides only what it changes. There is no
 `nitro.config.ts`.

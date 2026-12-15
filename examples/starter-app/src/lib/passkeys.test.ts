@@ -4,7 +4,7 @@ import type {
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
   RegistrationResponseJSON,
-} from "@simplewebauthn/browser";
+} from "@facilis.dev/auth/browser";
 import en from "../../locales/en.json";
 
 /**
@@ -18,7 +18,7 @@ const webauthn = vi.hoisted(() => ({
   startAuthentication: vi.fn(),
 }));
 
-vi.mock("@simplewebauthn/browser", () => webauthn);
+vi.mock("@facilis.dev/auth/browser", () => webauthn);
 
 import {
   deletePasskey,

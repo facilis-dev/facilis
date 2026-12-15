@@ -1,6 +1,4 @@
-import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
-import { Check } from "lucide-react";
-import { cn } from "../../lib/utils.ts";
+import { BaseCheckbox as CheckboxPrimitive, Check, cn } from "@facilis.dev/frontend";
 
 function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
   return (

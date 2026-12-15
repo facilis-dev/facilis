@@ -4,7 +4,11 @@ How a Facilis project's client is organised. This is the **generated app's** fro
 thing a developer builds in the IDE), not the IDE itself. The UI layer is template v2 (D-090):
 Tailwind CSS v4 + Base UI, with shadcn-style primitives copied into the project and owned by it.
 The v1 `@facilis.dev/ui` kit was removed (D-096); projects created before D-090 are not
-supported. The stack builds on
+supported. The stack's third-party dependencies are not the project's:
+`@facilis.dev/frontend` owns Base UI, the utility libraries, the icons and toast primitives and the
+Tailwind version, `@facilis.dev/app` owns the router, and the project's `package.json` declares only
+the framework surface (D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface).
+The stack builds on
 the date logic (`@facilis.dev/time`, D-056) and the i18n runtime (`@facilis.dev/core/i18n`, plus the
 optional `@facilis.dev/i18n-db/client`, D-057).
 
@@ -37,9 +41,8 @@ src/
 │   ├── session.tsx       session provider/hooks + guards
 │   ├── theme.ts          data-theme persistence + hook
 │   ├── i18n.tsx          catalogue boot + locale state + hook
-│   ├── dates.ts          project-level date formatting on top of @facilis.dev/time
-│   └── utils.ts          cn() — clsx + tailwind-merge
-├── styles.css            Tailwind entry: @import "tailwindcss" + @theme + theme blocks
+│   └── dates.ts          project-level date formatting on top of @facilis.dev/time
+├── styles.css            @import "@facilis.dev/frontend/styles.css" + @theme + theme blocks
 └── styles/               optional app-specific layout CSS
 
 ```
@@ -56,16 +59,21 @@ Rules:
   is no separate component package to promote to: customise by editing the file, and build
   app-specific pieces beside it.
 - **Tailwind utilities are the styling API**, with `cn()` for conditional classes and `cva` for
-  variant surfaces (as in `button.tsx`). A component that needs more than that gets a small
-  local wrapper or a `styles.css` rule; there is no second utility layer.
+  variant surfaces (as in `button.tsx`); both come from `@facilis.dev/frontend`, which also carries
+  the primitives (`BaseButton`…), the icons and the toast hooks. A component that needs more than
+  that gets a small local wrapper or a `styles.css` rule; there is no second utility layer.
 - **lib** is framework-free where possible: pure helpers take their inputs (locale, dates,
   storage values) so they are unit-testable without a DOM.
 - Named exports only; kebab-case files; React components PascalCase; files ≤ 300 lines.
 
 ## 2. Routing
 
-`react-router-dom` v7 in declarative mode. The route table lives in `app.tsx`; no
-file-based magic, so the generated code is explicit and the AI can edit one obvious place.
+The router surface comes from `@facilis.dev/app` — a re-export of `react-router-dom` v7 in
+declarative mode, owned by the framework so the project declares no router of its own
+(D-20261213). Same functions, same components, one copy: `BrowserRouter`, `Routes`, `Route`,
+`Navigate`, `Outlet`, `Link`, `NavLink` and the `useLocation`/`useNavigate`/`useParams`/
+`useSearchParams` hooks. The route table lives in `app.tsx`; no file-based magic, so the
+generated code is explicit and the AI can edit one obvious place.
 
 ```tsx
 <Routes>
@@ -82,12 +90,15 @@ file-based magic, so the generated code is explicit and the AI can edit one obvi
 **Preview base path.** In the IDE the app is served under `/preview/<port>/`; standalone it
 is at `/`. `main.tsx` mounts `<BrowserRouter basename={appBasePath()}>`, and `lib/api.ts`
 uses the same prefix for fetches, so links, reloads and API calls work both in the IDE
-preview and in a normal deploy:
+preview and in a normal deploy. One implementation, exported by the app shell:
 
 ```ts
-// lib/api.ts
+// @facilis.dev/app
 export function appBasePath(pathname?: string): string; // "/preview/3000" or ""
 ```
+
+Only a numeric port is a mounting prefix — `/preview/abc` is a project route — which is the
+rule the dev shim applies to raw call sites as well (D-237).
 
 The dev server also repairs raw call sites: `@facilis.dev/nitro` injects a serve-only shim that
 prefixes same-origin root-relative `fetch`, XHR and `EventSource` URLs with the same rule
@@ -161,8 +172,13 @@ export function resolveTheme(stored: string | null, prefersDark: boolean): Theme
 
 - `localStorage["facilis.theme"]`; `document.documentElement.dataset.theme = theme`.
 - No component knows the values; adding a project theme means another `[data-theme] block`
-  in `styles.css`, not component edits. `@custom-variant dark (&:is([data-theme="dark"] *))`
-  is what makes the `dark:` utilities follow the attribute.
+  in `styles.css`, not component edits. The `@custom-variant dark (&:is([data-theme="dark"] *))`
+  that makes the `dark:` utilities follow the attribute now lives in the package stylesheet, next
+  to the Tailwind import and the Geist fonts; `src/styles.css` starts with
+  `@import "@facilis.dev/frontend/styles.css"` and keeps its own `@theme` mapping and palettes.
+- The package's own utilities (the `toast-surface` role tokens the copied `Toaster` applies)
+  reach the build through that stylesheet's `@source "./dist"`: Tailwind v4 does not scan
+  `node_modules`, so a project file does not redeclare them.
 - Rebranding is editing the variables (direction A's greens, radii and densities are already
   there); deeper changes are Tailwind classes or a copied component.
 - The visual system behind those variables — token set, type scale, motion recipes, page
@@ -290,3 +306,32 @@ stamp is stale and the route falls back to the shell, so edited code never hydra
 old markup. Full-stack public data is fetched from the project's built server booted in dev
 mode (the build-time pass is not a deployment; D-068's production PGlite guard is unchanged),
 with no session and no system identity.
+
+## 12. `vite.config.ts` — the Vite preset
+
+`vite.config.ts` names **one** plugin. A full-stack project uses `facilis()` from
+`@facilis.dev/vite`; a static template uses `staticApp()` from `@facilis.dev/vite/static` and
+passes its `prerender()` declaration (§11) through `plugins`:
+
+```ts
+// full-stack: Nitro, Tailwind and React in one plugin
+import { facilis } from "@facilis.dev/vite";
+
+export default facilis();
+
+// static: the same defaults without the Nitro mount, plus the prerender allowlist
+import { prerender } from "@facilis.dev/nitro/prerender";
+import { staticApp } from "@facilis.dev/vite/static";
+
+export default staticApp({
+  plugins: [prerender({ routes: ["/", "/about"], origin: "https://example.com" })],
+});
+```
+
+The preset supplies the framework defaults a project would otherwise repeat: `cacheDir:
+".vite-cache"` (the optimizer cache must live at the project root — the VM never mirrors
+`node_modules`), the `~` project-root alias, port 3000 with `strictPort`, and the dev vhost
+allowlist. A project overrides only what it changes, through `config`; its own plugins go in
+`plugins`. It never declares `@vitejs/plugin-react`, `@tailwindcss/vite` or `tailwindcss`
+itself (D-20261213): the preset owns them, which is what keeps a generated project to one React
+transform instance.

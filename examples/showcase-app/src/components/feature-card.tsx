@@ -6,7 +6,7 @@ import {
   ShieldCheck,
   Sparkles,
   type LucideIcon,
-} from "lucide-react";
+} from "@facilis.dev/frontend";
 import type { Feature, IconName } from "../lib/content.ts";
 import { t } from "../lib/i18n.tsx";
 import { Card, CardDescription, CardTitle } from "./ui/card.tsx";

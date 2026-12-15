@@ -1,6 +1,5 @@
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva, type VariantProps, cn } from "@facilis.dev/frontend";
 import type { ComponentProps } from "react";
-import { cn } from "../../lib/utils.ts";
 
 const alertVariants = cva("flex w-full items-center gap-3 rounded-lg border px-4 py-3 text-sm", {
   variants: {

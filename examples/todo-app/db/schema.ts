@@ -1,4 +1,4 @@
-import { boolean, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, pgTable, text, timestamp, uuid } from "@facilis.dev/db/pg-core";
 import {
   facilisFiles,
   facilisJobs,

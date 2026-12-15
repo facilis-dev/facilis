@@ -1,6 +1,5 @@
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva, type VariantProps, cn } from "@facilis.dev/frontend";
 import type { ComponentProps } from "react";
-import { cn } from "../../lib/utils.ts";
 
 const badgeVariants = cva(
   "inline-flex h-5 w-fit shrink-0 items-center gap-1 rounded-full border border-transparent px-2 text-xs font-medium whitespace-nowrap",
