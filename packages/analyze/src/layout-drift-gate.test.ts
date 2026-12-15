@@ -35,6 +35,13 @@ function repositoryRoot(): string {
 
 const REPO_ROOT = repositoryRoot();
 
+/**
+ * The relocation probes re-analyze the whole todo-app once per probe, so this one test does
+ * four times the work of a single gate and crossed the package's 60 s ceiling on a CI runner
+ * (measured 46 s locally, cold). It carries its own budget instead of widening everyone's.
+ */
+const RELOCATION_PROBES_TIMEOUT_MS = 180_000;
+
 function driftOf(files: ReadonlyMap<string, string>): Diagnostic[] {
   return analyzeProject({ files, parser: PARSER }).diagnostics.filter((entry) =>
     DRIFT_CODES.includes(entry.code),
@@ -123,7 +130,7 @@ describe("layout-drift gate (D-20261213)", () => {
       expect(hit?.severity, probe.name).toBe("error");
       expect(hit?.message, probe.name).toContain(probe.expected);
     }
-  });
+  }, RELOCATION_PROBES_TIMEOUT_MS);
 
   it("fails loudly on the surfaces the todo-app does not use", () => {
     const locales = driftOf(
