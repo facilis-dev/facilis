@@ -5,6 +5,7 @@
 // time (Vite import.meta.glob), so the showcase the IDE scaffolds and the example app
 // cannot drift; this module adds only its manifest and the static wrappers.
 
+import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
 import type { ProjectTemplate } from "../vv/project-manifest";
 import { exampleSources } from "./example-sources";
 import { staticPackageJson, SHOWCASE_README, STATIC_TSCONFIG_INCLUDE } from "./static-files";
@@ -22,11 +23,14 @@ const EXAMPLE_DIR = "examples/showcase-app/";
 /** The example's dotfiles, keyed by their path in the project. */
 const DOTFILES: Readonly<Record<string, string>> = { ".gitignore": gitignoreSource };
 
+// One pattern per layout tree it has (D-20261213); the static example has no server or schema
+// tree, so only the client and the locale folder apply. Vite requires literal glob patterns, so
+// template-coverage.test.ts proves the coverage file by file against the layout contract.
 const rawSources = import.meta.glob<string>(
   [
     "../../../examples/showcase-app/src/**/*.{ts,tsx,css}",
     "!../../../examples/showcase-app/src/**/*.test.*",
-    "../../../examples/showcase-app/locales/*.json",
+    "../../../examples/showcase-app/locales/**/*.json",
     "../../../examples/showcase-app/index.html",
     "../../../examples/showcase-app/DESIGN.md",
     "../../../examples/showcase-app/vite.config.ts",
@@ -49,7 +53,7 @@ export function createShowcaseTemplate(): ProjectTemplate {
   const manifest: FacilisManifest = {
     id: "facilis-showcase",
     name: "Facilis showcase",
-    entry: "src/app.tsx",
+    entry: PROJECT_LAYOUT.client.appFile,
     hmr: true,
     reload: false,
     install: "npm install",

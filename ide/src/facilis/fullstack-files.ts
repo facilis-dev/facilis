@@ -10,6 +10,7 @@
 // Everything else the project contains comes from examples/todo-app (example-template.ts);
 // this file only writes what cannot: the npm wrapper package.json and the standalone README.
 
+import { PROJECT_LAYOUT, directoryName } from "@facilis.dev/analyze/layout";
 import { frameworkPackageMinimums, tailwindVersion } from "@/deploy/current";
 import { examplePackageJson } from "./example-template";
 import { localPackageSpec, localPackagesEnabled } from "./local-packages";
@@ -23,11 +24,11 @@ type ExamplePackage = {
 
 /** Paths the full-stack project typechecks: the client, the server, the schema and its configs. */
 export const FULLSTACK_TSCONFIG_INCLUDE = [
-  "src",
-  "server",
-  "db",
-  "vite.config.ts",
-  "facilis.config.ts",
+  directoryName(PROJECT_LAYOUT.client.tree),
+  directoryName(PROJECT_LAYOUT.server.root),
+  directoryName(PROJECT_LAYOUT.schema.tree),
+  PROJECT_LAYOUT.config.vite,
+  PROJECT_LAYOUT.config.file,
 ] as const;
 
 export const FULLSTACK_README = `# facilis-app

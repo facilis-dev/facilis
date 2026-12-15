@@ -136,7 +136,11 @@ export const second = pgTable("same", { id: uuid("id") });
     const snapshot = await readReleaseSnapshot(
       schemaSourcePaths(Object.keys(files)),
       async (file) => files[file] ?? null,
-      async (sources) => ({ ok: true, analysis: analyzeProject({ files: sources, parser }) }),
+      async (sources) => ({
+        ok: true,
+        analysis: analyzeProject({ files: sources, parser }),
+        layoutHints: [],
+      }),
     );
     // Sorted by name: the snapshot is compared ref-to-ref, order must not depend on source order.
     expect(snapshot?.tables.map((entry) => entry.name)).toEqual(["todo_files", "todos"]);

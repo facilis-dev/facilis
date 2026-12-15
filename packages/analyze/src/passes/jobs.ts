@@ -9,6 +9,7 @@
 
 import { callArguments, identifierName, unwrapExpression, type AstNode } from "../ast/node.ts";
 import { warning } from "../diagnostics.ts";
+import { PROJECT_LAYOUT } from "../layout.ts";
 import type { ModuleGraph, ProjectFile } from "../module-graph.ts";
 import type { StaticContext } from "../static-eval.ts";
 import type { Diagnostic, UnknownFact } from "../types.ts";
@@ -23,7 +24,7 @@ import {
 } from "./static-read.ts";
 
 const CORE_SPECIFIER = "@facilis.dev/core";
-const JOBS_DIR = "server/jobs/";
+const JOBS_DIR = PROJECT_LAYOUT.jobs.dir;
 const STATIC_CODE = "job-definition-static";
 
 export interface JobResult {

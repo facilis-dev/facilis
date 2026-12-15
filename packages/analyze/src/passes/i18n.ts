@@ -8,10 +8,11 @@
 import { warning } from "../diagnostics.ts";
 import { DEFAULT_LOCALE, localeParityGaps } from "../locale-parity.ts";
 import type { ModuleGraph } from "../module-graph.ts";
+import { PROJECT_LAYOUT } from "../layout.ts";
 import type { Diagnostic, LocaleCatalogs } from "../types.ts";
 import { isRecord, projectPath, relativePath, sortDiagnostics } from "./static-read.ts";
 
-const LOCALES_DIR = "locales/";
+const LOCALES_DIR = PROJECT_LAYOUT.locales.dir;
 const JSON_EXTENSION = ".json";
 
 /** Stable analyzer code for a key missing on one side of the parity contract (D-218). */

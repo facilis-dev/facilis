@@ -14,7 +14,7 @@
 // and analyses are serialized so a late result can never land on a newer snapshot.
 
 import type { IdeController } from "@/vv/controller";
-import { analysisSizeError, selectAnalysisFiles } from "./analyze-files";
+import { analysisSizeError, selectAnalysisFiles, unanalyzedFolders } from "./analyze-files";
 import {
   isErrorMessage,
   isReadyMessage,
@@ -23,7 +23,7 @@ import {
   type AnalyzeRequest,
 } from "./analyze-protocol";
 import { frameworkProjectFiles } from "./framework-sources";
-import type { ProjectAnalysisResult } from "./project-analysis";
+import type { ProjectAnalysisResult, ProjectSourceResult } from "./project-analysis";
 
 /** The wasm module is ~1.5 MB; a cold load on a slow link is the slowest healthy path. */
 const READY_TIMEOUT_MS = 30_000;
@@ -33,10 +33,6 @@ const ANALYSIS_TIMEOUT_MS = 30_000;
 let worker: Worker | null = null;
 let ready: Promise<Worker> | null = null;
 let queue: Promise<unknown> = Promise.resolve();
-
-export type ProjectSourceResult =
-  | { readonly ok: true; readonly files: ReadonlyMap<string, string> }
-  | { readonly ok: false; readonly error: string };
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -125,7 +121,8 @@ function requestAnalysis(
       const message = event.data;
       if (isResultMessage(message)) {
         cleanup();
-        resolve({ ok: true, analysis: message.analysis });
+        // No VFS root here: the caller that rooted the read attaches the hints.
+        resolve({ ok: true, analysis: message.analysis, layoutHints: [] });
         return;
       }
       if (isErrorMessage(message)) {
@@ -215,7 +212,7 @@ async function readSelectedSources(
     if (sizeError !== null) return { ok: false, error: sizeError };
     files.set(path, source);
   }
-  return { ok: true, files };
+  return { ok: true, files, hints: unanalyzedFolders(snapshotFiles, root) };
 }
 
 /**
@@ -280,7 +277,10 @@ export async function loadProjectAnalysis(
   try {
     const sources = await loadProjectSources(controller);
     if (!sources.ok) return sources;
-    return await analyzeProjectFiles(sources.files);
+    const result = await analyzeProjectFiles(sources.files);
+    // The selection, not the analyzer, is what can hide a moved tree (#346): a withheld file
+    // never reached the analyzer, so only this path can explain it.
+    return result.ok ? { ...result, layoutHints: sources.hints } : result;
   } catch (error) {
     return { ok: false, error: messageOf(error) };
   }

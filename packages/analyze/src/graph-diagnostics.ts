@@ -7,6 +7,7 @@
 
 import type { GraphNode, HttpMethod, ProjectGraph, RouteFact, TableFact } from "./types.ts";
 import { routeId, tableId } from "./graph-ids.ts";
+import { PROJECT_LAYOUT } from "./layout.ts";
 
 /** Every stable diagnostic code the graph can emit. Never rename: the IDE maps them to i18n. */
 export const GRAPH_DIAGNOSTIC_CODES = [
@@ -118,9 +119,12 @@ function domainGroups(graph: ProjectGraph): ReadonlyMap<string, string> {
   const groupOf = new Map<string, string>();
   for (const node of graph.nodes) {
     if (node.kind === "page") {
-      groupOf.set(node.id, segmentUnder(node.sourceFile, "src/pages/") ?? CORE_DOMAIN);
+      groupOf.set(
+        node.id,
+        segmentUnder(node.sourceFile, PROJECT_LAYOUT.client.pages) ?? CORE_DOMAIN,
+      );
     } else if (node.kind === "route") {
-      const fromFile = segmentUnder(node.sourceFile, "server/routes/");
+      const fromFile = segmentUnder(node.sourceFile, PROJECT_LAYOUT.routes.dirs[0]);
       const fromPath = node.data.kind === "route" ? firstPathSegment(node.data.path) : null;
       groupOf.set(node.id, fromFile ?? fromPath ?? CORE_DOMAIN);
     }

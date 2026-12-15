@@ -61,6 +61,8 @@ export const projectGraphEn = {
   "projectGraph.pathParam": "Path parameter {name}",
   "projectGraph.layoutInvalid":
     "The saved layout could not be read, so the automatic layout is shown.",
+  "projectGraph.layoutHint":
+    "Not analyzed: {folders} is outside the project layout (db/, server/, src/, locales/), so its files produce no facts.",
   "projectGraph.diagnostics": "Diagnostics",
   "projectGraph.diagnosticErrors": "{count} errors",
   "projectGraph.diagnosticWarnings": "{count} warnings",

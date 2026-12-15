@@ -11,6 +11,7 @@ import { existsSync } from "node:fs";
 import { analyzeProject, CONVENTIONAL_TRANSPORT } from "@facilis.dev/analyze";
 import type { Analysis, Diagnostic, RouteFact } from "@facilis.dev/analyze";
 import { loadProjectFiles } from "@facilis.dev/analyze/fs";
+import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
 import type { ManifestWarning } from "@facilis.dev/core";
 
 import { createRolldownParser } from "./rolldown-parser.ts";
@@ -23,7 +24,7 @@ import type {
 } from "./types.ts";
 
 /** The directories the analyzer treats as the route table (its DSL layout). */
-const ROUTE_DIRS = ["server/routes/", "server/api/"];
+const ROUTE_DIRS = PROJECT_LAYOUT.routes.dirs;
 
 /**
  * Core's RouteMeta.HttpMethod is the manifest contract. The analyzer also knows

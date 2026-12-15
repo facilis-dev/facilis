@@ -17,6 +17,7 @@ import {
 } from "../ast/node.ts";
 import { walk } from "../ast/walk.ts";
 import { warning } from "../diagnostics.ts";
+import { PROJECT_LAYOUT } from "../layout.ts";
 import type { ModuleGraph, ProjectFile } from "../module-graph.ts";
 import type { StaticContext } from "../static-eval.ts";
 import type {
@@ -151,8 +152,8 @@ function requestMethod(
 }
 
 function pageKind(relative: string): PageKind {
-  if (relative.startsWith("src/pages/")) return "page";
-  if (relative.startsWith("src/components/")) return "component";
+  if (relative.startsWith(PROJECT_LAYOUT.client.pages)) return "page";
+  if (relative.startsWith(PROJECT_LAYOUT.client.components)) return "component";
   if (relative.startsWith("src/lib/")) return "lib";
   return "other";
 }

@@ -112,7 +112,7 @@ export const GENERATED_MANIFEST_ENTRIES: readonly DependencyException[] = [
   },
 ];
 
-/** An entry to check, and where it was found ("dependencies", "src/app.tsx"). */
+/** An entry to check, and where it was found ("dependencies", or a source file path). */
 export interface SurfaceEntry {
   readonly name: string;
   readonly where: string;

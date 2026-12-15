@@ -1,12 +1,10 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node"],
-    "rootDir": ".",
-    "outDir": "dist",
-    "declaration": true,
-    "declarationMap": false,
-    "sourceMap": false
+    "types": ["node"]
   },
-  "include": ["src/**/*.ts", "test-fixtures/load.ts", "test-fixtures/graph.ts"]
+  // test-fixtures/project and test-fixtures/framework are analyzed as projects, not compiled:
+  // their imports resolve only inside the analyzer's fixture map, so they are not in the program.
+  "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": ["node_modules", "dist", "test-fixtures/project", "test-fixtures/framework"]
 }

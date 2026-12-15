@@ -12,12 +12,13 @@
  * pass only reads project `db/**` declarations.
  */
 
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { appsWithSurface } from "../test-fixtures/apps.ts";
 import { loadProjectFiles } from "./fs.ts";
 import { createModuleGraph } from "./module-graph.ts";
 import { createOxcParser } from "./node.ts";
@@ -37,20 +38,6 @@ function repositoryRoot(): string {
 }
 
 const REPO_ROOT = repositoryRoot();
-
-function hasSchema(directory: string): boolean {
-  return existsSync(join(directory, "db", "schema.ts"));
-}
-
-/** `examples/` holds one directory per app; `starter/` may be a template root itself. */
-function appsWithSchemas(directory: string): string[] {
-  if (!existsSync(directory)) return [];
-  if (hasSchema(directory)) return [directory];
-  return readdirSync(directory, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => join(directory, entry.name))
-    .filter(hasSchema);
-}
 
 interface SchemaScan {
   /** Tables the project declares itself (framework re-exports carry a node_modules source). */
@@ -108,11 +95,8 @@ const FIXTURE_SCHEMA =
   '\nexport const stray = pgTable("stray", { id: uuid("id").primaryKey() });\n';
 
 describe("D-211 schema class gate", () => {
-  it("passes on every schema shipped in examples/ and starter/", () => {
-    const apps = ["examples", "starter"].flatMap((group) =>
-      appsWithSchemas(join(REPO_ROOT, group)),
-    );
-    expect(apps.length, "no app with db/schema.ts under examples/ or starter/").toBeGreaterThan(0);
+  it("passes on every schema shipped in the examples", () => {
+    const apps = appsWithSurface(REPO_ROOT, "schema");
     const parser = createOxcParser();
     const scans = apps.map((app) => scanApp(app, relative(REPO_ROOT, app), parser));
     const projectTables = scans.reduce((total, scan) => total + scan.projectTables, 0);
@@ -124,10 +108,8 @@ describe("D-211 schema class gate", () => {
     ).toEqual([]);
   });
 
-  it("ships no class warning in examples/ and starter/", () => {
-    const apps = ["examples", "starter"].flatMap((group) =>
-      appsWithSchemas(join(REPO_ROOT, group)),
-    );
+  it("ships no class warning in the examples", () => {
+    const apps = appsWithSurface(REPO_ROOT, "schema");
     const parser = createOxcParser();
     const warnings = apps.flatMap((app) => scanApp(app, relative(REPO_ROOT, app), parser).warnings);
     expect(warnings, "schema class warnings:\n" + warnings.join("\n")).toEqual([]);

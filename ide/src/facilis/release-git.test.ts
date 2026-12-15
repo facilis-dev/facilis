@@ -15,6 +15,7 @@ const parser = createBrowserOxcParser();
 const analyze: SchemaAnalyzer = async (files) => ({
   ok: true,
   analysis: analyzeProject({ files, parser }),
+  layoutHints: [],
 });
 
 // The IDE's app tsconfig is a browser program with no Node types, so a literal

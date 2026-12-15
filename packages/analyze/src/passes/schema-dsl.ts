@@ -7,6 +7,7 @@ import {
   type AstNode,
 } from "../ast/node.ts";
 import { diagnostic } from "../diagnostics.ts";
+import { isSchemaDeclarationPath, isViewDeclarationPath, projectRelative } from "../layout.ts";
 import type { ModuleGraph, ProjectFile } from "../module-graph.ts";
 import { sourceRef } from "../source.ts";
 import type { Diagnostic, Severity, SourceRef, UnknownFact } from "../types.ts";
@@ -128,16 +129,17 @@ export function nodeRef(file: ProjectFile, node: AstNode | undefined): SourceRef
   return sourceRef(file.path, file.lines, typeof node?.start === "number" ? node.start : 0);
 }
 
-/** Schema DSL files live under the project's `db/` directory (root-aware). */
+/** Schema DSL files live under the project's `db/` directory (root-aware, #350). */
 export function isSchemaFile(graph: ModuleGraph, path: string): boolean {
-  const prefix = graph.root.length === 0 ? "db/" : graph.root + "/db/";
-  return path.startsWith(prefix);
+  return isSchemaDeclarationPath(projectRelative(graph.root, path));
 }
 
-/** View declarations live under `db/views/` (SPEC §11.2, D-157). */
+/**
+ * View declarations: `db/views.ts` and `db/views/**` at any depth (SPEC §11.2, D-157). The
+ * generated views module reads the same predicate, so analysis and boot cannot disagree (#350).
+ */
 export function isViewFile(graph: ModuleGraph, path: string): boolean {
-  const prefix = graph.root.length === 0 ? "db/views/" : graph.root + "/db/views/";
-  return path.startsWith(prefix);
+  return isViewDeclarationPath(projectRelative(graph.root, path));
 }
 
 export function schemaUnknown(reason: string, source: SourceRef): UnknownFact {

@@ -8,13 +8,14 @@
  */
 
 import { localeParityGaps } from "@facilis.dev/analyze";
+import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
 
 import { LOCALES_PATH, type EffectiveState } from "../overlay.ts";
 import { isScriptPath } from "../paths.ts";
 import type { ValidationError } from "../types.ts";
 
 function secondaryPath(locale: string): string {
-  return "locales/" + locale + ".json";
+  return PROJECT_LAYOUT.locales.dir + locale + ".json";
 }
 
 export function i18nWarnings(state: EffectiveState): ValidationError[] {

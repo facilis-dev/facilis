@@ -11,6 +11,7 @@
 
 import type { FsClient } from "isomorphic-git";
 import type { PrerenderEligibilityFact } from "@facilis.dev/analyze";
+import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
 import type { IdeController } from "@/vv/controller";
 import { analysisSizeError, selectAnalysisFiles } from "./analyze-files";
 import type { GitRef, ReleaseRouteFact, ReleaseSnapshot } from "./release-engine";
@@ -23,7 +24,7 @@ import {
   type SchemaAnalyzer,
 } from "./release-schema";
 
-const ROUTES_DIR = "server/routes/";
+const ROUTES_DIR = PROJECT_LAYOUT.routes.dirs[0];
 
 type GitModule = typeof import("isomorphic-git");
 

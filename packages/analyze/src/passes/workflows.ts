@@ -15,6 +15,7 @@ import {
   type AstNode,
 } from "../ast/node.ts";
 import { warning } from "../diagnostics.ts";
+import { PROJECT_LAYOUT } from "../layout.ts";
 import type { ModuleGraph, ProjectFile } from "../module-graph.ts";
 import { sourceRef, type SourceLines } from "../source.ts";
 import { evaluateStatic, type StaticContext } from "../static-eval.ts";
@@ -28,7 +29,7 @@ import {
 } from "./static-read.ts";
 
 const CORE_SPECIFIER = "@facilis.dev/core";
-const WORKFLOW_DIR = "server/workflows/";
+const WORKFLOW_DIR = PROJECT_LAYOUT.workflows.dir;
 const STATIC_CODE = "workflow-definition-static";
 
 export interface WorkflowResult {

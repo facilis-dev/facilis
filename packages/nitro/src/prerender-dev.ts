@@ -12,6 +12,7 @@
 
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
 import type { Connect, Plugin, ViteDevServer } from "vite";
 
 import { rewriteAnchorHrefs, rewriteDevAssets, routeOutputPath } from "./prerender-html.ts";
@@ -51,8 +52,12 @@ export function readPrerenderStamp(root: string): PrerenderStamp | null {
 
 /** True when no prerendered input changed since the build (stale HTML must not hydrate). */
 export function isPrerenderFresh(root: string, builtAt: number): boolean {
-  const roots = ["src", "locales"].map((dir) => resolve(root, dir));
-  const files = ["index.html", "vite.config.ts", "facilis.config.ts"].map((file) => resolve(root, file));
+  const roots = [PROJECT_LAYOUT.client.tree, PROJECT_LAYOUT.locales.dir].map((dir) =>
+    resolve(root, dir),
+  );
+  const files = ["index.html", PROJECT_LAYOUT.config.vite, PROJECT_LAYOUT.config.file].map((file) =>
+    resolve(root, file),
+  );
   const pending = [...roots];
   while (pending.length > 0) {
     const dir = pending.pop();

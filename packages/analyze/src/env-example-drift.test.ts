@@ -7,11 +7,13 @@
  * requirements gate beside it takes the same approach).
  */
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { defineConfig, renderEnvExample, type FacilisConfig } from "@facilis.dev/core";
+
+import { appsWithSurface } from "../test-fixtures/apps.ts";
 
 /** Walk up from this file so the gate does not depend on the process cwd. */
 function repositoryRoot(): string {
@@ -37,7 +39,8 @@ async function loadExampleConfig(name: string): Promise<FacilisConfig> {
 }
 
 describe(".env.example drift gate (D-224)", () => {
-  for (const name of ["starter-app", "todo-app"]) {
+  // The apps that ship a facilis.config.ts, from the registry (issue #352).
+  for (const name of appsWithSurface(REPO_ROOT, "config").map((app) => basename(app))) {
     it("matches renderEnvExample for examples/" + name, async () => {
       const committed = readFileSync(join(REPO_ROOT, "examples", name, ".env.example"), "utf8");
       const generated = renderEnvExample(defineConfig(await loadExampleConfig(name)));

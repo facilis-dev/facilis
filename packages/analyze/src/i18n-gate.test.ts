@@ -6,10 +6,11 @@
  */
 
 import { readdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { shippedAppDirectories } from "../test-fixtures/apps.ts";
 import { analyzeProject } from "./analyze.ts";
 import { loadProjectFiles } from "./fs.ts";
 import { createOxcParser } from "./node.ts";
@@ -40,13 +41,6 @@ const SHIPPED_EXAMPLES_TIMEOUT_MS = 180_000;
 
 function diagnosticsOf(files: Record<string, string>) {
   return analyzeProject({ files: new Map(Object.entries(files)), parser: PARSER }).diagnostics;
-}
-
-function shippedApps(): string[] {
-  return readdirSync(join(REPO_ROOT, "examples"), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => join(REPO_ROOT, "examples", entry.name))
-    .toSorted((left, right) => left.localeCompare(right));
 }
 
 describe("i18n gate (D-218)", () => {
@@ -92,7 +86,7 @@ describe("i18n gate (D-218)", () => {
   it(
     "reports the shipped examples' dynamic and parity warnings only",
     () => {
-      const apps = shippedApps();
+      const apps = shippedAppDirectories(REPO_ROOT);
       expect(apps.length, "no app under examples/").toBeGreaterThan(0);
       const counts: string[] = [];
       const findings: string[] = [];

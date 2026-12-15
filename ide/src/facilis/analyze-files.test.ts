@@ -6,6 +6,7 @@ import {
   isAnalysisPath,
   projectRelativePath,
   selectAnalysisFiles,
+  unanalyzedFolders,
 } from "./analyze-files";
 
 const ROOT = "/home/user/projects/facilis-app";
@@ -97,6 +98,57 @@ describe("selectAnalysisFiles", () => {
     if (result.ok) throw new Error("expected a size error");
     expect(result.error).toContain("too large");
     expect(result.error).toContain(String(ANALYSIS_MAX_FILES));
+  });
+});
+
+describe("unanalyzedFolders", () => {
+  it("names a moved tree with the files it withheld, in path order", () => {
+    expect(
+      unanalyzedFolders(
+        [
+          abs("database/schema.ts"),
+          abs("database/views/reports.ts"),
+          abs("i18n/en.json"),
+          abs("i18n/it.json"),
+          abs("src/pages/todos.tsx"),
+          abs("db/schema.ts"),
+          abs("server/routes/api/todos/index.get.ts"),
+          abs("locales/en.json"),
+        ],
+        ROOT,
+      ),
+    ).toEqual([
+      { folder: "database", files: 2 },
+      { folder: "i18n", files: 2 },
+    ]);
+  });
+
+  it("stays silent for artifacts, dependencies, assets and the IDE's own wrapper", () => {
+    expect(
+      unanalyzedFolders(
+        [
+          abs("scripts/check-pm.mjs"),
+          abs("public/sw.js"),
+          abs("vendor/facilis/index.ts"),
+          abs("dist/assets/index.js"),
+          abs("node_modules/react/index.js"),
+          abs(".github/workflows.json"),
+          abs(".vite-cache/deps/react.js"),
+          abs("README.md"),
+        ],
+        ROOT,
+      ),
+    ).toEqual([]);
+  });
+
+  it("does not hint at a folder holding only tests or only unreadable files", () => {
+    expect(
+      unanalyzedFolders([abs("database/schema.test.ts"), abs("database/notes.md")], ROOT),
+    ).toEqual([]);
+  });
+
+  it("ignores paths outside the root", () => {
+    expect(unanalyzedFolders(["/elsewhere/database/schema.ts"], ROOT)).toEqual([]);
   });
 });
 

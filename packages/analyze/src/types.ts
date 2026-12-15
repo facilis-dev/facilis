@@ -46,6 +46,12 @@ export interface LocaleCatalogs {
 export interface ConfigFacts {
   readonly parsed: boolean;
   readonly source: SourceRef | null;
+  /**
+   * Top-level sections the config actually declares ("i18n", "jobs", "workflows", ...).
+   * Absence of a section is a project that does not use the surface, and the layout-drift
+   * checks treat "does not use it" as silence rather than drift (D-20261213).
+   */
+  readonly declaredSections?: readonly string[];
   readonly permissions: readonly string[];
   readonly roles: Readonly<Record<string, readonly string[]>>;
   readonly defaultRole: string | null;
