@@ -1,3 +1,4 @@
+import type { ClientCapabilityKind } from "@facilis.dev/core/client-capabilities";
 import type { SourceRef, UnknownFact } from "./types.ts";
 
 /**
@@ -80,10 +81,57 @@ export interface SurfaceSummary {
   readonly unknown: number;
 }
 
+/**
+ * The closed v1 client capability set (D-20261206, SPEC §8.9), defined once in core.
+ *
+ * Imported from the DOM-free `@facilis.dev/core/client-capabilities` subpath so the
+ * browser-safe analyzer keeps DOM types out of its dependency graph.
+ */
+export { CLIENT_CAPABILITY_KINDS } from "@facilis.dev/core/client-capabilities";
+export type { ClientCapabilityKind } from "@facilis.dev/core/client-capabilities";
+
+/** One project-policy entry read from `facilis.config.ts` `client.capabilities`. */
+export interface ClientCapabilityDeclarationFact {
+  readonly kind: ClientCapabilityKind;
+  readonly reason: string;
+  readonly source: SourceRef;
+}
+
+/** One detected browser capability call site (prompting API use or permissions query). */
+export interface ClientCapabilityFact {
+  /** null only when the analyzer cannot resolve the kind (unknown class). */
+  readonly kind: ClientCapabilityKind | null;
+  readonly class: SurfaceClass;
+  /** The call-site reason when a DSL declaration resolved; null otherwise. */
+  readonly reason: string | null;
+  readonly source: SourceRef;
+}
+
+export type ClientCapabilityMismatchCode =
+  "undeclared-kind" | "reason-mismatch" | "unused-declaration";
+
+/** One cross-check finding between the call site and the project policy. */
+export interface ClientCapabilityMismatchFact {
+  readonly kind: ClientCapabilityKind;
+  readonly code: ClientCapabilityMismatchCode;
+  readonly source: SourceRef;
+  readonly policyReason?: string;
+  readonly callSiteReason?: string;
+}
+
+export interface ClientSurfaceFacts {
+  readonly summary: SurfaceSummary;
+  readonly declared: readonly ClientCapabilityDeclarationFact[];
+  readonly used: readonly ClientCapabilityFact[];
+  readonly mismatches: readonly ClientCapabilityMismatchFact[];
+  readonly unknown: readonly UnknownFact[];
+}
+
 export interface SecuritySurfaceFacts {
   readonly extensions: readonly ServerExtensionFact[];
   readonly forbiddenImports: readonly ForbiddenImportFact[];
   readonly dynamicCode: readonly DynamicCodeFact[];
   readonly unknown: readonly UnknownFact[];
   readonly summary: SurfaceSummary;
+  readonly client: ClientSurfaceFacts;
 }

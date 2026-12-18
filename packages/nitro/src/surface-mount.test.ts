@@ -71,6 +71,13 @@ function analysisWith(
       dynamicCode: [],
       unknown: [],
       summary: { standard: 0, declared: 0, undeclared: 0, unknown: 0 },
+      client: {
+        summary: { standard: 0, declared: 0, undeclared: 0, unknown: 0 },
+        declared: [],
+        used: [],
+        mismatches: [],
+        unknown: [],
+      },
     },
   });
 }
@@ -99,7 +106,11 @@ describe("enforceDeclaredSurface (D-226)", () => {
   it("drops an undeclared plugin and middleware but keeps a declared one", () => {
     const nitro = fakeNitro(
       [],
-      ["/project/server/plugins/ids.ts", "/project/server/plugins/evil.ts", "/framework/plugin.mjs"],
+      [
+        "/project/server/plugins/ids.ts",
+        "/project/server/plugins/evil.ts",
+        "/framework/plugin.mjs",
+      ],
       ["/project/server/middleware/auth.ts", "/project/server/middleware/evil.ts"],
     );
     const analysis = analysisWith(

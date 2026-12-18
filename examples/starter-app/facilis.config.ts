@@ -37,6 +37,16 @@ export default defineConfig({
       enforcement: "off",
     },
   },
+  // Browser capabilities (SPEC §8.9, D-20261206): declared here and at each call site with the
+  // same reason. A declaration is disclosure, never authorization; the browser prompt decides.
+  client: {
+    capabilities: [
+      {
+        kind: "clipboard-write",
+        reason: "Copy a recovery code or TOTP secret from the account settings",
+      },
+    ],
+  },
   // Operator logging (D-119): entries are JSON Lines files under <project>/.facilis/logs in
   // development and stdout in production; the sink itself is environment-owned.
   logging: {
