@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DEFAULT_JOBS_CONFIG, type ManifestWarning } from "@facilis.dev/core";
+import { DEFAULT_JOBS_CONFIG, type RuntimeWarning } from "@facilis.dev/core";
 import { createDb, type FacilisDb } from "@facilis.dev/db";
 
 import type { JobModule } from "./contracts.ts";
@@ -17,7 +17,7 @@ function validModule(name: string): JobModule {
   };
 }
 
-function codes(warnings: readonly ManifestWarning[]): string[] {
+function codes(warnings: readonly RuntimeWarning[]): string[] {
   return warnings.map((warning) => warning.code);
 }
 
@@ -34,7 +34,7 @@ describe("bootJobs", () => {
   });
 
   it("falls back to the in-memory store with jobs_table_missing when the table is absent", async () => {
-    const warnings: ManifestWarning[] = [];
+    const warnings: RuntimeWarning[] = [];
     const runtime = await bootJobs({
       db,
       jobsConfig: { ...DEFAULT_JOBS_CONFIG, persist: true },
@@ -54,7 +54,7 @@ describe("bootJobs", () => {
   });
 
   it("uses the in-memory store silently when persist is false", async () => {
-    const warnings: ManifestWarning[] = [];
+    const warnings: RuntimeWarning[] = [];
     const runtime = await bootJobs({
       db,
       jobsConfig: { ...DEFAULT_JOBS_CONFIG, persist: false },
@@ -73,7 +73,7 @@ describe("bootJobs", () => {
   });
 
   it("reports invalid and duplicate definitions but still boots", async () => {
-    const warnings: ManifestWarning[] = [];
+    const warnings: RuntimeWarning[] = [];
     const runtime = await bootJobs({
       db,
       jobsConfig: { ...DEFAULT_JOBS_CONFIG, persist: false },
@@ -96,7 +96,7 @@ describe("bootJobs", () => {
   });
 
   it("keeps an empty registry valid: no definitions is a normal project state", async () => {
-    const warnings: ManifestWarning[] = [];
+    const warnings: RuntimeWarning[] = [];
     const runtime = await bootJobs({
       db,
       jobsConfig: { ...DEFAULT_JOBS_CONFIG, persist: false },

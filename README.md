@@ -117,7 +117,7 @@ mounts serves `/api/*` and `/__facilis/*`, and PGlite boots inside the Nitro wor
 `admin`, and watch `/_openapi.json` carry `x-db-tables` for every route.
 
 ```bash
-# or verify the whole contract headlessly (auth, RLS, manifest, OpenAPI, guards):
+# or verify the whole contract headlessly (auth, RLS, OpenAPI, guards):
 cd examples/todo-app && ./scripts/verify-headless.sh
 ```
 
@@ -182,7 +182,7 @@ Still open: the eval corpus and browser matrix, the declared-AST half of the Ent
 
 1. **Vivari is the OS.** All filesystem I/O goes through the VFS. Never touch OPFS directly.
 2. **Vite is the runtime.** Nitro runs as a plugin. `vite dev` is the only dev command.
-3. **The endpoint is a projection.** `/__facilis/manifest` reflects the running project. It is never committed.
+3. **The analyzer is the projection.** Static project facts come from `@facilis.dev/analyze` over the project source; nothing is a committed manifest projection.
 4. **Security is structural.** `defineAuthorizedHandler` is the only way to write a route.
 5. **Roles are code.** Declared in `facilis.config.ts`, seeded by migrations, assigned at runtime.
 6. **Extend in the project.** Components live in `src/components` as copy-in source (D-090). No plugin registry, no manifest file.

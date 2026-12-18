@@ -50,7 +50,7 @@ export interface ResolvedLogSettings {
   readonly level: LogLevel | null;
 }
 
-/** Shaped like `ManifestWarning` so the bootstrap can forward it unchanged. */
+/** Shaped like `RuntimeWarning` so the bootstrap can forward it unchanged. */
 export interface LogSettingsWarning {
   readonly code: string;
   readonly message: string;

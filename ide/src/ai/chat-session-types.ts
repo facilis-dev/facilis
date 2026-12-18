@@ -33,8 +33,8 @@ export interface ChatHost {
   read(path: string): Promise<string>;
   /** The file open in the editor, with unsaved buffer content when it is available. */
   activeFile(): Promise<{ path: string; content: string } | null>;
-  /** Preview base URL used for /__facilis/manifest, or null when nothing runs. */
-  manifestBase(): string | null;
+  /** Preview base URL used for the post-write health revision, or null when nothing runs. */
+  previewBase(): string | null;
   /** Rule 1's parser: the analyzer worker (oxc); null when it cannot answer (fails closed). */
   syntaxChecker?(): SyntaxChecker | null;
   /** The running preview, when the IDE has one (D-111): the preview tools drive the app. */

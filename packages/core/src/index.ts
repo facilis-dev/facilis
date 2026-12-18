@@ -219,32 +219,20 @@ export {
 } from "./i18n.ts";
 export type { I18nParams, MissingTranslationHandler } from "./i18n.ts";
 
-export {
-  buildManifest,
-  isManifestSection,
-  MANIFEST_SECTIONS,
-  summarizeManifest,
-} from "./manifest.ts";
 export type {
   ApiHint,
   BlockCategory,
   BlockManifest,
-  BuildManifestInput,
   ColumnSnapshot,
-  FacilisManifest,
-  FacilisMetaResponse,
   ForeignKeySnapshot,
   HttpMethod,
   LocaleCatalogs,
-  ManifestFrameworkVersions,
-  ManifestSection,
-  ManifestSummary,
-  ManifestWarning,
+  RuntimeWarning,
   PolicySnapshot,
   RouteMeta,
   SchemaSnapshot,
   TableSnapshot,
-} from "./manifest.ts";
+} from "./project-types.ts";
 
 export { computeRevision } from "./revision.ts";
 export * from "./runtime-config/index.ts";

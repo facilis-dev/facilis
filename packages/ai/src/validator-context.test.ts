@@ -176,12 +176,13 @@ function makeConfig(edit: (config: string) => string): string {
 }
 
 describe("rule 7 block-import-valid", () => {
-  it("accepts an import of a registered block", () => {
+  it("rejects block imports while no block package ships (D-131)", () => {
     const content = `import { DataTable } from "@facilis.dev/blocks";
 
 export const table = DataTable;
 `;
-    expect(validate([create("src/table.ts", content)]).result.ok).toBe(true);
+    const { result } = validate([create("src/table.ts", content)]);
+    expect(rulesOf(result.errors)).toContain("block-import-valid");
   });
 
   it("rejects an import that matches no BlockManifest", () => {
@@ -195,7 +196,7 @@ export const block = Mystery;
 
   it("reads re-exported block paths too", () => {
     const good = `export { DataTable } from "@facilis.dev/blocks/DataTable";\n`;
-    expect(rulesOf(validate([create("src/table.ts", good)]).result.errors)).not.toContain(
+    expect(rulesOf(validate([create("src/table.ts", good)]).result.errors)).toContain(
       "block-import-valid",
     );
     const bad = `export { Mystery } from "@facilis.dev/blocks/Mystery";\n`;

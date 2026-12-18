@@ -9,7 +9,7 @@ import {
   ServiceAccountError,
   type ResolvedServiceAccounts,
 } from "@facilis.dev/auth";
-import type { FacilisConfig, ManifestWarning } from "@facilis.dev/core";
+import type { FacilisConfig, RuntimeWarning } from "@facilis.dev/core";
 import { projectRoot } from "#facilis/config";
 import dbViewModules from "#facilis/db-views";
 
@@ -27,7 +27,7 @@ import { readTextFile } from "./project-files.ts";
 export async function bootstrapDevelopmentDatabase(
   db: FacilisDb,
   projectConfig: FacilisConfig,
-  warnings: ManifestWarning[],
+  warnings: RuntimeWarning[],
   tenantId: string,
 ): Promise<void> {
   // Order mandated by the Lead: declared schema -> seed (roles/role_permissions) -> app role.
@@ -101,14 +101,14 @@ export async function bootstrapDevelopmentDatabase(
  * Runs for every driver, after the seed in dev and after the deploy step in production. The
  * read goes through the authentication definer surface
  * (D-20261212-authentication-reads-are-a-definer-surface-not-an-elevation), so it works before a
- * request has an identity and needs no policy scope. A failure is a manifest warning, never a
+ * request has an identity and needs no policy scope. A failure is a boot warning, never a
  * failed boot: without an account the elevation fails closed, so the app degrades to "no
  * escalation" instead of crashing.
  */
 export async function resolveBootServiceAccounts(
   db: FacilisDb,
   projectConfig: FacilisConfig,
-  warnings: ManifestWarning[],
+  warnings: RuntimeWarning[],
 ): Promise<ResolvedServiceAccounts | null> {
   try {
     // The definer surface answers before a request has an identity, so the boot read works on
@@ -134,7 +134,7 @@ export async function resolveBootServiceAccounts(
   }
 }
 
-function warning(code: string, message: string): ManifestWarning {
+function warning(code: string, message: string): RuntimeWarning {
   return { code, message };
 }
 

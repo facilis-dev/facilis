@@ -21,7 +21,7 @@ import {
 export interface FacilisDevHandle {
   applyPatch(input: {
     patches: readonly FilePatch[];
-    manifestBase?: string;
+    previewBase?: string;
   }): Promise<ApplyPatchResult>;
   /**
    * The runtime metrics seam (D-200) the graph runtime lens (#72) will drive: enable
@@ -44,7 +44,7 @@ export function installFacilisDevHandle(controller: IdeController): void {
         bridge: controller.bridge,
         root,
         patches: input.patches,
-        manifestBase: input.manifestBase,
+        previewBase: input.previewBase,
       });
     },
     runtimeMetrics: {

@@ -74,7 +74,7 @@ function harness(seed: ReadonlyMap<string, string> = new Map()): Harness {
   const host: ChatWritesHost = {
     root: () => "/projects/app",
     bridge: { request: async () => ({ ok: true }) },
-    manifestBase: () => null,
+    previewBase: () => null,
     files: () => [...sources.keys()],
     read: async (path) => sources.get(path) ?? "",
     syntaxChecker: () => ({ check: async () => [] }),

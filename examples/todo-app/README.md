@@ -45,8 +45,6 @@ an account without it stays pending.
 | `/` | Todo UI (register/login, add/toggle/delete todos, attach/download/remove files) |
 | `/_openapi.json` | OpenAPI spec with `x-permission`, `x-db-tables`, `x-db-columns` |
 | `/__facilis/openapi.json` | Nitro's own spec (internal, for comparison) |
-| `/__facilis/manifest` | Full manifest (`?format=summary`, `?sections=...`) |
-| `/__facilis/manifest/revision` | Cheap revision poll |
 | `/__facilis/health` | Dev liveness probe |
 | `/__facilis/probe` | Production liveness probe (minimal status) |
 

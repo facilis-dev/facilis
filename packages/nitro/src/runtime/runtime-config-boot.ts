@@ -4,7 +4,7 @@ import {
   resolveRuntimeConfig,
   type FacilisConfig,
   type FacilisRuntimeConfig,
-  type ManifestWarning,
+  type RuntimeWarning,
 } from "@facilis.dev/core";
 
 import { readProjectConfig } from "./project-config.ts";
@@ -18,14 +18,14 @@ import { readProjectConfig } from "./project-config.ts";
 export interface ProjectBootConfig {
   readonly config: FacilisConfig | null;
   readonly runtime: FacilisRuntimeConfig;
-  readonly warnings: readonly ManifestWarning[];
+  readonly warnings: readonly RuntimeWarning[];
 }
 
 let booted: ProjectBootConfig | undefined;
 
 export function bootProjectConfig(): ProjectBootConfig {
   if (booted !== undefined) return booted;
-  const warnings: ManifestWarning[] = [];
+  const warnings: RuntimeWarning[] = [];
   const config = readProjectConfig(warnings);
   // A config that failed to parse has no declarations: the environment cannot be validated
   // against a surface that does not exist, so the degraded boot keeps the documented defaults.

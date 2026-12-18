@@ -112,7 +112,7 @@ so the boundary is the registry, not a context window.
 ## 7. Tools
 
 The live registry is the PTC one ([`PTC.md`](./PTC.md)): `list_files`, `read_file`, `search`,
-`get_schema`, `get_routes`, `get_config`, `get_manifest`, `get_project_summary`, `validate`, the
+`get_schema`, `get_routes`, `get_config`, `get_project_summary`, `validate`, the
 preview family (D-111), the project-graph family (D-126), the git family (D-139), the host-side web
 family (`web_fetch`, `web_image`, `web_download`, deployment-gated, D-175), the validated source
 writes (`write_file`, `delete_file`, `write_files`, D-181/D-20261201) and the MCP client's

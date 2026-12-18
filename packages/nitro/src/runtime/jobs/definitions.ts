@@ -1,22 +1,22 @@
-import { isJobDefinition, type JobDefinition, type ManifestWarning } from "@facilis.dev/core";
+import { isJobDefinition, type JobDefinition, type RuntimeWarning } from "@facilis.dev/core";
 
 import type { JobModule } from "./contracts.ts";
 
-/** The project's job definitions plus the manifest warnings raised while indexing them. */
+/** The project's job definitions plus the boot warnings raised while indexing them. */
 export interface JobRegistry {
   readonly definitions: ReadonlyMap<string, JobDefinition<unknown, unknown>>;
-  readonly warnings: ManifestWarning[];
+  readonly warnings: RuntimeWarning[];
 }
 
 /**
  * Indexes the modules behind `#facilis/jobs` (docs/JOBS.md §5).
  *
- * An invalid or duplicate definition must never break boot: it becomes a manifest warning
+ * An invalid or duplicate definition must never break boot: it becomes a boot warning
  * and the module (or the later duplicate) is skipped.
  */
 export function buildJobRegistry(modules: readonly JobModule[]): JobRegistry {
   const definitions = new Map<string, JobDefinition<unknown, unknown>>();
-  const warnings: ManifestWarning[] = [];
+  const warnings: RuntimeWarning[] = [];
 
   for (const module of modules) {
     if (!isJobDefinition(module.definition)) {

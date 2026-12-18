@@ -1,6 +1,11 @@
+import type { RouteFact } from "@facilis.dev/analyze";
 import { describe, expect, it } from "vitest";
 import { exampleProjectFiles } from "./example-template";
-import { mergeRouteMetadata, parseManifestRoutes, routesFromFiles } from "./release-routes";
+import {
+  mergeRouteMetadata,
+  releaseRoutesFromAnalysis,
+  routesFromFiles,
+} from "./release-routes";
 
 const TEMPLATE_ROUTES = "server/routes/api/todos/index.get.ts";
 
@@ -60,11 +65,11 @@ describe("routesFromFiles", () => {
   });
 });
 
-describe("parseManifestRoutes", () => {
-  it("narrows the manifest route entries and skips malformed ones", () => {
-    const routes = parseManifestRoutes([
+describe("releaseRoutesFromAnalysis", () => {
+  it("maps analyzer route facts onto release route facts", () => {
+    const facts = [
       {
-        method: "get",
+        method: "GET",
         path: "/api/todos",
         sourceFile: TEMPLATE_ROUTES,
         permission: ["todos:read"],
@@ -72,10 +77,8 @@ describe("parseManifestRoutes", () => {
         dbColumns: ["todos.title"],
         rawSql: true,
       },
-      { method: "post" },
-      "nope",
-    ]);
-    expect(routes).toEqual([
+    ] as unknown as RouteFact[];
+    expect(releaseRoutesFromAnalysis(facts)).toEqual([
       {
         method: "GET",
         path: "/api/todos",
@@ -86,14 +89,13 @@ describe("parseManifestRoutes", () => {
         rawSql: true,
       },
     ]);
-    expect(parseManifestRoutes(undefined)).toEqual([]);
   });
 });
 
 describe("mergeRouteMetadata", () => {
-  it("fills the manifest metadata onto the file-derived routes and keeps manifest-only ones", () => {
+  it("fills the analyzer metadata onto the file-derived routes and keeps analyzer-only ones", () => {
     const derived = routesFromFiles([TEMPLATE_ROUTES]);
-    const metadata = parseManifestRoutes([
+    const metadata = [
       {
         method: "GET",
         path: "/api/todos",
@@ -103,7 +105,7 @@ describe("mergeRouteMetadata", () => {
         rawSql: true,
       },
       { method: "GET", path: "/api/health" },
-    ]);
+    ];
     const merged = mergeRouteMetadata(derived, metadata);
     expect(merged.map((route) => route.path)).toEqual(["/api/health", "/api/todos"]);
     const todos = merged.find((route) => route.path === "/api/todos");

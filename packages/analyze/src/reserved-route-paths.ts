@@ -29,7 +29,7 @@ export const RESERVED_ROUTE_PATHS: readonly ReservedRoutePath[] = [
   {
     path: "/__facilis",
     match: "prefix",
-    why: "the framework control plane (manifest, health, production probe, native OpenAPI document, dev-only schema/query/view consoles, telemetry ingestion), registered by @facilis.dev/nitro in every environment (D-116/D-203)",
+    why: "the framework control plane (health, production probe, native OpenAPI document, dev-only schema/query/view consoles, telemetry ingestion), registered by @facilis.dev/nitro in every environment (D-116/D-203)",
   },
   {
     path: "/_openapi.json",

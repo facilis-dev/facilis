@@ -145,8 +145,6 @@ export interface ProjectContextInput {
   analysis: Analysis;
   /** The pre-patch analysis, for inverse edits. Defaults to `analysis`. */
   before?: Analysis;
-  /** The `/__facilis/manifest` envelope's manifest: blocks and catalog fallback only. */
-  manifest?: unknown;
   /** Installed bare specifiers; derived from package.json when omitted. */
   packages?: readonly string[];
   aliases?: readonly ImportAlias[];
@@ -168,8 +166,9 @@ export interface ProjectContext {
   before: Analysis;
   config: ConfigFacts;
   schema: SchemaSummary;
-  /** Flattened default-locale catalogue (analyzer first, manifest fallback). */
+  /** Flattened default-locale catalogue from the analyzer facts. */
   locales: Readonly<Record<string, string>>;
+  /** Registered blocks; always empty while no block package ships (D-131). */
   blocks: readonly BlockFacts[];
   routes: readonly RouteFact[];
   packages: readonly string[];

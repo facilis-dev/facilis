@@ -86,7 +86,7 @@ const JOB_NAME_PATTERN = /^[a-z0-9][a-z0-9._-]*$/;
 
 /**
  * Declares a job. Authoring errors (bad name, missing schema) throw here, at module load,
- * so the definition registry reports them as a manifest warning instead of failing a run.
+ * so the definition registry reports them as a boot warning instead of failing a run.
  */
 export function defineJob<Input = unknown, Output = unknown>(
   definition: JobDefinition<Input, Output>,

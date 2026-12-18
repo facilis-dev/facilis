@@ -133,7 +133,7 @@ export interface WorkflowStepIdentity {
 
 /**
  * Declares a workflow. Authoring errors (bad name, missing schema, malformed step) throw
- * here, at module load, so the definition registry reports them as a manifest warning
+ * here, at module load, so the definition registry reports them as a boot warning
  * instead of failing a run (jobs behaviour, docs/WORKFLOWS.md §6).
  */
 export function defineWorkflow<Input = unknown, Output = unknown>(

@@ -94,14 +94,6 @@ export default defineAuthorizedHandler(
 /** Path aliases the Node analyzer gets, mirroring tsconfig's "~/*": ["./*"]. */
 const ANALYZER_ALIASES: readonly ImportAlias[] = [{ prefix: "~/", target: "" }];
 
-/** Registered blocks and a manifest-only catalog key (the fallback merge test reads it). */
-export function manifest(): unknown {
-  return {
-    blocks: [{ name: "DataTable" }, { name: "ResourceForm" }],
-    i18n: { defaultLocale: "en", catalogs: { en: { "manifest.only": "Manifest fallback" } } },
-  };
-}
-
 export const BASE_SOURCES: Readonly<Record<string, string>> = {
   "facilis.config.ts": CONFIG,
   "db/schema.ts": SCHEMA,
@@ -138,7 +130,6 @@ export interface ContextOptions {
   omit?: readonly string[];
   /** Pre-patch file list; defaults to the base source keys. */
   files?: readonly string[];
-  manifest?: unknown;
   syntax?: SyntaxCheck;
   packages?: readonly string[];
   aliases?: readonly ImportAlias[];
@@ -164,7 +155,6 @@ export function makeContext(
     files: options.files ?? [...baseMap.keys()],
     analysis,
     before,
-    manifest: options.manifest === undefined ? manifest() : options.manifest,
     sources,
     ...(options.packages === undefined ? {} : { packages: options.packages }),
     ...(options.aliases === undefined ? {} : { aliases: options.aliases }),

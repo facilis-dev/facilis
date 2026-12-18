@@ -118,7 +118,7 @@ export default defineJob({
   `job_invalid_input`; an invalid output fails the attempt (`job_invalid_output`).
 - Definitions live in `server/jobs/**/*.ts` (nested directories allowed; `.test.ts`
   ignored) and are loaded through the `#facilis/jobs` virtual module. An invalid or
-  duplicate definition becomes a `job_definition_invalid` manifest warning and is skipped;
+  duplicate definition becomes a `job_definition_invalid` boot warning and is skipped;
   it never breaks boot.
 - Every definition's required `dbTables` (tables and views; `[]` = no relation) is the
   declaration the runtime **enforces**: `runAsServiceAccount(db, { account: <jobs account>,
@@ -265,7 +265,7 @@ packages/nitro/src/runtime/jobs/
   db-store-prune.ts                 retention SQL over facilis_jobs/workflows/tasks
   row-mapping.ts                    facilis_jobs row <-> StoredJob mapping shared with db-store
   executor.ts                       runAsServiceAccount-backed JobExecutor
-  boot.ts                           registry + store choice + engine start, manifest warnings
+  boot.ts                           registry + store choice + engine start, boot warnings
   runtime.ts                        JobsApi adapter: enqueue validation + StoredJob -> ISO record
 packages/nitro/src/module.ts        registers #facilis/jobs (server/jobs/**/*.ts)
 packages/nitro/src/runtime/bootstrap.ts  starts the runtime, carries it in BootstrapState

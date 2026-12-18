@@ -19,7 +19,6 @@ function host(
       return options.docs?.[path] ?? "";
     },
     activeFile: async () => options.active ?? null,
-    manifestBase: () => null,
   };
   return contextHost;
 }
@@ -28,13 +27,11 @@ describe("buildChatContext", () => {
   it("includes AGENTS.md in the prompt and reports it", async () => {
     const result = await buildChatContext(
       host({ instructions: "Prefer tiny patches." }),
-      new AbortController().signal,
     );
     expect(result.system).toContain("## Project instructions (AGENTS.md)");
     expect(result.system).toContain("Prefer tiny patches.");
     expect(result.context.instructions).toBe(true);
     expect(result.context.files).toBe(4);
-    expect(result.context.manifestRevision).toBeNull();
   });
 
   it("prefers the unsaved editor buffer of AGENTS.md", async () => {
@@ -43,14 +40,13 @@ describe("buildChatContext", () => {
         instructions: "text from disk",
         active: { path: "AGENTS.md", content: "text from the buffer" },
       }),
-      new AbortController().signal,
     );
     expect(result.system).toContain("text from the buffer");
     expect(result.system).not.toContain("text from disk");
   });
 
   it("omits the section when the project has no AGENTS.md", async () => {
-    const result = await buildChatContext(host(), new AbortController().signal);
+    const result = await buildChatContext(host());
     expect(result.system).not.toContain("## Project instructions");
     expect(result.context.instructions).toBe(false);
   });
@@ -58,7 +54,6 @@ describe("buildChatContext", () => {
   it("injects the project DESIGN.md as project data (D-185)", async () => {
     const result = await buildChatContext(
       host({ design: "The canvas is bone." }),
-      new AbortController().signal,
     );
     expect(result.system).toContain("## Project design (DESIGN.md)");
     expect(result.system).toContain("The canvas is bone.");
@@ -71,14 +66,13 @@ describe("buildChatContext", () => {
         design: "text from disk",
         active: { path: "DESIGN.md", content: "text from the buffer" },
       }),
-      new AbortController().signal,
     );
     expect(result.system).toContain("text from the buffer");
     expect(result.system).not.toContain("text from disk");
   });
 
   it("omits the design section when the project has no DESIGN.md", async () => {
-    const result = await buildChatContext(host(), new AbortController().signal);
+    const result = await buildChatContext(host());
     expect(result.system).not.toContain("## Project design");
   });
 
@@ -91,7 +85,6 @@ describe("buildChatContext", () => {
           "docs/DECISIONS.md": "D-001: PGlite.",
         },
       }),
-      new AbortController().signal,
     );
     expect(result.system).toContain("## Project docs");
     expect(result.system).toContain("Nitro is a Vite plugin.");
@@ -100,7 +93,7 @@ describe("buildChatContext", () => {
   });
 
   it("omits the docs section when the project ships no docs/", async () => {
-    const result = await buildChatContext(host(), new AbortController().signal);
+    const result = await buildChatContext(host());
     expect(result.system).not.toContain("## Project docs");
   });
 });

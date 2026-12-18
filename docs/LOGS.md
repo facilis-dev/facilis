@@ -87,7 +87,7 @@ storage credentials: a project must not be able to redirect an operator's trail.
 | `FACILIS_LOG_LEVEL` | `debug`, `info`, `warn`, `error` | config value | Overrides `logging.level` |
 
 Invalid values fall back to the default above and surface as a `logging_env_invalid` warning in
-the manifest instead of breaking the boot.
+the boot log instead of breaking the boot.
 
 ## Redaction and caps
 
@@ -123,7 +123,7 @@ Failures are asymmetric by design:
   is not an audit trail.
 - **Access/error/app are best effort.** A broken file or stdout must never fail a request: those
   entries are dropped and the runtime reports the broken sink once on `console.error`. A broken
-  log directory is a manifest warning at boot, not a boot failure. Note that a broken
+  log directory is a boot warning, not a boot failure. Note that a broken
   best-effort-only sink means evidence is lost until an operator fixes it.
 
 ## Audit hash chain

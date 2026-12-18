@@ -1,4 +1,4 @@
-import type { ManifestWarning } from "@facilis.dev/core";
+import type { RuntimeWarning } from "@facilis.dev/core";
 
 /** HTTP methods a Facilis route file can declare (SPEC §7.3 RouteMeta.method). */
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -29,7 +29,7 @@ export interface RouteMetadata {
   unresolved: readonly MetadataField[];
   /** Project-relative path for editor jump-to (RouteMeta.sourceFile). */
   sourceFile?: string;
-  warnings: readonly ManifestWarning[];
+  warnings: readonly RuntimeWarning[];
 }
 
 /** Map keyed by OpenAPI path first, then lower-case method (OpenAPI's own casing). */
@@ -39,7 +39,7 @@ export interface ScanOptions {
   /** Absolute project root; the analyzer owns the project's DSL layout (D-092). */
   rootDir: string;
   /** Receives warnings that belong to no route (parse/config diagnostics). */
-  onWarning?: (warning: ManifestWarning) => void;
+  onWarning?: (warning: RuntimeWarning) => void;
 }
 
 /**

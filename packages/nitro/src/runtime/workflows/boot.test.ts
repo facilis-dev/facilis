@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_JOBS_CONFIG, defineWorkflow, DEFAULT_WORKFLOWS_CONFIG } from "@facilis.dev/core";
-import type { ManifestWarning, WorkflowDefinition } from "@facilis.dev/core";
+import type { RuntimeWarning, WorkflowDefinition } from "@facilis.dev/core";
 import { createDb } from "@facilis.dev/db";
 
 import type { JobsRuntime } from "../jobs/runtime.ts";
@@ -44,7 +44,7 @@ const JOBS_CONFIG = {
 describe("bootWorkflows", () => {
   it("disables workflows when persist is false", async () => {
     const { db } = await createWorkflowsTestContext();
-    const warnings: ManifestWarning[] = [];
+    const warnings: RuntimeWarning[] = [];
     const runtime = await bootWorkflows({
       db,
       tenantId: TENANT_ID,
@@ -60,7 +60,7 @@ describe("bootWorkflows", () => {
 
   it("disables workflows when the job queue is unavailable", async () => {
     const { db } = await createWorkflowsTestContext();
-    const warnings: ManifestWarning[] = [];
+    const warnings: RuntimeWarning[] = [];
     const runtime = await bootWorkflows({
       db,
       tenantId: TENANT_ID,
@@ -76,7 +76,7 @@ describe("bootWorkflows", () => {
 
   it("disables workflows when the tables are missing", async () => {
     const db = await createDb();
-    const warnings: ManifestWarning[] = [];
+    const warnings: RuntimeWarning[] = [];
     const runtime = await bootWorkflows({
       db,
       tenantId: TENANT_ID,
@@ -92,7 +92,7 @@ describe("bootWorkflows", () => {
 
   it("boots the runtime and pushes registry warnings into the manifest", async () => {
     const { db } = await createWorkflowsTestContext();
-    const warnings: ManifestWarning[] = [];
+    const warnings: RuntimeWarning[] = [];
     const runtime = await bootWorkflows({
       db,
       tenantId: TENANT_ID,

@@ -320,7 +320,7 @@ export async function runWriteChecks({ page, check, ARTIFACTS }) {
       const f = ${PREVIEW_FRAME};
       if (!f || !f.src) return "";
       const base = f.src.endsWith("/") ? f.src : f.src + "/";
-      return fetch(new URL("__facilis/manifest/revision", base).href)
+      return fetch(new URL("__facilis/health", base).href)
         .then((r) => r.json())
         .then((b) => (b && typeof b.revision === "string" ? b.revision : ""))
         .catch(() => "");
@@ -351,7 +351,7 @@ export async function runWriteChecks({ page, check, ARTIFACTS }) {
     );
     const batch = await page.evaluate(
       `window.__facilis.applyPatch({
-        manifestBase: ${JSON.stringify(previewFrame.src)},
+        previewBase: ${JSON.stringify(previewFrame.src)},
         patches: [
           { path: "src/patch-a.txt", action: "create", content: "patch-a" },
           { path: "src/patch-b.txt", action: "create", content: "patch-b" },

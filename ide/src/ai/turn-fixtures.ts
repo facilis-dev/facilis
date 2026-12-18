@@ -63,7 +63,6 @@ export function host(): PatchValidationHost {
   return {
     files: () => FILES,
     read,
-    manifestBase: () => null,
     syntaxChecker: () => ({ check: async () => [] }),
     analyze: (patches) => analyzeHostFiles(FILES, read, patches),
   };

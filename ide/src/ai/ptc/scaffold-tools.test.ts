@@ -13,7 +13,6 @@ function router(host: PatchValidationHost & { writes?: ChatWrites }) {
 const WRITE_FREE: PatchValidationHost = {
   files: () => [],
   read: async () => "",
-  manifestBase: () => null,
   analyze: async () => {
     throw new Error("not analyzed");
   },

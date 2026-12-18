@@ -1,13 +1,13 @@
 // Boots the framework runtimes that sit behind ctx (D-107, D-135, docs/JOBS.md §8).
 //
 // Split out of bootstrap.ts to keep that file under the 300-line gate. Each boot is
-// degradation-safe: a broken queue/task/workflow runtime is a manifest warning and a null
+// degradation-safe: a broken queue/task/workflow runtime is a boot warning and a null
 // service, never a failed process (contracts §8).
 import {
   DEFAULT_JOBS_CONFIG,
   DEFAULT_WORKFLOWS_CONFIG,
   type FacilisConfig,
-  type ManifestWarning,
+  type RuntimeWarning,
 } from "@facilis.dev/core";
 import type { FacilisDb, ServiceAccount } from "@facilis.dev/db";
 
@@ -35,7 +35,7 @@ export async function bootRuntimes(options: {
   readonly projectConfig: FacilisConfig;
   readonly jobModules: readonly JobModule[];
   readonly workflowModules: readonly WorkflowModule[];
-  readonly warnings: ManifestWarning[];
+  readonly warnings: RuntimeWarning[];
 }): Promise<BootedRuntimes> {
   const { db, tenantId, jobsAccount, projectConfig, jobModules, workflowModules, warnings } =
     options;

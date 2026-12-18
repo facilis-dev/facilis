@@ -3,7 +3,9 @@
 // At a git ref the Studio cannot read a handler's `defineAuthorizedHandler` config, so the
 // route's method and path come from Nitro's file-router names and nothing else. `permission`
 // / `dbTables` / `dbColumns` stay undefined there ("unknown at this ref", never "none"); the
-// working-copy lens fills them from the manifest with mergeRouteMetadata().
+// working-copy lens fills them from the analyzer facts with mergeRouteMetadata().
+
+import type { RouteFact } from "@facilis.dev/analyze";
 
 import type { ReleaseRouteFact } from "./release-engine";
 
@@ -61,39 +63,26 @@ function routePath(segments: readonly string[]): string {
 }
 
 /**
- * Read routes out of the manifest (SPEC §6.9). Unknown entries are skipped rather than
- * guessed at; `sourceFile` is kept so a click can jump to the handler.
+ * Working-copy routes from the analyzer's facts: the declared permission, tables, columns
+ * and raw-SQL flag travel with the route. Unknown fields are omitted, never guessed.
  */
-export function parseManifestRoutes(value: unknown): ReleaseRouteFact[] {
-  if (!Array.isArray(value)) return [];
-  const routes: ReleaseRouteFact[] = [];
-  for (const entry of value) {
-    if (!isRecord(entry)) continue;
-    const method = readString(entry["method"]);
-    const path = readString(entry["path"]);
-    if (method === null || path === null) continue;
-    const sourceFile = readString(entry["sourceFile"]);
-    const permission = readPermission(entry["permission"]);
-    const dbTables = readStringArray(entry["dbTables"]);
-    const dbColumns = readStringArray(entry["dbColumns"]);
-    const rawSql = typeof entry["rawSql"] === "boolean" ? entry["rawSql"] : null;
-    routes.push({
-      method: method.toUpperCase(),
-      path,
-      ...(sourceFile === null ? {} : { sourceFile }),
-      ...(permission === null ? {} : { permission }),
-      ...(dbTables === null ? {} : { dbTables }),
-      ...(dbColumns === null ? {} : { dbColumns }),
-      ...(rawSql === null ? {} : { rawSql }),
-    });
-  }
-  return routes;
+export function releaseRoutesFromAnalysis(facts: readonly RouteFact[]): ReleaseRouteFact[] {
+  return facts
+    .map((fact) => ({
+      method: fact.method,
+      path: fact.path,
+      sourceFile: fact.sourceFile,
+      ...(fact.permission === null ? {} : { permission: fact.permission }),
+      ...(fact.dbTables === null ? {} : { dbTables: fact.dbTables }),
+      ...(fact.dbColumns === null ? {} : { dbColumns: fact.dbColumns }),
+      ...(fact.rawSql === null ? {} : { rawSql: fact.rawSql }),
+    }))
+    .toSorted(compareRoutes);
 }
 
 /**
- * Union of the file-derived routes and the manifest's metadata, keyed by method + path.
- * A route the manifest knows but no file matched is kept: the manifest is the runtime
- * truth, and dropping it would hide an API change.
+ * Union of the file-derived routes and the analyzer's metadata, keyed by method + path.
+ * A route the facts know but no file matched is kept, so an API change is never hidden.
  */
 export function mergeRouteMetadata(
   derived: readonly ReleaseRouteFact[],
@@ -134,27 +123,4 @@ function routeKey(route: ReleaseRouteFact): string {
 
 function compareRoutes(left: ReleaseRouteFact, right: ReleaseRouteFact): number {
   return routeKey(left).localeCompare(routeKey(right));
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function readString(value: unknown): string | null {
-  return typeof value === "string" ? value : null;
-}
-
-function readStringArray(value: unknown): string[] | null {
-  if (!Array.isArray(value)) return null;
-  const strings: string[] = [];
-  for (const entry of value) {
-    if (typeof entry !== "string") return null;
-    strings.push(entry);
-  }
-  return strings;
-}
-
-function readPermission(value: unknown): string | string[] | null {
-  if (typeof value === "string") return value;
-  return readStringArray(value);
 }

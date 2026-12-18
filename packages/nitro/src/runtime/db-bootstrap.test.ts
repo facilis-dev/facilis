@@ -9,7 +9,7 @@ vi.mock("@facilis.dev/auth", async (importOriginal) => {
   return { ...actual, resolveServiceAccounts };
 });
 
-import { defineConfig, type FacilisConfig, type ManifestWarning } from "@facilis.dev/core";
+import { defineConfig, type FacilisConfig, type RuntimeWarning } from "@facilis.dev/core";
 import { ServiceAccountError, type ResolvedServiceAccounts } from "@facilis.dev/auth";
 import type { FacilisDb, ServiceAccount } from "@facilis.dev/db";
 
@@ -44,7 +44,7 @@ beforeEach(() => {
 describe("resolveBootServiceAccounts", () => {
   it("returns the resolved accounts without a warning", async () => {
     resolveServiceAccounts.mockResolvedValue(ACCOUNTS);
-    const warnings: ManifestWarning[] = [];
+    const warnings: RuntimeWarning[] = [];
 
     await expect(resolveBootServiceAccounts(FAKE_DB, PROJECT_CONFIG, warnings)).resolves.toEqual(
       ACCOUNTS,
@@ -65,7 +65,7 @@ describe("resolveBootServiceAccounts", () => {
     resolveServiceAccounts.mockRejectedValue(
       new ServiceAccountError("service_account_missing", "No user row for jobs@facilis.invalid."),
     );
-    const warnings: ManifestWarning[] = [];
+    const warnings: RuntimeWarning[] = [];
 
     // Never a failed boot: the elevation fails closed, the request keeps serving.
     await expect(resolveBootServiceAccounts(FAKE_DB, PROJECT_CONFIG, warnings)).resolves.toBeNull();
@@ -79,7 +79,7 @@ describe("resolveBootServiceAccounts", () => {
 
   it("turns any other resolution failure into the same warning", async () => {
     resolveServiceAccounts.mockRejectedValue(new Error("connection refused"));
-    const warnings: ManifestWarning[] = [];
+    const warnings: RuntimeWarning[] = [];
 
     await expect(resolveBootServiceAccounts(FAKE_DB, PROJECT_CONFIG, warnings)).resolves.toBeNull();
     expect(warnings[0]).toMatchObject({

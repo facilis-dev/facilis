@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import type { Diagnostic } from "@facilis.dev/analyze";
-import type { ManifestWarning } from "@facilis.dev/core";
+import type { RuntimeWarning } from "@facilis.dev/core";
 
 import { emptyAnalysis, routeFact } from "./route-metadata-test-harness.ts";
 import {
@@ -18,8 +18,8 @@ const invalidConfigRoot = fileURLToPath(
 );
 
 function collectWarnings() {
-  const warnings: ManifestWarning[] = [];
-  return { warnings, onWarning: (warning: ManifestWarning) => warnings.push(warning) };
+  const warnings: RuntimeWarning[] = [];
+  return { warnings, onWarning: (warning: RuntimeWarning) => warnings.push(warning) };
 }
 
 function diagnostic(code: string, file: string | null): Diagnostic {
@@ -161,7 +161,7 @@ describe("scanRouteMetadata", () => {
     expect(warnings.warnings).toEqual([]);
   });
 
-  it("omits methods outside the manifest contract and warns instead of dropping them silently", () => {
+  it("omits methods outside the route metadata contract and warns instead of dropping them silently", () => {
     const warnings = collectWarnings();
     const metadata = routeMetadataFromAnalysis(
       emptyAnalysis({

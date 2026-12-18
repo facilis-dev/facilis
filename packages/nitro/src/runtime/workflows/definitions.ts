@@ -1,16 +1,16 @@
 import {
   isWorkflowDefinition,
   type JobDefinition,
-  type ManifestWarning,
+  type RuntimeWarning,
   type WorkflowDefinition,
 } from "@facilis.dev/core";
 
 import type { WorkflowModule } from "./contracts.ts";
 
-/** The project's workflow definitions plus the manifest warnings raised while indexing them. */
+/** The project's workflow definitions plus the boot warnings raised while indexing them. */
 export interface WorkflowRegistry {
   readonly definitions: ReadonlyMap<string, WorkflowDefinition<unknown, unknown>>;
-  readonly warnings: ManifestWarning[];
+  readonly warnings: RuntimeWarning[];
 }
 
 /**
@@ -24,7 +24,7 @@ export function buildWorkflowRegistry(
   jobs: ReadonlyMap<string, JobDefinition<unknown, unknown>>,
 ): WorkflowRegistry {
   const definitions = new Map<string, WorkflowDefinition<unknown, unknown>>();
-  const warnings: ManifestWarning[] = [];
+  const warnings: RuntimeWarning[] = [];
 
   for (const module of modules) {
     if (!isWorkflowDefinition(module.definition)) {

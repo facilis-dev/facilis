@@ -86,7 +86,7 @@ function harness(overrides: Partial<ChatWritesHost> = {}, options: HarnessOption
   const host: ChatWritesHost = {
     root: () => "/projects/app",
     bridge: { request: async () => ({ ok: true }) },
-    manifestBase: () => null,
+    previewBase: () => null,
     files: () => [APP_PATH],
     read: async (path) => (path === APP_PATH ? APP : ""),
     syntaxChecker: () => CHECKED,

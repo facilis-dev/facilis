@@ -4,8 +4,6 @@ import { buildSystemPrompt, type PromptContext } from "./prompt";
 
 function context(overrides: Partial<PromptContext> = {}): PromptContext {
   return {
-    manifest: null,
-    manifestRevision: null,
     files: [],
     activeFile: null,
     configFile: null,

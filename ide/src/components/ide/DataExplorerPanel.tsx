@@ -11,10 +11,12 @@ import RefreshCw from "~icons/lucide/refresh-cw";
 import SquareTerminal from "~icons/lucide/square-terminal";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
+import { loadProjectAnalysis } from "@/facilis/analyze-client";
 import { fetchDataExplorer, type DataExplorerResult } from "@/facilis/data-explorer-client";
 import { buildExplorerView, type ExplorerRouteUsage } from "@/facilis/data-explorer-model";
+import { explorerRoutesFromFacts } from "@/facilis/data-explorer-parse";
 import { devBase } from "@/facilis/dev-base";
-import { fetchRevision } from "@/facilis/manifest-client";
+import { fetchRevision } from "@/facilis/health-client";
 import { DataExplorerContent } from "./DataExplorerContent";
 import { useIde } from "./useIde";
 
@@ -36,13 +38,18 @@ export function DataExplorerPanel() {
     }
     const controller = new AbortController();
     setLoading(true);
-    void fetchDataExplorer(base, { signal: controller.signal }).then((next) => {
+    void (async () => {
+      const [next, analysis] = await Promise.all([
+        fetchDataExplorer(base, { signal: controller.signal }),
+        loadProjectAnalysis(c),
+      ]);
       if (controller.signal.aborted) return;
-      setResult(next);
+      const routes = analysis.ok ? explorerRoutesFromFacts(analysis.analysis.routes) : [];
+      setResult(next.ok ? { ...next, data: { ...next.data, routes } } : next);
       setLoading(false);
-    });
+    })();
     return () => controller.abort();
-  }, [base, nonce]);
+  }, [base, nonce, c]);
 
   // SPEC §6.6: the revision poll is 60 bytes, so a schema refetch on change is cheap.
   useEffect(() => {

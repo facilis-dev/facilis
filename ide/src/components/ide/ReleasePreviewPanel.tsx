@@ -43,7 +43,7 @@ export function ReleasePreviewPanel() {
     let cancelled = false;
     setLoading(true);
     setLoad(null);
-    void loadReleaseLens(c, { lens, base }).then((next) => {
+    void loadReleaseLens(c, { lens }).then((next) => {
       if (cancelled) return;
       setLoad(next);
       setLoading(false);

@@ -1,4 +1,4 @@
-import type { FacilisJobsConfig, FacilisWorkflowsConfig, ManifestWarning } from "@facilis.dev/core";
+import type { FacilisJobsConfig, FacilisWorkflowsConfig, RuntimeWarning } from "@facilis.dev/core";
 import type { FacilisDb } from "@facilis.dev/db";
 
 import type { JobsRuntime } from "../jobs/runtime.ts";
@@ -17,15 +17,15 @@ export interface BootWorkflowsOptions {
   readonly jobs: JobsRuntime | null;
   readonly jobsConfig: FacilisJobsConfig;
   readonly workflowsConfig: FacilisWorkflowsConfig;
-  /** Session-wide manifest warnings; boot pushes into it instead of throwing. */
-  readonly warnings: ManifestWarning[];
+  /** Session-wide boot warnings; boot pushes into it instead of throwing. */
+  readonly warnings: RuntimeWarning[];
 }
 
 /**
  * Boots the workflow runtime (D-135, docs/WORKFLOWS.md §8).
  *
  * Never throws: without both tables (or without the job queue) the API is unavailable with a
- * manifest warning, because a suspended chain needs durable rows and jobs (there is
+ * boot warning, because a suspended chain needs durable rows and jobs (there is
  * deliberately no in-memory mode). The returned runtime is carried by BootstrapState and
  * exposed as ctx.workflows.
  */
@@ -60,7 +60,7 @@ export async function bootWorkflows(
     warnings.push(...registry.warnings);
 
     // One warning per failing context is enough: a broken store would otherwise flood the
-    // manifest on every tick.
+    // boot log on every tick.
     const reportedErrors = new Set<string>();
     const taskStore: TaskStore = createDbTaskStore({ db, tenantId });
     const runner = createWorkflowRunner({

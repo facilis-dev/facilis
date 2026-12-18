@@ -177,7 +177,6 @@ export interface ChatSummary {
 
 /** What the conversation was assembled from, for the footer. */
 export interface ChatContextInfo {
-  manifestRevision: string | null;
   files: number;
   activeFile: string | null;
   /** AGENTS.md was included in this turn's system prompt (D-048). */

@@ -5,7 +5,7 @@ import {
   DEFAULT_STORAGE_CONFIG,
   type FacilisConfig,
   type FacilisRuntimeConfig,
-  type ManifestWarning,
+  type RuntimeWarning,
   type StorageApi,
 } from "@facilis.dev/core";
 import {
@@ -37,7 +37,7 @@ import {
  */
 export interface ResolvedStorage {
   readonly storage: StorageApi | null;
-  readonly warnings: readonly ManifestWarning[];
+  readonly warnings: readonly RuntimeWarning[];
 }
 
 export interface ResolveStorageDeps {
@@ -67,7 +67,7 @@ export function resolveStorage(
     ...(config?.storage ?? DEFAULT_STORAGE_CONFIG),
     ...target.target,
   };
-  const warnings: ManifestWarning[] = [];
+  const warnings: RuntimeWarning[] = [];
 
   if (storageConfig.driver === "local" && production) {
     return {
@@ -237,7 +237,7 @@ function readSecret(
   return (deps.randomSecret ?? (() => randomBytes(32).toString("hex")))();
 }
 
-function warning(code: string, message: string): ManifestWarning {
+function warning(code: string, message: string): RuntimeWarning {
   return { code, message };
 }
 

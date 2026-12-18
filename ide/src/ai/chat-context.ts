@@ -2,11 +2,10 @@
 //
 // Kept beside ChatSession rather than inside it because the session file is close
 // to the 300-line limit and this is a self-contained read: files, the open buffer,
-// facilis.config.ts, the user's AGENTS.md and the live manifest (SPEC §9.1 Model A).
-// Every source is best-effort — a project that is not running simply has no manifest.
+// facilis.config.ts and the user's AGENTS.md (SPEC §9.1 Model A). Project facts reach
+// the model through the analyzer tools, not a live manifest projection.
 
 import { aiWritePolicy } from "@/deploy/current";
-import { fetchManifest } from "@/facilis/manifest-client";
 import { DESIGN_PATH } from "./design";
 import { INSTRUCTIONS_PATH } from "./instructions";
 import type { PtcToolSpec } from "./ptc/protocol";
@@ -19,7 +18,6 @@ export interface ContextHost {
   files(): readonly string[];
   read(path: string): Promise<string>;
   activeFile(): Promise<{ path: string; content: string } | null>;
-  manifestBase(): string | null;
 }
 
 export interface ChatContext {
@@ -34,7 +32,6 @@ export interface ChatContextOptions {
 
 export async function buildChatContext(
   host: ContextHost,
-  signal: AbortSignal,
   options: ChatContextOptions = {},
 ): Promise<ChatContext> {
   const files = host.files();
@@ -55,20 +52,8 @@ export async function buildChatContext(
       PROJECT_DOC_PATHS.map(async (path) => ({ path, content: await host.read(path) })),
     )
   ).filter((doc) => doc.content.length > 0);
-  let manifest: Record<string, unknown> | null = null;
-  let manifestRevision: string | null = null;
-  const base = host.manifestBase();
-  if (base !== null) {
-    const result = await fetchManifest(base, { signal });
-    if (result.ok) {
-      manifest = result.envelope.manifest;
-      manifestRevision = result.envelope.revision;
-    }
-  }
   return {
     system: buildSystemPrompt({
-      manifest,
-      manifestRevision,
       files,
       activeFile,
       configFile: config.length > 0 ? { path: "facilis.config.ts", content: config } : null,
@@ -80,7 +65,6 @@ export async function buildChatContext(
       writePolicy: aiWritePolicy,
     }),
     context: {
-      manifestRevision,
       files: files.length,
       activeFile: activeFile?.path ?? null,
       instructions: instructions.length > 0,

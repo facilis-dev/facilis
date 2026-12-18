@@ -19,7 +19,7 @@ export interface PersistDeps {
   /** The kernel-bridge writer; tests inject their own. */
   apply: typeof applyPatch;
   /** The preview base URL for the framework revision refresh, when the host has one. */
-  manifestBase(): string | null;
+  previewBase(): string | null;
   /** Journal one call's record and extend the overlay with every patch it applied. */
   record(record: ChatTurnWrite, patches: readonly FilePatch[]): void;
 }
@@ -124,14 +124,14 @@ export async function persistPatches(
   root: string,
   signal: AbortSignal | undefined,
 ): Promise<PersistSet> {
-  const manifestBase = deps.manifestBase();
+  const previewBase = deps.previewBase();
   const applied = await deps.apply({
     bridge: deps.bridge,
     root,
     patches: prepared.map((entry) => entry.patch),
     context,
     requiresConfirmation: true,
-    ...(manifestBase === null ? {} : { manifestBase }),
+    ...(previewBase === null ? {} : { previewBase }),
     ...(signal === undefined ? {} : { signal }),
   });
   if (!applied.ok) {

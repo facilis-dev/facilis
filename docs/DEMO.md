@@ -56,7 +56,7 @@ timings below are honest.
 ## Automated proof
 
 `pnpm ide:smoke` drives the same flow headlessly on a real Chromium: boot → create the Facilis
-project → install → preview paints → manifest with zero warnings → `x-db-tables` → 401 on an
+project → install → preview paints → health ok → `x-db-tables` → 401 on an
 unauthenticated route → the editor's TypeScript service resolves the template imports. The
 framework endpoints are checked by `scripts/dev/smoke-facilis.mjs`; the multi-tab rules by
 `pnpm ide:smoke:multitab`.

@@ -51,7 +51,6 @@ function host(web: WebAccess | undefined): PatchValidationHost {
   return {
     files: FILES,
     read: readPath,
-    manifestBase: () => null,
     syntaxChecker: () => ({ check: async () => [] }),
     analyze: (patches) => analyzeHostFiles(FILES(), readPath, patches),
     ...(web === undefined ? {} : { web }),

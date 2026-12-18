@@ -1,4 +1,4 @@
-import type { BlockManifest, LocaleCatalogs } from "./manifest.ts";
+import type { BlockManifest, LocaleCatalogs } from "./project-types.ts";
 
 /**
  * Deterministic revision hashing (SPEC §6.5).

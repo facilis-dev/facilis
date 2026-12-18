@@ -1,5 +1,5 @@
 // The per-process bootstrap result (split out of bootstrap.ts for the 300-line gate).
-// Everything here is nullable on failure: a broken runtime is a manifest warning, never a
+// Everything here is nullable on failure: a broken runtime is a boot warning, never a
 // crashed request (docs/archive/PHASE1-CONTRACTS.md §8).
 import type { FacilisDb } from "@facilis.dev/db";
 import type { ResolvedServiceAccounts, SessionEvent } from "@facilis.dev/auth";
@@ -8,7 +8,7 @@ import type {
   FacilisLoggingApi,
   FacilisLoggingConfig,
   FacilisRuntimeConfig,
-  ManifestWarning,
+  RuntimeWarning,
   StorageApi,
 } from "@facilis.dev/core";
 
@@ -21,7 +21,7 @@ export interface BootstrapState {
   readonly config: FacilisConfig | null;
   /** The one resolved runtime section for this process (D-224), frozen. */
   readonly runtime: FacilisRuntimeConfig;
-  readonly warnings: readonly ManifestWarning[];
+  readonly warnings: readonly RuntimeWarning[];
   readonly startedAt: string;
   /**
    * Background-job runtime (D-107); null when the db or the job boot failed. The context

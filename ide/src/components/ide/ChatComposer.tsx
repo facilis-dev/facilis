@@ -126,12 +126,8 @@ export function ChatComposer({ chat, state }: { chat: ChatSession; state: ChatSt
       </div>
       <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
         {state.context
-          ? t("chat.context", {
-              manifest: state.context.manifestRevision
-                ? t("chat.context.manifest", { revision: state.context.manifestRevision })
-                : t("chat.context.noManifest"),
-              files: state.context.files,
-            }) + (state.context.instructions ? " · " + t("chat.context.agents") : "")
+          ? t("chat.context", { files: state.context.files }) +
+            (state.context.instructions ? " · " + t("chat.context.agents") : "")
           : preset
             ? t("chat.configured", {
                 provider: t(preset.labelKey),

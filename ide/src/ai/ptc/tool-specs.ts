@@ -16,7 +16,6 @@ export const TOOL_SPECS: readonly PtcToolSpec[] = [
   spec("get_schema", "get_schema({ table? })", "Drizzle table facts: columns, RLS, scope, source."),
   spec("get_routes", "get_routes({ prefix? })", "Route facts: method, path, permission, dbTables."),
   spec("get_config", "get_config()", "Parsed facilis.config.ts facts."),
-  spec("get_manifest", "get_manifest()", "Live /__facilis/manifest envelope."),
   spec("get_project_summary", "get_project_summary()", "Project counts and top-level names."),
   spec(
     "validate",

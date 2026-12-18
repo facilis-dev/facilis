@@ -1,7 +1,7 @@
 import type {
   FacilisConfig,
   FacilisRuntimeConfig,
-  ManifestWarning,
+  RuntimeWarning,
   StorageDriverKind,
 } from "@facilis.dev/core";
 
@@ -26,7 +26,7 @@ export type EffectiveStorageConfig = StorageTarget & FacilisConfig["storage"];
 
 export interface ResolvedStorageTarget {
   readonly target: StorageTarget | null;
-  readonly warnings: readonly ManifestWarning[];
+  readonly warnings: readonly RuntimeWarning[];
 }
 
 export function resolveStorageTarget(runtime: FacilisRuntimeConfig): ResolvedStorageTarget {

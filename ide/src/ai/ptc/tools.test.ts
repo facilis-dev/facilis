@@ -75,7 +75,7 @@ function host(overrides: Partial<PatchValidationHost> = {}): PatchValidationHost
   const base = {
     files: () => Object.keys(SOURCES),
     read: async (path: string) => SOURCES[path] ?? "",
-    manifestBase: () => null,
+    previewBase: () => null,
     syntaxChecker: () => ({ check: async () => [] }),
     ...overrides,
   };
@@ -113,7 +113,7 @@ describe("createToolRouter", () => {
   it("advertises the read-only tools and refuses unknown calls", async () => {
     const specs = createToolRouter(host()).specs();
     const names = specs.map((entry) => entry.name);
-    expect(names).toHaveLength(9);
+    expect(names).toHaveLength(8);
     expect(names).toContain("validate");
     for (const entry of specs) expect(entry.signature).toContain(entry.name);
     expect((await refusal(call("delete_everything", {}))).message).toContain("unknown tool");
@@ -282,40 +282,6 @@ describe("fact tools", () => {
     expect(summary.routes).toBe(1);
     expect(summary.names.tables).toEqual(["todos"]);
     expect(summary.names.routes).toEqual(["GET /api/todos"]);
-  });
-});
-
-describe("get_manifest", () => {
-  it("fails safe when nothing runs or the endpoint errors", async () => {
-    expect(await call("get_manifest", {})).toEqual({ available: false });
-    vi.stubGlobal("fetch", async () => new Response("nope", { status: 500 }));
-    const failed = await call<{ available: boolean }>(
-      "get_manifest",
-      {},
-      {
-        manifestBase: () => "http://preview.test",
-      },
-    );
-    expect(failed.available).toBe(false);
-  });
-
-  it("returns the live envelope when the project answers", async () => {
-    const envelope = {
-      revision: "rev-1",
-      generatedAt: "2026-11-07T00:00:00.000Z",
-      sections: ["blocks"],
-      manifest: { blocks: [{ name: "todo-list" }] },
-      warnings: [],
-    };
-    vi.stubGlobal("fetch", async () => new Response(JSON.stringify(envelope), { status: 200 }));
-    const live = await call<{
-      available: boolean;
-      revision: string;
-      manifest: { blocks: { name: string }[] };
-    }>("get_manifest", {}, { manifestBase: () => "http://preview.test" });
-    expect(live.available).toBe(true);
-    expect(live.revision).toBe("rev-1");
-    expect(live.manifest.blocks[0]?.name).toBe("todo-list");
   });
 });
 

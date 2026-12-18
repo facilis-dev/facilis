@@ -132,7 +132,7 @@ The project that deploys installs it once (`pnpm add pg`). The generated starter
 it yet — that is the IDE template's dependency list (D-062), not the driver's job.
 
 A production boot does **not** run DDL or the dev bootstrap. It reports
-`db_migrations_skipped` instead, so a forgotten deploy step surfaces as a manifest warning
+`db_migrations_skipped` instead, so a forgotten deploy step surfaces as a boot warning
 next to a schema error, not as DDL racing the first request.
 
 ## 5. Local development against a real Postgres

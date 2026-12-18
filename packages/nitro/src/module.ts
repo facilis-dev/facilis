@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PROJECT_LAYOUT } from "@facilis.dev/analyze/layout";
@@ -11,8 +10,6 @@ import {
   DEV_VIEW_ROUTE,
   HEALTH_ROUTE,
   SECURITY_SURFACE_ROUTE,
-  MANIFEST_REVISION_ROUTE,
-  MANIFEST_ROUTE,
   NATIVE_OPENAPI_ROUTE,
   OPENAPI_FACADE_ROUTE,
   PASSKEY_ROUTE,
@@ -38,7 +35,7 @@ const PLUGINS_DIR = new URL("./plugins/", import.meta.url);
 // The package ships twice: src/*.ts from the workspace and dist/*.js in a packed tarball,
 // which a published or URL-installed project loads with a plain ESM loader. Nitro needs real
 // file paths, so derive the extension from THIS module rather than hardcoding ".ts" —
-// otherwise a dist build registers files that do not exist (dist/routes/manifest.get.ts).
+// otherwise a dist build registers files that do not exist (dist/routes/health.get.ts).
 const RUNTIME_EXT = import.meta.url.endsWith(".ts") ? ".ts" : ".js";
 const APPLICATION_ENTRY = PROJECT_LAYOUT.config.file;
 const DEV_ENV = "dev";
@@ -74,9 +71,8 @@ function registerProjectAlias(nitro: Nitro, rootDir: string): void {
 }
 
 function registerVirtualModules(nitro: Nitro, rootDir: string): void {
-  const versions = readFrameworkVersions();
   nitro.options.virtual ??= {};
-  nitro.options.virtual[VIRTUAL_CONFIG_ID] = () => renderConfigModule(rootDir, versions);
+  nitro.options.virtual[VIRTUAL_CONFIG_ID] = () => renderConfigModule(rootDir);
   nitro.options.virtual[VIRTUAL_DB_SCHEMA_ID] = () => renderDbSchemaModule(rootDir);
   nitro.options.virtual[VIRTUAL_DB_VIEWS_ID] = () => renderDbViewsModule(rootDir);
   nitro.options.virtual[VIRTUAL_JOBS_ID] = () => renderJobsModule(rootDir);
@@ -87,7 +83,7 @@ function registerVirtualModules(nitro: Nitro, rootDir: string): void {
   // (verified: HMR served stale metadata). The Vite plugin owns that module.
 }
 
-function renderConfigModule(rootDir: string, versions: FrameworkVersions): string {
+function renderConfigModule(rootDir: string): string {
   const configPath = join(rootDir, APPLICATION_ENTRY);
   const source = readTextFile(configPath);
   const metadata = [
@@ -97,8 +93,6 @@ function renderConfigModule(rootDir: string, versions: FrameworkVersions): strin
     `export const configError = ${
       source === null ? JSON.stringify(`facilis.config.ts not found at ${configPath}`) : "undefined"
     };`,
-    `export const coreVersion = ${JSON.stringify(versions.coreVersion)};`,
-    `export const nitroVersion = ${JSON.stringify(versions.nitroVersion)};`,
   ];
   const body =
     source === null
@@ -148,28 +142,6 @@ function readTextFile(filePath: string): string | null {
   }
 }
 
-interface FrameworkVersions {
-  coreVersion: string;
-  nitroVersion: string;
-}
-
-function readFrameworkVersions(): FrameworkVersions {
-  const require = createRequire(import.meta.url);
-  return {
-    coreVersion: readPackageVersion(require, "@facilis.dev/core/package.json"),
-    nitroVersion: readPackageVersion(require, "nitro/package.json"),
-  };
-}
-
-function readPackageVersion(require: NodeRequire, request: string): string {
-  try {
-    const packageJson = require(request) as { version?: unknown };
-    return typeof packageJson.version === "string" ? packageJson.version : "0.0.0";
-  } catch {
-    return "0.0.0";
-  }
-}
-
 /**
  * Keep Nitro's own OpenAPI generator intact but move its route off the public path
  * (SPEC §6.9): `/_openapi.json` becomes the AST-augmented facade, the native document
@@ -197,8 +169,6 @@ function registerRuntimeHandlers(nitro: Nitro): void {
   if (dev) {
     // D-229: mounted only on the dev branch, so a production build never imports the adapter.
     registerPlugin(nitro, "egress.ts");
-    add(MANIFEST_ROUTE, routeFile("manifest.get.ts"), DEV_ENV);
-    add(MANIFEST_REVISION_ROUTE, routeFile("manifest-revision.get.ts"), DEV_ENV);
     add(HEALTH_ROUTE, routeFile("health.get.ts"), DEV_ENV);
     add(DEV_SCHEMA_ROUTE, routeFile("dev-schema.get.ts"), DEV_ENV);
     add(DEV_QUERY_ROUTE, routeFile("dev-query.post.ts"), DEV_ENV);

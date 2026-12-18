@@ -21,7 +21,7 @@ import {
   type WritePolicy,
 } from "@facilis.dev/ai";
 import { aiWritePolicy } from "@/deploy/current";
-import { fetchRevision } from "./manifest-client";
+import { fetchRevision } from "./health-client";
 
 /** The slice of KernelBridge a patch needs. Structural so the unit test stays a plain fake. */
 export interface PatchBridge {
@@ -39,7 +39,7 @@ export interface ApplyPatchInput {
   patches: readonly FilePatch[];
   /** Preview base URL (e.g. http://host/preview/3000). When set, the framework revision
    * is refreshed after a clean write so the caller learns the manifest may have changed. */
-  manifestBase?: string;
+  previewBase?: string;
   signal?: AbortSignal;
   /** Full project context; when present the 17-rule validator runs before any write. */
   context?: PatchContext;
@@ -58,7 +58,7 @@ export interface ApplyPatchResult {
   /** Project-relative paths, in application order. */
   written: string[];
   deleted: string[];
-  /** Framework revision after the write, when manifestBase was given and reachable. */
+  /** Framework revision after the write, when previewBase was given and reachable. */
   revision: string | null;
   /** Per-file failures ("path: reason"). Non-empty means the patch applied partially. */
   errors: string[];
@@ -116,8 +116,8 @@ export async function applyPatch(input: ApplyPatchInput): Promise<ApplyPatchResu
   }
 
   let revision: string | null = null;
-  if (input.manifestBase && errors.length === 0) {
-    const current = await fetchRevision(input.manifestBase, { signal: input.signal });
+  if (input.previewBase && errors.length === 0) {
+    const current = await fetchRevision(input.previewBase, { signal: input.signal });
     if (current.ok) revision = current.revision;
   }
 

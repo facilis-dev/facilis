@@ -33,7 +33,7 @@ function fakeHost(): ChatHost {
     read,
     analyze: (patches) => analyzeHostFiles(files(), read, patches),
     activeFile: async () => null,
-    manifestBase: () => null,
+    previewBase: () => null,
     syntaxChecker: () => ({ check: async () => [] }),
     openFile: () => {},
   };

@@ -223,9 +223,7 @@ export class ChatSession {
     try {
       // D-118: the project's MCP servers are discovered before the tool list is assembled.
       await this.host.prepare?.();
-      const built = await buildChatContext(this.host, abort.signal, {
-        tools: this.runner.specs(),
-      });
+      const built = await buildChatContext(this.host, { tools: this.runner.specs() });
       if (abort.signal.aborted) return;
       this.emit({ context: built.context });
       const outcome = await runTurn({

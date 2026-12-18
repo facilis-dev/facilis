@@ -8,8 +8,6 @@ const BASE: PtcToolSpec[] = [
 
 function context(tools: readonly PtcToolSpec[]): PromptContext {
   return {
-    manifest: null,
-    manifestRevision: null,
     files: [],
     activeFile: null,
     configFile: null,

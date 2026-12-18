@@ -2,8 +2,6 @@
 export const OPENAPI_FACADE_ROUTE = "/_openapi.json";
 /** Where Nitro's own generated spec is kept intact (dev-only internal route). */
 export const NATIVE_OPENAPI_ROUTE = "/__facilis/openapi.json";
-export const MANIFEST_ROUTE = "/__facilis/manifest";
-export const MANIFEST_REVISION_ROUTE = "/__facilis/manifest/revision";
 /** Dev-only liveness probe for the headless gates; production uses PROBE_ROUTE. */
 export const HEALTH_ROUTE = "/__facilis/health";
 /** Production liveness probe (SPEC §6.11, D-20261218-framework-probe-and-openapi-path). */

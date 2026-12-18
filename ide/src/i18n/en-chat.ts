@@ -30,7 +30,7 @@ export const chatEn = {
   "chat.empty.configure": "Configure a provider",
   "chat.empty.noProject": "Open a project to use the assistant",
   "chat.empty.noProjectBody":
-    "The assistant reads the project's manifest, file list and open file before answering.",
+    "The assistant reads the project's file list, open file and analyzer facts before answering.",
   "chat.empty.privacy":
     "Your key stays in this browser and is sent only to the provider you choose.",
   "chat.error.title": "The assistant could not answer",
@@ -60,9 +60,7 @@ export const chatEn = {
   "chat.settings.errorModel": "Enter a model.",
   "chat.settings.errorKey": "Enter an API key.",
   "chat.settings.errorBaseUrl": "Enter the endpoint's base URL.",
-  "chat.context": "{manifest} · {files} file(s)",
-  "chat.context.manifest": "manifest {revision}",
-  "chat.context.noManifest": "manifest unreachable",
+  "chat.context": "{files} file(s)",
   "chat.context.agents": "AGENTS.md",
   "chat.provider.anthropic": "Anthropic",
   "chat.provider.openai": "OpenAI",

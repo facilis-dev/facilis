@@ -112,7 +112,7 @@ function harness(options: HarnessOptions = {}): Harness {
         return { ok: true };
       },
     },
-    manifestBase: () => null,
+    previewBase: () => null,
     files: () => [...sources.keys()],
     read: async (path) => sources.get(path) ?? "",
     syntaxChecker: () => options.syntaxChecker ?? CHECKED,

@@ -53,7 +53,7 @@ export function mergeNitroOptions(project: FacilisNitroOptions | undefined): Nit
  * Load `<root>/facilis.config.ts` with the project's native ESM loader.
  *
  * `null` when the file is absent: the framework degrades to its defaults and the Nitro
- * runtime reports the missing config as a manifest warning (it must not brick the dev
+ * runtime reports the missing config as a boot warning (it must not brick the dev
  * server). A file that exists but cannot be imported or validated is an authoring error
  * and fails the start with the file path in the message.
  */

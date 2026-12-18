@@ -1,14 +1,13 @@
-// Client for the Entity Explorer (SPEC §11.1): the dev-only live-schema endpoint plus the
-// manifest's route metadata (`x-db-tables`/`x-db-columns`, SPEC §6.9).
+// Client for the Entity Explorer (SPEC §11.1): the dev-only live-schema endpoint. Route
+// "used by" rows are derived by the panel from the analyzer's route facts.
 //
-// Same reachability model as manifest-client.ts: the project's in-VM dev server answers
+// Same reachability model as the other dev clients: the project's in-VM dev server answers
 // under the preview-proxy base, every call is throw-free, and the panel renders an
 // "unreachable" state instead of taking the editor down with it. The payload narrowing
 // lives in data-explorer-parse.ts so this module stays a transport.
 
 import { devEndpointUrl } from "./dev-base";
-import { fetchManifestAt, MANIFEST_PATH } from "./manifest-client";
-import { parseRoutes, parseSchemaPayload } from "./data-explorer-parse";
+import { parseSchemaPayload } from "./data-explorer-parse";
 
 const SCHEMA_PATH = "/__facilis/dev/schema";
 
@@ -92,6 +91,8 @@ export type DataExplorerResult =
 
 export interface DataExplorerQuery {
   signal?: AbortSignal;
+  /** Analyzer route facts supplied by the panel for the table `used by` reverse lookup. */
+  routes?: readonly ExplorerRoute[];
 }
 
 function endpoint(baseUrl: string, path: string): string {
@@ -116,19 +117,9 @@ async function getJson(
   }
 }
 
-async function loadRoutes(baseUrl: string, signal?: AbortSignal): Promise<ExplorerRoute[]> {
-  // Build the URL through devEndpointUrl so the kernel token survives; the section is
-  // appended after it, where the token already is.
-  const manifestUrl = devEndpointUrl(baseUrl, MANIFEST_PATH);
-  const separator = manifestUrl.includes("?") ? "&" : "?";
-  const result = await fetchManifestAt(manifestUrl + separator + "sections=routes", signal);
-  if (!result.ok) return [];
-  return parseRoutes(result.envelope.manifest["routes"]);
-}
-
 /**
- * Fetch the live schema and the manifest routes. Never throws: an unreachable or booting
- * project comes back as ok:false, which is what the panel renders.
+ * Fetch the live schema. Never throws: an unreachable or booting project comes back as
+ * ok:false, which is what the panel renders.
  */
 export async function fetchDataExplorer(
   baseUrl: string,
@@ -154,5 +145,5 @@ export async function fetchDataExplorer(
   if (payload === null) {
     return { ok: false, status: response.status, error: "invalid schema payload" };
   }
-  return { ok: true, data: { ...payload, routes: await loadRoutes(baseUrl, query.signal) } };
+  return { ok: true, data: { ...payload, routes: [...(query.routes ?? [])] } };
 }

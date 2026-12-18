@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { RouteFact } from "@facilis.dev/analyze";
 import { fetchDataExplorer } from "./data-explorer-client";
-import { parseRoutes, parseSchemaPayload } from "./data-explorer-parse";
+import { explorerRoutesFromFacts, parseSchemaPayload } from "./data-explorer-parse";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -71,25 +72,6 @@ const SCHEMA_PAYLOAD = {
   warnings: [{ code: "config_invalid", message: "broken" }, { nope: true }],
 };
 
-const MANIFEST = {
-  revision: "abc",
-  generatedAt: "2026-11-02T00:00:00.000Z",
-  sections: ["routes"],
-  manifest: {
-    routes: [
-      {
-        method: "GET",
-        path: "/api/todos",
-        dbTables: ["todos"],
-        dbColumns: ["todos.title"],
-        sourceFile: "server/routes/api/todos/index.get.ts",
-      },
-      { path: "/broken" },
-    ],
-  },
-  warnings: [],
-};
-
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -116,10 +98,18 @@ describe("parseSchemaPayload", () => {
   });
 });
 
-describe("parseRoutes", () => {
-  it("keeps complete route entries and skips malformed ones", () => {
-    const routes = parseRoutes(MANIFEST.manifest.routes);
-    expect(routes).toEqual([
+describe("explorerRoutesFromFacts", () => {
+  it("projects analyzer route facts onto the used-by rows", () => {
+    const facts = [
+      {
+        method: "GET",
+        path: "/api/todos",
+        sourceFile: "server/routes/api/todos/index.get.ts",
+        dbTables: ["todos"],
+        dbColumns: ["todos.title"],
+      },
+    ] as unknown as RouteFact[];
+    expect(explorerRoutesFromFacts(facts)).toEqual([
       {
         method: "GET",
         path: "/api/todos",
@@ -128,31 +118,32 @@ describe("parseRoutes", () => {
         dbColumns: ["todos.title"],
       },
     ]);
-    expect(parseRoutes(undefined)).toEqual([]);
   });
 });
 
 describe("fetchDataExplorer", () => {
-  it("fetches the schema through the preview base and joins the manifest routes", async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      return url.endsWith("/__facilis/dev/schema")
-        ? jsonResponse(SCHEMA_PAYLOAD)
-        : jsonResponse(MANIFEST);
-    });
+  it("fetches the schema through the preview base and carries the supplied routes", async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL) => jsonResponse(SCHEMA_PAYLOAD));
     vi.stubGlobal("fetch", fetchMock);
+    const routes = [
+      {
+        method: "GET",
+        path: "/api/todos",
+        sourceFile: "server/routes/api/todos/index.get.ts",
+        dbTables: ["todos"],
+        dbColumns: ["todos.title"],
+      },
+    ];
 
-    const result = await fetchDataExplorer("http://127.0.0.1:5199/preview/3000/");
+    const result = await fetchDataExplorer("http://127.0.0.1:5199/preview/3000/", { routes });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
       "http://127.0.0.1:5199/preview/3000/__facilis/dev/schema",
-    );
-    expect(fetchMock.mock.calls[1]?.[0]).toBe(
-      "http://127.0.0.1:5199/preview/3000/__facilis/manifest?sections=routes",
     );
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data.drift).toHaveLength(2);
-    expect(result.data.routes).toHaveLength(1);
+    expect(result.data.routes).toEqual(routes);
   });
 
   it("reports db_unavailable from a 503 instead of throwing", async () => {
@@ -189,18 +180,5 @@ describe("fetchDataExplorer", () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error).toBe("invalid schema payload");
-  });
-
-  it("still returns the schema when the manifest route fetch fails", async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) =>
-      String(input).endsWith("/__facilis/dev/schema")
-        ? jsonResponse(SCHEMA_PAYLOAD)
-        : jsonResponse({ code: "not_found" }, 404),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-    const result = await fetchDataExplorer("http://host/preview/3000");
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.data.routes).toEqual([]);
   });
 });
