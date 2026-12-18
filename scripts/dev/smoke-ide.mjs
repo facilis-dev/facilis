@@ -238,6 +238,12 @@ async function startDevServer() {
       cwd: REPO_ROOT,
       env: {
         ...process.env,
+        // A developer's gitignored ide/.env is a manual AI probe; the gate picks the mock
+        // provider itself, and an empty process value wins over .env in Vite's loader.
+        VITE_DEEPSEEK_API_KEY: "",
+        VITE_DEEPSEEK_MODEL: "",
+        VITE_DEEPSEEK_BASE_URL: "",
+        VITE_MCP_SERVERS: "",
         NODE_OPTIONS: [process.env.NODE_OPTIONS, "--max-old-space-size=" + heapMb]
           .filter(Boolean)
           .join(" "),
