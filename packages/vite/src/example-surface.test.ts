@@ -71,7 +71,7 @@ describe("the examples' dependency surface", () => {
     const versions = new Set(
       [...lock.matchAll(/'@vitejs\/plugin-react@(\d[^'(\s]*)'/g)].map((match) => match[1]),
     );
-    expect([...versions]).toEqual(["6.1.2"]);
+    expect([...versions]).toEqual(["6.3.1"]);
   });
 });
 

@@ -46,7 +46,7 @@ function diagnosticsExpression() {
     const timeout = (what) => new Promise((resolve) => setTimeout(() => resolve({ ready: false, reason: 'timeout: ' + what }), 60000));
     const results = [];
     try {
-      const getWorker = await monaco.languages.typescript.getTypeScriptWorker();
+      const getWorker = await monaco.typescript.getTypeScriptWorker();
       for (const relative of files) {
         const absolute = folder.rootPath + "/" + relative;
         const uri = monaco.Uri.file(absolute);

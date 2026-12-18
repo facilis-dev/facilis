@@ -91,7 +91,7 @@ export function fullstackPackageJson(
         : publishedFrameworkPin(name, frameworkPackageMinimums)
       : spec;
   }
-  // Nitro 3.0.260903-beta imports a dozen packages it lists only in its devDependencies —
+  // Nitro 3.0.261211-rc imports packages it lists only in its devDependencies —
   // but it also vendors pruned copies of them under dist/node_modules, so the runtime's
   // missing-target fallback (fork PR #19, D-024) loads their ESM builds and the project no
   // longer declares them. These three it does not vendor: picomatch is __require'd by
@@ -100,7 +100,7 @@ export function fullstackPackageJson(
   const extras: Record<string, string> = {
     picomatch: "^4.0.3",
     "@vercel/queue": "^0.5.1",
-    rolldown: "1.2.15",
+    rolldown: "1.5.1",
   };
   for (const [name, spec] of Object.entries(extras)) {
     if (dependencies[name] === undefined) dependencies[name] = spec;
@@ -108,13 +108,13 @@ export function fullstackPackageJson(
   const devDependencies: Record<string, string> = {
     // The IDE feeds installed @types/*.d.ts files to Monaco's TypeScript service, so a
     // project without these reports TS2307 "Cannot find module 'react'" on src/app.tsx.
-    "@types/react": example.devDependencies["@types/react"] ?? "19.3.0",
+    "@types/react": example.devDependencies["@types/react"] ?? "19.3.4",
     "@types/react-dom": example.devDependencies["@types/react-dom"] ?? "19.3.0",
     // Tailwind CSS v4 is the v2 template's styling layer, and its toolchain is a VM-only
     // addition that must not leak into the example: the oxide wasm32 binding is added by
     // vmDevDependencies for exactly that reason (D-090, D-20261213 §6).
     ...vmDevDependencies(tailwindVersion),
-    vite: example.devDependencies["vite"] ?? "8.3.5",
+    vite: example.devDependencies["vite"] ?? "8.4.4",
     // Framework build dependencies: the project's vite.config.ts imports @facilis.dev/vite,
     // and the example declares it as a devDependency — copying only `dependencies` below
     // would silently drop the preset from the generated manifest. Each package pins its own

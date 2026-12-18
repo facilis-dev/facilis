@@ -23,7 +23,7 @@ import type { ProjectTemplate } from "../vv/project-manifest";
 export const PROJECT_PACKAGE_MANAGER = "npm@12.2.1";
 
 /** The wasm32 rolldown binding Vite 8 needs where process.arch is "wasm32" (DEV.md 6.1). */
-export const ROLLDOWN_WASM_BINDING = "~1.2.0";
+export const ROLLDOWN_WASM_BINDING = "~1.5.0";
 
 /** The verified interim pins Vite 8's wasi binding needs in the VM (DEV.md 6.1). */
 export const VM_OVERRIDES: Readonly<Record<string, string>> = {

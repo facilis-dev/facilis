@@ -195,7 +195,7 @@ worker memory and the second tab boots **+2.5-2.9 s** (it restores the shared tr
 servers bind 5173 in their own VM, which is why the preview Service Worker routes per preview
 frame rather than per port. `pnpm ide:smoke:multitab` is the acceptance run (~4 min).
 
-**Vite version:** the templates ship **Vite 8** (`8.3.5` in the examples). The version comes
+**Vite version:** the templates ship **Vite 8** (`8.4.4` in the examples). The version comes
 from the inlined example (`example-template.ts`), **not** from `src/facilis/project-files.ts`,
 which holds no Vite pin; D-207 lifts the D-021 Vite 7 pin (the upstream catalog's pin went with
 the catalog itself, D-051). The `@rolldown/binding-wasm32-wasi` entries stay so the wasm binding
@@ -232,7 +232,7 @@ provide), there is no `nitro.config.ts`, and `vite.config.ts` never imports Nitr
 The probe also drives a full database roundtrip — register, log in, `POST /api/todos`, read
 the list back — and reports it to the smoke as `facilisDbInsert`/`facilisDbQuery`: PGlite,
 the dev-boot schema reconcile and the authorized-handler stack only prove themselves inside the
-VM, not in Node (migrations are retired, D-158/D-201). Its `package.json` pins `@types/react`/`@types/react-dom` 19.3.0 because Monaco's
+VM, not in Node (migrations are retired, D-158/D-201). Its `package.json` pins the React type packages because Monaco's
 TypeScript service only sees installed `@types/*.d.ts` — without them the editor reports
 TS2307 on `react`. The generated project installs with **npm**
 (D-032). The `@facilis.dev/*` packages are ordinary **registry dependencies**, installed from

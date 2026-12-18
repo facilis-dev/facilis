@@ -1231,7 +1231,7 @@ export const facilisNitroModule: NitroModule = {
 }
 ```
 
-> **Nitro v3 note (verified 2026-10-25 against `nitro@3.0.260903-beta`):** there is no
+> **Nitro v3 note (verified 2026-12-18 against `nitro@3.0.261211-rc`):** there is no
 > `nitro/kit` entry point and no `defineNitroModule` helper — a Nitro module is a plain
 > object `{ name, setup(nitro) }` typed via `NitroModule` from `nitro/types` (D-010).
 > `nitro()` from `nitro/vite` returns `Plugin[]`; a Vite plugin may carry the module on its

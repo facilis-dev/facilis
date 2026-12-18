@@ -64,7 +64,7 @@ describe("generated project config", () => {
     // The IDE feeds installed @types/*.d.ts to Monaco's TS service; without these the
     // template's src/App.tsx reports TS2307 "Cannot find module 'react'".
     const devDependencies = parse<PackageJson>("package.json").devDependencies;
-    expect(devDependencies["@types/react"]).toBe("19.3.0");
+    expect(devDependencies["@types/react"]).toBe("19.3.4");
     expect(devDependencies["@types/react-dom"]).toBe("19.3.0");
   });
 

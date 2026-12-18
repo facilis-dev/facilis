@@ -24,8 +24,8 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@levischuck/tiny-cbor": "0.2.2",
-    "@xmldom/xmldom": "0.8.15",
+    "@levischuck/tiny-cbor": "0.4.2",
+    "@xmldom/xmldom": "0.9.12",
     "oxlint": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",
@@ -34,10 +34,10 @@
   "dependencies": {
     "@facilis.dev/db": "workspace:*",
     "@node-saml/node-saml": "5.2.0",
-    "@simplewebauthn/browser": "14.0.0",
-    "@simplewebauthn/server": "14.1.0",
+    "@simplewebauthn/browser": "14.2.0",
+    "@simplewebauthn/server": "14.2.1",
     "drizzle-orm": "0.45.4",
-    "jose": "6.2.13"
+    "jose": "6.3.1"
   },
   "publishConfig": {
     "access": "public"

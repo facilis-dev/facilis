@@ -5,7 +5,7 @@
 
 import { useEffect, useRef } from "react";
 import type * as Monaco from "monaco-editor";
-import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
+import EditorWorker from "monaco-editor/editor/editor.worker?worker";
 import { useTheme } from "next-themes";
 import { t } from "@/i18n";
 import { appearanceOf } from "@/ui-themes";
