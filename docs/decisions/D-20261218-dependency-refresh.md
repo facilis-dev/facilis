@@ -20,10 +20,10 @@ crossed several majors: React Flow 13, Ignore 7, unplugin-icons 24, web-vitals 6
   SDK line without a peer conflict. The server OpenTelemetry line moves to SDK 3.2.0 and
   instrumentation 0.303.0. Nitro's test-only instrumentation-fetch stays at 0.217.0 so the
   trace-correlation gate exercises the exact instrumentation RUM registers in the browser.
-- Keep the Node type surface on the latest 22.x line, 22.20.8, not 26.x. Node 26 types
-  change `ReadableStream`'s async-iterator shape and fail the read-only vendor/vivari
-  sources in the IDE program; that mismatch needs an upstream Vivari change, not a local
-  cast or a weakened type gate.
+- Move the Node type surface to 26.6.12. Node 26 types initially failed the read-only
+  vendor/vivari `OutputStream` interface; the fork fixed it (kele23/vivari#8) and the pin
+  moved with it (D-20261218-vendor-pin-v1-14-1-and-node-26-types), so the type gate keeps
+  the runtime's real API surface instead of an older type line.
 - Follow the Monaco 0.58 module layout: the language-service namespaces moved from
   `monaco.languages.typescript` to the top-level `monaco.typescript`, and worker entries
   resolve through the package's exports map without the legacy `esm/vs` prefix. The IDE
@@ -35,8 +35,8 @@ crossed several majors: React Flow 13, Ignore 7, unplugin-icons 24, web-vitals 6
 **Consequences.** `pnpm-lock.yaml` carries the new resolution graph and the examples ship
 the same Vite version as the framework and IDE templates. The web RUM dependency surface
 remains independent until a 3.x web SDK release can collapse it; D-209 is the place to
-record that future migration. The Node 26 types and the Nitro test instrumentation remain
-deliberately below their latest releases for the two reasons above.
+record that future migration. Nitro's test instrumentation remains deliberately at 0.217.0
+for the reason above; the Node types follow the fork's Node 26 fix.
 
 **Verification.**
 
