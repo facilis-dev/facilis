@@ -22,7 +22,7 @@ async function fetchNativeSpec(): Promise<OpenApiDocument | null> {
 /**
  * GET /_openapi.json — the public, AST-augmented OpenAPI document (SPEC §6.9).
  *
- * Nitro's own generator stays intact on /_facilis/openapi.json; this handler fetches
+ * Nitro's own generator stays intact on /__facilis/openapi.json; this handler fetches
  * it in-process and merges the metadata Nitro's scanner cannot see.
  */
 export default defineHandler(async () => {

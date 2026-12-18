@@ -43,7 +43,7 @@ describe("reserved route prefix (invariant 6, D-215)", () => {
 
   it("errors on the framework OpenAPI routes", () => {
     expect(codes("server/routes/_openapi.json.get.ts")).toEqual([CODE]);
-    expect(codes("server/routes/_facilis/openapi.json.get.ts")).toEqual([CODE]);
+    expect(codes("server/routes/__facilis/openapi.json.get.ts")).toEqual([CODE]);
   });
 
   it("errors on the SSO namespace and the token endpoint", () => {
