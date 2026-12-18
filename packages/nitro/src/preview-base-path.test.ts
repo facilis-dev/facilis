@@ -45,7 +45,7 @@ describe("rewritePreviewUrl", () => {
     ["/preview/3000", null],
     ["/preview/4000/api/todos", null],
     // Framework/dev-internal, or not a path at all.
-    ["/__facilis/manifest", null],
+    ["/__facilis/health", null],
     ["/__facilis", null],
     ["/@vite/client", null],
     ["/@id/abc", null],

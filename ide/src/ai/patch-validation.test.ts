@@ -41,7 +41,6 @@ function host(overrides: Partial<PatchValidationHost> = {}): PatchValidationHost
       "src/app.tsx",
     ],
     read: async (path) => SOURCES[path] ?? "",
-    manifestBase: () => null,
     syntaxChecker: () => ({ check: async () => [] }),
     ...overrides,
   };

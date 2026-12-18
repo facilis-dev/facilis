@@ -1,7 +1,8 @@
-// Narrowing for the Entity Explorer's endpoint payload and manifest routes. Kept apart
-// from data-explorer-client.ts (which owns transport) so each file stays well under the
+// Narrowing for the Entity Explorer's endpoint payload and the analyzer's route facts. Kept
+// apart from data-explorer-client.ts (which owns transport) so each file stays well under the
 // 300-line limit.
 
+import type { RouteFact } from "@facilis.dev/analyze";
 import type {
   CodeTable,
   DataExplorerData,
@@ -33,16 +34,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function readString(value: unknown): string | null {
   return typeof value === "string" ? value : null;
-}
-
-function readStringArray(value: unknown): string[] | null {
-  if (!Array.isArray(value)) return null;
-  const strings: string[] = [];
-  for (const entry of value) {
-    if (typeof entry !== "string") return null;
-    strings.push(entry);
-  }
-  return strings;
 }
 
 function parseColumn(value: unknown): ExplorerColumn | null {
@@ -163,22 +154,17 @@ export function parseSchemaPayload(value: unknown): Omit<DataExplorerData, "rout
   };
 }
 
-/** Read the route metadata out of a manifest (SPEC §6.9); unknown entries are skipped. */
-export function parseRoutes(value: unknown): ExplorerRoute[] {
-  if (!Array.isArray(value)) return [];
-  const routes: ExplorerRoute[] = [];
-  for (const entry of value) {
-    if (!isRecord(entry)) continue;
-    const method = readString(entry["method"]);
-    const path = readString(entry["path"]);
-    if (method === null || path === null) continue;
-    routes.push({
-      method,
-      path,
-      sourceFile: readString(entry["sourceFile"]),
-      dbTables: readStringArray(entry["dbTables"]) ?? [],
-      dbColumns: readStringArray(entry["dbColumns"]) ?? [],
-    });
-  }
-  return routes;
+/**
+ * Project the analyzer's route facts onto the "used by" rows of the schema tables. A null
+ * db surface stays empty here only for display: the analyzer's fail-closed diagnostics
+ * (not this projection) are what keep an unknown surface from looking like "no tables".
+ */
+export function explorerRoutesFromFacts(facts: readonly RouteFact[]): ExplorerRoute[] {
+  return facts.map((fact) => ({
+    method: fact.method,
+    path: fact.path,
+    sourceFile: fact.sourceFile,
+    dbTables: [...(fact.dbTables ?? [])],
+    dbColumns: [...(fact.dbColumns ?? [])],
+  }));
 }

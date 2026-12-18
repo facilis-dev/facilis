@@ -15,7 +15,6 @@ function host(git: GitAccess | undefined): PatchValidationHost {
   return {
     files,
     read,
-    manifestBase: () => null,
     syntaxChecker: () => ({ check: async () => [] }),
     analyze: (patches) => analyzeHostFiles(files(), read, patches),
     ...(git === undefined ? {} : { git }),
@@ -75,7 +74,7 @@ describe("git tool advertisement", () => {
     const without = createToolRouter(host(undefined))
       .specs()
       .map((spec) => spec.name);
-    expect(withGit).toHaveLength(20);
+    expect(withGit).toHaveLength(19);
     expect(withGit).toContain("git_status");
     expect(withGit).toContain("git_pull_request");
     expect(without).not.toContain("git_status");

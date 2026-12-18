@@ -4,7 +4,7 @@ import { PgTable } from "drizzle-orm/pg-core";
 import type { FacilisDb } from "./client.ts";
 import { snapshotTable } from "./snapshot-readers.ts";
 
-/** SPEC §7.3 taxonomy. Core re-exports these types as the manifest contract. */
+/** SPEC §7.3 taxonomy. Core re-exports these types as shared project contracts. */
 export type PolicyCommand = "SELECT" | "INSERT" | "UPDATE" | "DELETE" | "ALL";
 
 export interface PolicySnapshot {

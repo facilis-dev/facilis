@@ -1,11 +1,17 @@
 # 📘 Facilis — Full Specification
 
-**Version:** 1.61 (The minimal example manifest, D-20261213-the-example-dependency-surface-is-the-frameworks-install-surface)
+**Version:** 1.62 (Retire the runtime manifest endpoint, D-20261218-retire-the-manifest-endpoint)
 **Status:** Phases 0–4 are complete and verified (headless suites + the browser harness, `pnpm ide:smoke`); Phase 5 is retired (D-131) and Phase 6 (polish + demo) is in progress; Phase 7+ is the post-MVP backlog. The current state is in [`STATUS.md`](./STATUS.md); the phase table is §12.
 **Purpose:** Single source of truth for development
 
 **Changelog:**
 
+- v1.62 — Project introspection is analyzer-only: `/__facilis/manifest` and
+  `/__facilis/manifest/revision` are retired (D-20261218-retire-the-manifest-endpoint), the IDE
+  panels and AI tools read `@facilis.dev/analyze` facts, `/__facilis/health` stays the dev
+  liveness/revision probe, and boot warnings are operator log lines. The manifest builder,
+  section/summary contracts and framework-version virtual exports leave the packages. §6, §7.3,
+  §8.5, §9.3 and §11.4 follow.
 - v1.61 — The examples declare only the framework packages, `react`, `react-dom` and `vite`
   (epic #347, issue #358). `nitro` leaves every example because `@facilis.dev/nitro` declares it a
   **required** peer (npm ≥ 7 installs it) and `@electric-sql/pglite` leaves because
@@ -181,7 +187,7 @@
   pass and no validator rule (§9.3 stays at 23 rules), and leaves the raw-client ban intact.
 - v1.43 — A project route may not shadow a framework-owned path (D-215, issue #173). The
   analyzer derives each route's path from the Nitro file-router facts and reports
-  `reserved-route-prefix` for a route under `/__facilis/**` (manifest, health, dev consoles,
+  `reserved-route-prefix` for a route under `/__facilis/**` (health, dev consoles,
   telemetry), the OpenAPI documents, the SSO namespace (`/api/auth/sso/**`) or the token
   endpoint (`/api/auth/token`); a route file under `server/{routes,api}/__facilis/**` fails on
   its location too. The pinned list is derived from `@facilis.dev/nitro`'s route constants and
@@ -309,7 +315,7 @@
 3. [Architecture Overview](#3-architecture-overview)
 4. [Repository Layout](#4-repository-layout)
 5. [Facilis Packages](#5-facilis-packages)
-6. [The `/__facilis/manifest` Endpoint](#6-the-__facilismanifest-endpoint)
+6. [Project Introspection and the Dev Control Plane](#6-project-introspection-and-the-dev-control-plane)
 7. [Type Reference](#7-type-reference)
 8. [Security Model](#8-security-model)
 9. [AI Orchestration](#9-ai-orchestration)
@@ -348,7 +354,7 @@ Pre-constructed elements are **code**: NPM packages that export components, rout
 | **Code is the source of truth** | The UI visualizes and proposes; the filesystem is authoritative. |
 | **Vivari is the OS** | All filesystem access goes through Vivari's VFS. OPFS is a write-behind mirror. Never bypass. |
 | **Vite is the runtime** | Nitro v3 runs as a Vite plugin. `vite dev` is the single dev server. One process, one port, one HMR loop. |
-| **The endpoint is a projection** | `/__facilis/manifest` reflects the running project. It is never committed. It cannot drift from code. |
+| **The analyzer is the projection** | Static project facts come from `@facilis.dev/analyze` over the project's source; nothing is a committed manifest projection. |
 | **Security is structural** | `defineAuthorizedHandler` + RLS + Zod. A bug in one layer is caught by the next. |
 | **Extensibility via NPM** | Components, resources, and auth flows are standard TypeScript packages. No plugin registry, no manifest file. |
 | **Static Studio, zero backend** | The IDE is an SPA served from a CDN. Git is identity. AI is BYO-key. |
@@ -455,7 +461,7 @@ Pre-constructed elements are **code**: NPM packages that export components, rout
 | **OPFS** | Mirror persisted by `opfs-persistence.js`. Not accessed directly by Studio. |
 | **Vite** | The dev server. Serves the React client with HMR, runs Nitro as a plugin, exposes a single origin for preview. |
 | **Nitro plugin** | Mounted inside Vite. Serves API routes, generates OpenAPI, runs the server code in an isolated worker. |
-| **`/__facilis/manifest`** | Runtime projection of the running project. Consumed by AI, visualizer, entity explorer. |
+| **`@facilis.dev/analyze`** | Static project facts (routes, schema, config, i18n, graph, diagnostics), consumed by the IDE and the AI validator. |
 | **`/_openapi.json`** | Nitro-generated OpenAPI 3.1.0 spec, enriched with `x-db-tables` / `x-db-columns` / `x-permission`. |
 | **`@facilis.dev/*` packages** | The framework itself. Installed in every generated project. |
 
@@ -483,7 +489,7 @@ User chat ──→ AI (BYO key) ──→ AIResponse (JSON)
               (client)        reload (server)
                     │               │
                     ▼               ▼
-              Preview updated   /__facilis/manifest refreshed
+              Preview updated   Analyzer re-reads the VFS
                                     │
                                     ▼
                              Visualizer updates
@@ -502,7 +508,7 @@ User chat ──→ AI (BYO key) ──→ AIResponse (JSON)
 │   │   ├── src/
 │   │   │   ├── config.ts             defineConfig()
 │   │   │   ├── route.ts              defineAuthorizedHandler()
-│   │   │   ├── manifest.ts           BlockManifest, FacilisManifest types
+│   │   │   ├── project-types.ts      shared route/block/locale types
 │   │   │   ├── i18n.ts               t(), catalog registry
 │   │   │   ├── schema-plan/          release-time schema-diff generator (planSchema, D-158)
 │   │   │   ├── release.ts            ReleasePreview types
@@ -555,8 +561,6 @@ User chat ──→ AI (BYO key) ──→ AIResponse (JSON)
 │       │   └── runtime/
 │       │       ├── routes/
 │       │       │   ├── __facilis/
-│       │       │   │   ├── manifest.get.ts
-│       │       │   │   ├── manifest/revision.get.ts
 │       │       │   │   └── health.get.ts
 │       │       │   └── dev/
 │       │       │       ├── query.post.ts     (query preview)
@@ -791,18 +795,17 @@ export {
 } from "./security-surface"
 export type { SecuritySurfaceDocument, SecuritySurfaceRoute } from "./security-surface"
 
-// Manifest types
+// Shared project types (the runtime manifest is retired)
 export type {
   BlockManifest,
   ApiHint,
-  FacilisManifest,
   RouteMeta,
   SchemaSnapshot,
   TableSnapshot,
   ColumnSnapshot,
   ForeignKeySnapshot,
   PolicySnapshot,
-} from "./manifest"
+} from "./project-types"
 
 // Release tooling (D-086: the engine is browser-safe so the Studio imports it;
 // the schema lens is planSchema over the declared snapshots, D-158/D-159, issue #48)
@@ -1118,9 +1121,9 @@ export const authTotpChallenges = pgTable("auth_totp_challenges", { /* id (sha25
 The headless-blocks package never shipped and is retired: the template v2 frontend copies Base
 UI primitives into the project (`src/components/ui`, D-090/D-096) and the AI writes pages against
 that owned source, so a versioned block supply chain has no consumer. The skeleton package is
-deleted (§12 keeps the Phase 5 number as a tombstone). The `BlockManifest` type and the
-manifest `blocks` section stay as a reserved, always-empty slot (§7.2/§7.3); dropping them is a
-manifest revision, not part of this retirement.
+deleted (§12 keeps the Phase 5 number as a tombstone). The `BlockManifest` type stays as a
+reserved slot (§7.2) and the validator's block list is always empty (D-131); the runtime
+manifest endpoint that once carried it is retired.
 
 ### 5.5 `@facilis.dev/ai`
 
@@ -1177,7 +1180,7 @@ export function facilis(): FacilisPlugins {
 
 The plugin also owns the route-metadata virtual module: it analyzes the project with
 `@facilis.dev/analyze` (parser injected from `rolldown/utils`), maps the route facts to the
-manifest/OpenAPI contract and invalidates on any project source edit. `facilis()` takes no
+OpenAPI contract and invalidates on any project source edit. `facilis()` takes no
 options; the analyzer owns the DSL layout (`server/routes/**`, `server/api/**`).
 
 **Declared-surface gate and export (D-226).** At `buildStart` the plugin runs
@@ -1218,8 +1221,6 @@ export const facilisNitroModule: NitroModule = {
 
     // 3. Register the meta routes
     nitro.options.handlers.push(
-      { route: "/__facilis/manifest", handler: "./runtime/routes/__facilis/manifest.get" },
-      { route: "/__facilis/manifest/revision", handler: "./runtime/routes/__facilis/manifest/revision.get" },
       { route: "/__facilis/health", handler: "./runtime/routes/__facilis/health.get" },
     )
   },
@@ -1334,7 +1335,7 @@ schedule it for a future instant, then read, inspect or cancel it. The design re
 - **Definitions** are one default export per `server/jobs/**/*.ts` (`defineJob`), nested
   directories allowed, `*.test.ts` ignored. The Nitro module registers the `#facilis/jobs`
   virtual module (the same mechanism as `#facilis/config`), which renders the scanned modules as
-  `JobModule[]`; an invalid or duplicate definition becomes a `job_definition_invalid` manifest
+  `JobModule[]`; an invalid or duplicate definition becomes a `job_definition_invalid` boot
   warning and is skipped, never a boot failure.
 - **Engine.** `src/runtime/jobs/engine.ts` starts at most `jobs.maxConcurrent` attempts, claims
   due `queued` rows in `runAt` order, retries a failed attempt with exponential backoff while
@@ -1385,7 +1386,7 @@ approval steps, advanced by the same server process that runs the jobs. The desi
 - **Definitions** are one default export per `server/workflows/**/*.ts` (`defineWorkflow`), nested
   directories allowed, `*.test.ts` ignored. The Nitro module registers the `#facilis/workflows`
   virtual module, rendered as `WorkflowModule[]`; an invalid or duplicate definition becomes a
-  `workflow_definition_invalid` manifest warning and is skipped, never a boot failure.
+  `workflow_definition_invalid` boot warning and is skipped, never a boot failure.
 - **Runtime tick.** With `workflows.persist` and both migrated tables the runner expires due tasks,
   resumes waiting runs whose task settled, advances running runs whose step job settled, and
   dispatches the current step. Every transition is a compare-and-set short transaction, and the
@@ -1479,10 +1480,10 @@ storage: {
 | dev | `driver: "local"` writes `<project>/.facilis/binary/<hh>/<hash>` through the project filesystem, so the VFS/OPFS mirror persists it; the directory is self-ignored for git |
 | prod | `driver: "s3"` — S3-compatible bucket, key `blobs/<hash>` (AWS S3, Cloudflare R2, MinIO; one SigV4 driver, no SDK) |
 | secrets | environment only, never config: `FACILIS_S3_ACCESS_KEY_ID`, `FACILIS_S3_SECRET_ACCESS_KEY` (optionally `FACILIS_S3_SESSION_TOKEN`) and `FACILIS_STORAGE_SECRET`, the download-token HMAC key required in production; at-rest encryption adds the `FACILIS_STORAGE_ENCRYPTION_*` keys only when it is enabled (below) |
-| boot | the runtime boot configures the driver (local in dev, S3 in production) and the `facilis-context` middleware exposes it as `ctx.storage`. A production boot with `driver: "local"` refuses storage (`storage_local_in_production`), an S3 driver without `FACILIS_S3_ACCESS_KEY_ID`/`FACILIS_S3_SECRET_ACCESS_KEY` is `storage_s3_credentials_missing`, production without the token secret is `storage_secret_missing`, and an unexpected driver-construction failure is `storage_boot_failed`. Each is a manifest warning, not a boot failure: `ctx.storage.available` is false and the file routes answer `storage_unavailable` (503) while the rest of the app keeps working |
+| boot | the runtime boot configures the driver (local in dev, S3 in production) and the `facilis-context` middleware exposes it as `ctx.storage`. A production boot with `driver: "local"` refuses storage (`storage_local_in_production`), an S3 driver without `FACILIS_S3_ACCESS_KEY_ID`/`FACILIS_S3_SECRET_ACCESS_KEY` is `storage_s3_credentials_missing`, production without the token secret is `storage_secret_missing`, and an unexpected driver-construction failure is `storage_boot_failed`. Each is a boot warning, not a boot failure: `ctx.storage.available` is false and the file routes answer `storage_unavailable` (503) while the rest of the app keeps working |
 | encryption | opt-in at-rest encryption: `storage.encryption.enabled` (default `false`, D-117); only the boolean is config, the key material is environment only (below). The app encrypts while it streams, before the driver sees the bytes — AES-256-GCM envelope encryption with a random 256-bit per-blob DEK wrapped by the project's KEK, 1 MiB chunks and a self-describing `FACILIS1` header (version 1, key id, chunk size, wrap nonce, wrapped DEK). There is no plaintext length or chunk count in the header: each chunk's AAD binds the full header, its index and a final-chunk flag, so a tampered, reordered or truncated blob fails authentication without the encryptor knowing the size up front (the encryptor holds at most one chunk) |
 | encryption keys | environment only and required when encryption is enabled: `FACILIS_STORAGE_ENCRYPTION_KEY` (32-byte KEK, base64 or 64-character hex), `FACILIS_STORAGE_ENCRYPTION_KEY_ID` (optional active-key label, default `primary`; `/^[A-Za-z0-9._-]{1,64}$/`) and `FACILIS_STORAGE_ENCRYPTION_RETIRED_KEYS` (optional JSON object `{ keyId: key }`, decrypt-only). Dev needs an explicit key too: there is no per-boot random KEK, because blobs would become undecryptable after a restart |
-| encryption boot | enabled without a key is the `storage_encryption_key_missing` manifest warning; an unparseable key, an invalid key id or malformed retired-keys JSON is `storage_encryption_key_invalid`. Like the other `storage_*` warnings they never fail the boot: `ctx.storage.available` is false and the file routes answer `storage_unavailable` (503) while the rest of the app keeps working |
+| encryption boot | enabled without a key is the `storage_encryption_key_missing` boot warning; an unparseable key, an invalid key id or malformed retired-keys JSON is `storage_encryption_key_invalid`. Like the other `storage_*` warnings they never fail the boot: `ctx.storage.available` is false and the file routes answer `storage_unavailable` (503) while the rest of the app keeps working |
 | drivers | package API: `createLocalStorage({ rootDir })`, `createS3Storage({ bucket, region, endpoint?, ... })`, `createEncryptedStorage({ driver, keys })` (the streaming envelope wrapper, D-117), `contentHash` and the token helpers; `put(source)`/`get(hash)` stream and `put` is idempotent per content hash |
 | content addressing | the content hash is sha-256 of the **stored** bytes: plaintext when encryption is off, ciphertext when on. Encrypted mode therefore disables dedupe across uploads (equal plaintexts become distinct blobs) while `facilis_files.size` and `maxUploadBytes` stay the plaintext size |
 | encryption downloads | with encryption on there is no S3 presigned redirect: the bucket holds only ciphertext, so `createEncryptedStorage` exposes no `signedGetUrl` and `sendStoredFile` always proxies through the app, decrypting while it streams. S3 server-side encryption (SSE-S3/SSE-KMS) is orthogonal and can be layered underneath — it protects the bucket, while this layer protects a copied body or a bucket reader |
@@ -1514,7 +1515,7 @@ config runs inside the WebContainer, where only the bundler's oxc is proven to l
 values are explicit (`null`/unknown entries, never defaults), the DSL is forced by the
 `defineAuthorizedHandler`/`defineConfig`/`pgTable`/`api()`/`t()` contract, and the runtime
 wrapper remains the security boundary. Used by the IDE project graph and patch validation, the
-AI validator, and the Nitro manifest/OpenAPI facts. The browser IDE supplies the installed framework declarations it would otherwise lack by inlining `@facilis.dev/auth` and `@facilis.dev/db`'s source at build time (D-130), so re-exported framework tables and their edges reach the graph without a `node_modules` crawl. It also reports `import-cycle` (warning) once per strongly connected component of the project's static import/re-export graph, naming a representative cycle path capped at eight entries; framework and `node_modules` overlays are excluded, and a self-import is a one-node cycle (D-217).
+AI validator, and the Nitro OpenAPI facts. The browser IDE supplies the installed framework declarations it would otherwise lack by inlining `@facilis.dev/auth` and `@facilis.dev/db`'s source at build time (D-130), so re-exported framework tables and their edges reach the graph without a `node_modules` crawl. It also reports `import-cycle` (warning) once per strongly connected component of the project's static import/re-export graph, naming a representative cycle path capped at eight entries; framework and `node_modules` overlays are excluded, and a self-import is a one-node cycle (D-217).
 
 ### 5.12 `@facilis.dev/frontend`
 
@@ -1600,54 +1601,30 @@ bump — never a patch. The analyzer classifies the specifier as the router wher
 render-guard facts are identical through either entry point, and a project that still imports the
 bare package keeps working.
 
-## 6. The `/__facilis/manifest` Endpoint
+## 6. Project Introspection and the Dev Control Plane
 
-### 6.1 Transport
+### 6.1 Analyzer Facts
 
-| Property | Value |
-|---|---|
-| Method | `GET` |
-| Path | `/__facilis/manifest` |
-| Availability | `NODE_ENV` is `development`/`test` (anything else, including unset, is production → 404; D-146) |
-| Auth | None (dev-only, origin-locked) |
-| Content-Type | `application/json; charset=utf-8` |
+The Studio's project facts — config, routes, tables, views, pages, locale catalogues, graph,
+diagnostics and the declared security surface — come from `@facilis.dev/analyze` over the
+project's VFS sources (D-092). The analyzer is the single source of static facts: the IDE reads
+the same source bytes the runtime does, and the AI validator consumes the same `Analysis` plus
+only `package.json` and `tsconfig.json` (installed packages and path aliases). No HTTP manifest
+projection exists: `/__facilis/manifest` and `/__facilis/manifest/revision` were retired
+(D-20261218-retire-the-manifest-endpoint). Boot and runtime warnings are operator log lines
+(§8.7), not an HTTP payload.
 
-**Query parameters:**
+### 6.2 Retired Runtime Manifest
 
-- `sections` — comma-separated: `config,blocks,routes,schema,i18n,meta`
-- `since` — revision hash for 304 short-circuit
-- `format` — `"full"` (default) or `"summary"`
+The manifest envelope, section filter, summary, ETag and revision-poll contracts are gone with
+the endpoint. Their data is either analyzer facts, the live schema endpoint below, or a log
+line; there is no compatibility surface to preserve in a 0.x release.
 
-**Phase 1 note:** `format=summary` returns the compact envelope
-`{ revision, generatedAt, sections, summary, warnings }` — the summary is not a
-`Partial<FacilisManifest>`, so it is not nested under `manifest`. The full form is
-unchanged.
+### 6.3 Dev Control-Plane Endpoints
 
-**Response headers:**
-
-- `ETag: W/"<revision>"`
-- `Cache-Control: no-cache`
-- `X-Facilis-Revision: <revision>`
-- `X-Facilis-Partial: true` (if any section failed)
-
-### 6.2 Response Envelope
-
-```typescript
-interface FacilisMetaResponse {
-  revision: string
-  generatedAt: string          // ISO
-  sections: FacilisSection[]
-  manifest: Partial<FacilisManifest>
-  warnings: ManifestWarning[]
-}
-```
-
-### 6.3 Companion Endpoints
-
-| Endpoint | Purpose | Size |
+| Endpoint | Purpose | Payload |
 |---|---|---|
-| `/__facilis/manifest/revision` | Cheap freshness poll (60 bytes) | `{ revision, generatedAt }` |
-| `/__facilis/health` | Boot detector | `{ status, bootedAt, revision }` |
+| `/__facilis/health` | Dev liveness probe; the framework revision feeds the cheap freshness poll | `{ status, bootedAt, revision }` |
 | `/__facilis/dev/schema` | Code ↔ live schema + typed drift (§11.1, D-083) | `{ code, live, drift, warnings }` |
 | `/__facilis/dev/query` | Read-only SQL console (§11.2, D-097) | `{ columns, rows, rowCount, elapsedMs, truncated }` |
 | `/__facilis/dev/view` | Create/replace a view; optional declared permission (§11.2, D-097/D-098) | `{ name }` |
@@ -1656,18 +1633,17 @@ interface FacilisMetaResponse {
 
 | Status | When |
 |---|---|
-| 200 | Manifest returned (full or partial) |
-| 304 | `If-None-Match` matches current revision |
-| 400 | Invalid `sections` value |
+| 200 | The endpoint answered |
 | 403 | Origin mismatch |
-| 404 | production (`NODE_ENV` not `development`/`test`, D-146) |
-| 503 | Facilis module failed to start |
+| 404 | production (`NODE_ENV` not `development`/`test`, D-146) or disabled feature |
+| 503 | The runtime has no usable database / the framework failed to start |
 
-**Partial failure is 200, not 500.** A broken `db/schema.ts` emits a warning and omits the `schema` section.
+**Partial failure is data, not 500.** A broken `db/schema.ts` is reported by the analyzer
+diagnostics and by the schema endpoint's drift/warnings, never as a manifest section.
 
 ### 6.5 Revision Hashing
 
-`revision` = SHA-1 of concatenated hashes of:
+`/__facilis/health` carries `revision` = SHA-1 of concatenated hashes of:
 
 - `facilis.config.ts` content
 - Sorted list of the schema entry and its imports — the entry resolves in one order, `db/schema.ts` then `db/schema/index.ts` (the order the project's `~` alias resolves, D-20261213/#350), and the discovered paths are hashed with their content, so moving the schema changes the revision
@@ -1675,29 +1651,33 @@ interface FacilisMetaResponse {
 - Sorted `node_modules/*/manifest.*` for block packages — reserved, always empty (D-131)
 - Sorted `locales/*.json`
 
-No file watchers required. Recomputed on every request; clients use ETag.
+No file watchers required. Recomputed on every request.
 
 ### 6.6 Caching Strategy
 
-- **MVP:** Studio polls `/__facilis/manifest/revision` every 2s (and on `visibilitychange`). Full fetch only when revision changes.
-- **Phase 4.5:** WebSocket push via `server/routes/_ws.ts`. Nitro broadcasts `facilis:invalidated` on file change.
+- The Studio polls `/__facilis/health` every 2s while visible and refreshes the live schema when
+  the revision changes.
+- Static project facts are recomputed by the analyzer when the VFS snapshot changes; there is no
+  manifest cache or HTTP invalidation path.
 
 ### 6.7 Boot Lifecycle
 
-| State | `/__facilis/manifest` | Studio |
+| State | `/__facilis/health` | Studio |
 |---|---|---|
 | Vivari not booted | unreachable | Show "Booting…" |
 | Vite starting | unreachable | Retry with backoff |
-| Vite up, Nitro worker starting | 503 or unreachable | Retry with backoff |
-| Vite up, schema broken | 200 + warning | Entity explorer error banner; AI degrades |
-| Vite up, OpenAPI off | 200 + warning | Visualizer shows "enable openAPI" |
-| Vite up, all good | 200 full | All panels live |
+| Vite up, Nitro worker starting | unreachable / non-200 | Retry with backoff |
+| Vite up, schema broken | 200 | Entity explorer surfaces analyzer/dev-schema diagnostics; AI degrades |
+| Vite up, OpenAPI off | 200 | OpenAPI panel shows "enable openAPI" |
+| Vite up, all good | 200 | All panels live |
 
 ### 6.8 Security
 
 - Dev-only guard: production (`NODE_ENV` not `development`/`test`) → 404 (D-146)
-- Origin allowlist: only Vivari preview origin
-- **No secrets** in the manifest. `facilis.config.ts` must never contain them.
+- Origin allowlist: only the Vivari preview origin
+- No secrets in any dev endpoint payload; `facilis.config.ts` must never contain them.
+- Boot warnings go to the operator log through the logging pipeline (§8.7), never to a browser
+  response.
 
 ### 6.9 Route Metadata Extraction
 
@@ -1707,7 +1687,7 @@ No file watchers required. Recomputed on every request; clients use ETag.
 
 **Implementation (2026-11-04, D-092/D-093).** The pass is `@facilis.dev/analyze`'s route facts, not
 a Nitro-local scanner: `packages/nitro/src/route-metadata.ts` maps `RouteFact[]` to the
-manifest/OpenAPI contract and `packages/nitro/src/rolldown-parser.ts` injects `rolldown/utils`
+OpenAPI contract and `packages/nitro/src/rolldown-parser.ts` injects `rolldown/utils`
 as the parser. That parser choice is deliberate: the generated project's Vite config is loaded
 inside the WebContainer with `--configLoader native`, where only the bundler's oxc is proven to
 load, so `@facilis.dev/nitro` must not pull `@facilis.dev/analyze/node` (oxc-parser) into the VM. The
@@ -1946,8 +1926,8 @@ handling a value, is [SECRETS.md](./SECRETS.md) (D-20261206).
 
 ### 7.2 `BlockManifest`
 
-**Reserved (D-131).** No package ships a block manifest any more; the type stays in the
-manifest contract, whose `blocks` section is always empty until a manifest revision drops it.
+**Reserved (D-131).** No package ships a block manifest any more; the type stays as a shared
+contract type while the runtime manifest endpoint is retired.
 
 ```typescript
 interface BlockManifest {
@@ -1969,21 +1949,14 @@ interface ApiHint {
 }
 ```
 
-### 7.3 `FacilisManifest`
+### 7.3 Project Types (manifest retired)
+
+The runtime manifest contract is retired (D-20261218-retire-the-manifest-endpoint); the
+shared types that outlived it live in `packages/core/src/project-types.ts` (static project
+facts are analyzer facts, D-092). The route and schema shapes below remain the contract of
+the OpenAPI facade and the release tooling.
 
 ```typescript
-interface FacilisManifest {
-  framework: { coreVersion: string; nitroVersion: string }
-  project: { config: FacilisConfig }
-  blocks: BlockManifest[]                     // reserved, always empty (D-131)
-  routes: RouteMeta[]
-  schema: SchemaSnapshot
-  i18n: {
-    defaultLocale: string
-    catalogs: Record<string, Record<string, string>>
-  }
-}
-
 interface RouteMeta {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
   path: string
@@ -2434,8 +2407,6 @@ interface OpenProject extends ProjectRef {
   vivariId: string | null
   openFiles: string[]
   activeFile: string | null
-  manifest: FacilisManifest | null
-  manifestStaleAt: string | null
 }
 
 interface GitHostCredential {
@@ -2568,7 +2539,7 @@ integer overrides, and the required `dbTables` array plus the boolean `rawSql`);
 stores is exactly what the job receives and what `get`/`list` return. `JobsApi` is on the
 authorized-handler context (`ctx.jobs`, §7.4) and on the request event's
 `context.facilis.jobs`; it has no HTTP surface of its own. A route always has `ctx.jobs`: if the
-runtime failed to boot (the `jobs_boot_failed` manifest warning) the context middleware omits
+runtime failed to boot (the `jobs_boot_failed` boot warning) the context middleware omits
 `facilis.jobs` and the handler receives an unavailable API whose every call rejects with
 `JobError("job_unavailable")` — a route that never touches jobs keeps serving, and a route that
 calls the API handles the coded failure instead of a framework-wide 500. The unavailable
@@ -2798,7 +2769,7 @@ as `declared` surface. A route that is neither the wrapper nor a declared raw ro
 `undeclared`: it is not mounted and answers 404.
 
 **Prerendering consumes this contract, never weakens it (D-202).** A page is prerender-eligible
-only when every API it calls is `permission: []` (manifest `security: "public"`, D-116) and no
+only when every API it calls is `permission: []` (a public route, D-116) and no
 session-dependent guard wraps it; the prerender pass runs with no identity, and a 401/403
 fails the build instead of emitting a page. `permission: []` semantics are unchanged.
 
@@ -3222,7 +3193,6 @@ classification, not a defect).
 
 | Endpoint | Guard |
 |---|---|
-| `/__facilis/manifest` | 404 in prod, origin allowlist |
 | `/__facilis/dev/schema` | 404 in prod |
 | `/__facilis/dev/query` | 404 in prod, read-only SQL prefix check |
 | `/__facilis/dev/view` | 404 in prod, view name/read-only validation, view permission must exist in `facilis.config.ts` |
@@ -3476,7 +3446,7 @@ The answer never carries a patch set: a returned `patches` field is a contract v
 turn reports the shape error and asks for the files through the tools (D-192). There is no
 proposal/Apply step. The older Model A (preloaded
 context, one-shot) and Model B (per-call tool loop) split is retired design history; the preloaded
-context (file list, config, manifest, `AGENTS.md`) survives as context, not as a chat mode.
+context (file list, config, analyzer facts, `AGENTS.md`) survives as context, not as a chat mode.
 
 ### 9.2 System Prompt (Shared Core)
 
@@ -3537,7 +3507,7 @@ Rules the AI must obey:
 | 20 | `table-class-declared` | error | Every project table in the resulting `db/schema.ts` declares its access class (invariant 4, D-136): `.enableRLS()` + a policy, or an explicit `// system-only` comment on the line above the declaration. RLS with zero policies and an unreadable marker are warnings; framework re-exports are exempt (D-211) |
 | 21 | `get-side-effect-free` | error | A GET (or method-less ALL) route is side-effect free (§8.6): no insert/update/delete/execute on `ctx.db`/`ctx.sudo` and no job-queue mutation, following project-local helper calls. A proven write is an error; an opaque/uninspectable handler body is a warning, never a guessed error; pinned exemptions: the SSO GET/ACS write pair (D-120), the email-verification link GET (D-156) and the framework read-only blueprint GETs. Covers all effective GET-like routes (D-212) |
 | 22 | `raw-sql-system-table-write` | error | Literal raw SQL passed to `db.execute` on `ctx.db`/`ctx.sudo` does not write a seed-only auth table: `role_permissions`, `roles`, `user_roles`, `sessions` are written only by the release seed and the framework auth paths (invariant 8, D-158/D-204). Conservative verb+table matching (insert/update/delete/DDL); dynamic/interpolated SQL is skipped and SELECT via `sudo` is legitimate; framework seed code is exempt. Covers all effective routes and jobs, not only patched ones (D-214) |
-| 23 | `reserved-route-prefix` | error | A project route does not shadow a framework-owned path (invariant 6, D-107/D-116/D-120): `/__facilis/**` (manifest, health, dev consoles, telemetry), `/_openapi.json`, `/_facilis/openapi.json`, `/api/auth/sso/**` and `/api/auth/token`. A route file under `server/{routes,api}/__facilis/**` fails on its location; the pinned list is derived from `@facilis.dev/nitro`'s route constants and drift-guarded, while `/api/files/**` and `/api/jobs/**` are the app's own trees (D-215) |
+| 23 | `reserved-route-prefix` | error | A project route does not shadow a framework-owned path (invariant 6, D-107/D-116/D-120): `/__facilis/**` (health, dev consoles, telemetry), `/_openapi.json`, `/_facilis/openapi.json`, `/api/auth/sso/**` and `/api/auth/token`. A route file under `server/{routes,api}/__facilis/**` fails on its location; the pinned list is derived from `@facilis.dev/nitro`'s route constants and drift-guarded, while `/api/files/**` and `/api/jobs/**` are the app's own trees (D-215) |
 | 24 | `surface-declared` | error | Every capability in a patched file is declared with a non-empty reason (D-226): a raw route with `defineRawRoute`, a server plugin/middleware/module/task with `defineServerExtension`, `rawSql: { reason }`/`ctx.rawDb({ reason })` for database escapes, and a `// dynamic-code: <reason>` marker for `eval`/`new Function`/computed `import()`. `createDb`/`runAs*`/`ensure*` imports are always errors. A declared site also produces a `SurfaceRequest` for the IDE's confirmation card, never a silent write |
 
 Two structural checks run on every patch, with or without a context and before the numbered
@@ -3558,8 +3528,8 @@ with its one warm browser worker, caching the pre-patch analysis; Node tooling u
 never accepts a `.github/workflows` file. An `open` build passes `open` and may write any
 project-relative path except the deny list in the rule 11 row — install surface, VCS/IDE/build
 state and `AGENTS.md` — so root config and `.github/**` are writable. Sources are read only for `package.json` (installed packages) and
-`tsconfig.json` (path aliases); the manifest's `blocks` section is reserved and always empty now
-that no block package ships (D-131). Rule 1 parses through an injected `SyntaxChecker` — the analyzer worker's oxc
+`tsconfig.json` (path aliases); the block list is always empty now that no block package
+ships (D-131). Rule 1 parses through an injected `SyntaxChecker` — the analyzer worker's oxc
 parser in the IDE (D-105), the `@facilis.dev/ai/node` subpath (rolldown/oxc) outside it — and fails
 closed when no checker answers. If the analyzer itself is unavailable the IDE fails the round
 closed with a `project-analysis` error and never applies the patch. A parser/analyzer outage is
@@ -3638,7 +3608,7 @@ IDE chat (D-100, hardened by D-102; D-181/D-192).
 **Status (2026-11-07): the PTC design (D-101/D-103) is the tool runtime.** The model writes
 one JavaScript program per step; the IDE executes it in an opaque-origin sandbox against a
 tool registry whose `source` access is read-only apart from the validated write tools (VFS reads,
-analyzer facts, manifest; MCP servers are the extension seam — the
+analyzer facts; MCP servers are the extension seam — the
 graph and git families write only non-source state) and returns lossless JSON. D-181 adds the write
 family `write_file`/`delete_file`: each call validates one file with §9.3 before it writes, behind
 the clean-tree gate, and is the only source-write path; the final answer is the turn's summary
@@ -3822,7 +3792,7 @@ When the starter project boots inside Vivari, the user runs **`vite dev`** — n
 | **Preview target** | One origin, one port. The preview iframe points at the Vite dev server, which serves both React and `/api/*`. No need to reverse-proxy two ports. |
 | **HMR on client edits** | Vite HMR fires normally. |
 | **Server reload on route edits** | Nitro's worker reloads automatically when files under `server/` change. No manual restart. |
-| **`/__facilis/manifest` reachability** | Served by Nitro inside Vite, on the same origin as the preview. Studio fetches it directly from the preview iframe's origin. |
+| **`/__facilis/health` reachability** | Served by Nitro inside Vite, on the same origin as the preview. Studio fetches it directly from the preview iframe's origin. |
 | **`/_openapi.json` reachability** | Same — Nitro plugin exposes it on the Vite origin. |
 | **PGlite lifecycle** | PGlite is imported by server routes. It boots when the Nitro worker initializes. The Studio does not manage it directly. |
 | **Restart after crash** | If the Vite process dies, the Studio restarts `vite dev` through Vivari. There is no separate Nitro process to restart. |
@@ -3980,7 +3950,7 @@ in the `data` activity view on the left.
   get `view-base` edges, so "which route uses which view" is visible in the graph. The declaration,
   not the observed AST use, is the source: D-157 makes it verified and enforced at runtime.
 - **Provisioning**: dev boot re-applies `db/views/**` after the PGlite reconcile (a broken view
-  becomes a manifest warning, never a failed boot). In a Postgres deployment, provisioning views
+  becomes a boot warning, never a failed boot). In a Postgres deployment, provisioning views
   is part of applying the release artifact — the release environment's/operator's job (D-204) —
   and boot reports `view_ddl_skipped`.
 - Results are never persisted and never enter LLM prompts.
@@ -4066,7 +4036,7 @@ Acceptance criteria are in §14.
 | 1 | **PGlite RLS incomplete** | Kills "unbypassable" guarantee | Phase 0 spike; fallback to `drizzle-policy` only |
 | 2 | **Nitro v3 churn** | Build breaks between upgrades | Pin exact version; upgrade deliberately with spike tests |
 | 3 | **`defineRouteMeta` in wrapper not scanned** — **confirmed in Phase 0** | No `x-db-tables` in OpenAPI | Framework-owned static pass + OpenAPI facade is **required**; prototype verified in Phase 0, replaced on 2026-11-04 by `@facilis.dev/analyze` facts with a parser injected from `rolldown/utils` (`packages/nitro/src/route-metadata.ts`, §6.9). Any project source edit invalidates the virtual module. |
-| 4 | **OpenAPI incomplete** | AI generates wrong code | Augment with `/__facilis/manifest` |
+| 4 | **OpenAPI incomplete** | AI generates wrong code | The analyzer route facts feed `/__facilis/dev/schema` and the OpenAPI facade; the AI reads those facts through its tools |
 | 5 | **Vivari memory/CPU limits** | Slow or crashes at ~50 routes | Lazy-load PGlite; measure; document limits |
 | 6 | **AI hallucinates unguarded routes** | Security regression | Patch validator rejects before write |
 | 7 | **COOP/COEP hosting** | Can't deploy Studio anywhere | Cloudflare/Netlify/Vercel recipes; `coi-serviceworker` fallback |
@@ -4121,7 +4091,7 @@ see `examples/todo-app/scripts/verify-headless.sh` and D-015.
 - Email verification (D-156): with `auth.verification.enabled` an unverified login answers
   `403 email_unverified`, the single-use link verifies the account, and a pending account is claimed
   by a verified SSO identity
-- `/__facilis/manifest` returns full manifest with no warnings
+- `/__facilis/health` answers 200 and `/__facilis/dev/schema` reports no drift
 - Background jobs: a `server/jobs/**` definition runs in a system context and returns data;
   `ctx.jobs.enqueue` returns an id; a future-`runAt` job is inspectable and cancellable; a
   persisted queue survives a boot; the example app verifies it in
@@ -4428,8 +4398,8 @@ of `facilis.config.ts` (Appendix B). The framework supplies `serverDir: "./serve
 | **OPFS** | Origin Private File System; browser API used by Vivari as write-behind mirror |
 | **Vite** | The dev server. Serves client with HMR, hosts Nitro as a plugin. |
 | **Nitro plugin** | Runs inside Vite. Serves API routes, OpenAPI, and server code in an isolated worker. |
-| **Manifest** | `FacilisManifest` — the runtime projection returned by `/__facilis/manifest` |
-| **Block** | Retired (D-131); the manifest slot is reserved and always empty |
+| **Analyzer** | `@facilis.dev/analyze` — the AST fact model that is the source of static project data |
+| **Block** | Retired (D-131); the block slot is reserved and always empty |
 | **Scoped table** | A Drizzle table with a column matching `tenantColumns` or `ownerColumns` |
 | **RLS** | Row-Level Security — Postgres feature filtering rows by policy |
 | **App role** | A role name defined in `facilis.config.ts` (`admin`, `manager`, …) |

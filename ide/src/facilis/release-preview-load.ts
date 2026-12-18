@@ -1,20 +1,20 @@
 // Orchestrates one Release Preview lens load (SPEC §11.3, D-086) for the panel.
 //
 // The panel itself stays about rendering: this module resolves which refs the lens compares,
-// reads the two snapshots out of git (or the live VFS for the working copy), merges the
-// manifest's route metadata and hands the pair to the pure engine. Nothing here throws —
-// every failure comes back as a `problem` the panel renders, so a broken repository or a
-// missing remote never takes the editor down.
+// reads the two snapshots out of git (or the live VFS for the working copy), enriches the
+// working copy with the analyzer's route facts and hands the pair to the pure engine. Nothing
+// here throws — every failure comes back as a `problem` the panel renders, so a broken
+// repository or a missing remote never takes the editor down.
 
 import type { PrerenderEligibilityFact } from "@facilis.dev/analyze";
 import { analyzeProjectFiles, loadProjectAnalysis } from "./analyze-client";
 import { buildReleasePreview } from "./release-engine";
 import { diffPrerenderSurfaces, type PrerenderSurfaceDiff } from "./release-prerender";
-import type { GitRef, ReleasePreview, ReleaseRouteFact } from "./release-engine";
+import type { GitRef, ReleasePreview } from "./release-engine";
+import type { ProjectAnalysisResult } from "./project-analysis";
 import type { IdeController } from "@/vv/controller";
 import { createGitFs } from "@/vv/git-fs";
-import { fetchManifest } from "./manifest-client";
-import { parseManifestRoutes } from "./release-routes";
+import { releaseRoutesFromAnalysis } from "./release-routes";
 import {
   lensPreset,
   WORKTREE_REF,
@@ -49,8 +49,6 @@ export interface ReleaseLensLoad {
 
 export interface ReleaseLoadOptions {
   readonly lens: ReleaseLensId;
-  /** Preview-proxy base, used to read the manifest's route metadata (nullable). */
-  readonly base: string | null;
   readonly releaseRef?: string | null;
 }
 
@@ -78,7 +76,6 @@ export async function loadReleaseLens(
     return failed(refs, preset, preset.reason ?? "ref-missing", preset.from ?? preset.to);
   }
 
-  const routeMetadata = await readManifestRoutes(options.base);
   const from = await resolveReleaseRef(root, preset.from, fs);
   if (from === null) return failed(refs, preset, "ref-missing", preset.from);
 
@@ -90,6 +87,8 @@ export async function loadReleaseLens(
 
   const before = await readSnapshotAt(root, preset.from, fs, analyzeProjectFiles);
   if (before === null) return failed(refs, preset, "snapshot-missing", preset.from);
+  const working = preset.id === "working" ? await loadProjectAnalysis(controller) : null;
+  const routeMetadata = working?.ok ? releaseRoutesFromAnalysis(working.analysis.routes) : [];
   const after =
     preset.id === "working"
       ? await readWorkingSnapshot(
@@ -100,7 +99,7 @@ export async function loadReleaseLens(
       : await readSnapshotAt(root, to.ref, fs, analyzeProjectFiles);
   if (after === null) return failed(refs, preset, "snapshot-missing", preset.to);
 
-  const prerenderDiff = await loadPrerenderDiff(controller, root, preset, fs);
+  const prerenderDiff = await loadPrerenderDiff(controller, root, preset, fs, working);
 
   try {
     const preview = buildReleasePreview({
@@ -126,12 +125,13 @@ async function loadPrerenderDiff(
   root: string,
   preset: ReleaseLensPreset,
   fs: ReturnType<typeof createGitFs>,
+  working: ProjectAnalysisResult | null,
 ): Promise<PrerenderSurfaceDiff | null> {
   if (preset.from === null || preset.to === null) return null;
   const before = await readPrerenderFactsAt(root, preset.from, fs, analyzeProjectFiles);
   let after: readonly PrerenderEligibilityFact[] | null;
   if (preset.id === "working") {
-    const result = await loadProjectAnalysis(controller);
+    const result = working ?? (await loadProjectAnalysis(controller));
     after = result.ok ? result.analysis.prerender : null;
   } else {
     after = await readPrerenderFactsAt(root, preset.to, fs, analyzeProjectFiles);
@@ -162,13 +162,6 @@ async function configuredReleaseRef(
   } catch {
     return null;
   }
-}
-
-async function readManifestRoutes(base: string | null): Promise<ReleaseRouteFact[]> {
-  if (base === null) return [];
-  const result = await fetchManifest(base, { sections: ["routes"] });
-  if (!result.ok) return [];
-  return parseManifestRoutes(result.envelope.manifest["routes"]);
 }
 
 function failed(

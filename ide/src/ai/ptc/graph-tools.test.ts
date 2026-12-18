@@ -22,7 +22,6 @@ function host(graph: GraphAccess | undefined): PatchValidationHost {
   return {
     files: noFiles,
     read: readNothing,
-    manifestBase: () => null,
     analyze: (patches) => analyzeHostFiles(noFiles(), readNothing, patches),
     ...(graph === undefined ? {} : { graph }),
   };

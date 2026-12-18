@@ -4,7 +4,6 @@
 // goes through chat-writes.ts, which validates with the §9.3 rules before the VFS.
 
 import type { Analysis, FilePatch } from "@facilis.dev/ai";
-import { fetchManifest } from "@/facilis/manifest-client";
 
 import { validatePatchesWithHost, type PatchValidationHost } from "../patch-validation";
 import { argsOf, optionalInteger, optionalString, refuse, throwIfAborted, type Args } from "./args";
@@ -174,14 +173,6 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
   },
   async get_config(_args, context) {
     return plainJson((await context.analysis()).config);
-  },
-  async get_manifest(_args, context) {
-    const base = context.host.manifestBase();
-    if (base === null) return { available: false };
-    const result = await fetchManifest(base, { signal: context.signal });
-    // Fail safe: a booting or unreachable project is data the model can retry, not an error.
-    if (!result.ok) return { available: false, error: result.error };
-    return plainJson({ available: true, ...result.envelope });
   },
   async get_project_summary(_args, context) {
     const facts = await context.analysis();

@@ -48,7 +48,6 @@ export function scaffoldFixture(overrides: Readonly<Record<string, string>> = {}
   const host: PatchValidationHost = {
     files: () => [...sources.keys()],
     read: async (path) => read(path),
-    manifestBase: () => null,
     // Rule 1's parser: the tests have no editor service, so a clean check is the honest stub.
     syntaxChecker: () => ({ check: async () => [] }),
     analyze,

@@ -44,7 +44,7 @@ export interface ResolvedServiceAccounts {
   readonly jobs: ServiceAccount;
 }
 
-/** Why an account could not be resolved; the boot step turns it into a manifest warning. */
+/** Why an account could not be resolved; the boot step turns it into a boot warning. */
 export type ServiceAccountErrorCode =
   "service_account_missing" | "service_account_not_service" | "service_account_without_roles";
 

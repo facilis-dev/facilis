@@ -50,7 +50,7 @@ describe("routeTarget", () => {
   });
 
   it("refuses framework-owned paths and impossible method/path pairs", () => {
-    expect(routeTarget("/__facilis/manifest", "GET").ok).toBe(false);
+    expect(routeTarget("/__facilis/health", "GET").ok).toBe(false);
     expect(routeTarget("/api/auth/sso/start", "GET").ok).toBe(false);
     expect(routeTarget("/api/todos", "PATCH").ok).toBe(false);
     expect(routeTarget("/api/todos/:id", "POST").ok).toBe(false);

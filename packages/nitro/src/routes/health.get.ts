@@ -9,7 +9,7 @@ import { bootedAt } from "../runtime/state.ts";
  * GET /__facilis/health — boot detector used by Studio (SPEC §6.3/§6.7).
  *
  * Reaching this handler already means the Nitro worker is up; `status` stays "ok"
- * and the revision tells the client whether a full manifest fetch is needed.
+ * and the revision feeds the cheap freshness poll the Studio and the write path use.
  */
 export default defineHandler(async (event) => {
   const guard = guardDevRequest(event.req.headers);

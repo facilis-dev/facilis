@@ -30,7 +30,7 @@ export const chatIt: Partial<Record<MessageKey, string>> = {
   "chat.empty.configure": "Configura un provider",
   "chat.empty.noProject": "Apri un progetto per usare l'assistente",
   "chat.empty.noProjectBody":
-    "L'assistente legge manifest, elenco dei file e file aperto del progetto prima di rispondere.",
+    "L'assistente legge elenco dei file, file aperto e fatti dell'analyzer del progetto prima di rispondere.",
   "chat.empty.privacy":
     "La tua chiave resta in questo browser e viene inviata solo al provider che scegli.",
   "chat.error.title": "L'assistente non ha potuto rispondere",
@@ -60,9 +60,7 @@ export const chatIt: Partial<Record<MessageKey, string>> = {
   "chat.settings.errorModel": "Inserisci un modello.",
   "chat.settings.errorKey": "Inserisci una chiave API.",
   "chat.settings.errorBaseUrl": "Inserisci l'URL di base dell'endpoint.",
-  "chat.context": "{manifest} · {files} file",
-  "chat.context.manifest": "manifest {revision}",
-  "chat.context.noManifest": "manifest non raggiungibile",
+  "chat.context": "{files} file",
   "chat.context.agents": "AGENTS.md",
   "chat.provider.anthropic": "Anthropic",
   "chat.provider.openai": "OpenAI",

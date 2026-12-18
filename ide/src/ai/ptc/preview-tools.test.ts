@@ -30,7 +30,6 @@ function host(preview: PreviewAccess | undefined): PatchValidationHost {
   return {
     files,
     read,
-    manifestBase: () => null,
     syntaxChecker: () => ({ check: async () => [] }),
     analyze: (patches) => analyzeHostFiles(files(), read, patches),
     ...(preview === undefined ? {} : { preview }),

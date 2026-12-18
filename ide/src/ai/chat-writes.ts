@@ -108,7 +108,7 @@ export function createChatWrites(host: ChatWritesHost, deps: ChatWritesDeps = {}
   const persistDeps: PersistDeps = {
     bridge: host.bridge,
     apply,
-    manifestBase: () => host.manifestBase(),
+    previewBase: () => host.previewBase(),
     record(record, patches) {
       journal.push(record);
       overlay = [...overlay, ...patches];

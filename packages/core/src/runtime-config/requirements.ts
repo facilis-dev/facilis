@@ -7,7 +7,7 @@
  *
  * `storageDriver` is unconditional: the boot resolves the storage target on every start
  * (`resolveStorage` in the Nitro bootstrap), and an absent key degrades the subsystem with a
- * manifest warning. The S3 details are conditional on that driver, and the credentials are secrets
+ * boot warning. The S3 details are conditional on that driver, and the credentials are secrets
  * because a bucket without them still refuses storage.
  *
  * Deliberately absent: `storageSecret`. It is required only in production (development falls back

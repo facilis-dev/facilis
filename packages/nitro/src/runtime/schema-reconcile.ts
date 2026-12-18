@@ -25,7 +25,7 @@ import {
   enableRlsSql,
   quote,
   quoteLiteral,
-  type ManifestWarning,
+  type RuntimeWarning,
   type SchemaSnapshot,
   type TableSnapshot,
 } from "@facilis.dev/core";
@@ -44,7 +44,7 @@ function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function warning(code: string, message: string): ManifestWarning {
+function warning(code: string, message: string): RuntimeWarning {
   return { code, message };
 }
 
@@ -148,13 +148,13 @@ export function planReconcile(
 
 /**
  * Materialize the declared schema onto the dev database. A statement that fails (a NOT NULL
- * column on a table with rows, an unsupported declaration) becomes a manifest warning instead
+ * column on a table with rows, an unsupported declaration) becomes a boot warning instead
  * of a failed boot: the app still starts, and /__facilis/dev/schema shows the drift.
  */
 export async function reconcileDeclaredSchema(
   db: FacilisDb,
   approvals: readonly string[],
-  warnings: ManifestWarning[],
+  warnings: RuntimeWarning[],
 ): Promise<void> {
   let declared: SchemaSnapshot;
   let live: LiveSchemaSnapshot;

@@ -23,7 +23,7 @@ import type { BatchSchemaConfirmation } from "./write-types";
 export interface ChatWritesHost {
   root(): string | null;
   bridge: PatchBridge;
-  manifestBase(): string | null;
+  previewBase(): string | null;
   files(): readonly string[];
   read(path: string): Promise<string>;
   /** Rule 1's parser; the real host supplies it, tests may leave it out to fail closed. */

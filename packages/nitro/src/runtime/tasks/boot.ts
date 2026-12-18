@@ -1,4 +1,4 @@
-import type { ManifestWarning, TasksApi } from "@facilis.dev/core";
+import type { RuntimeWarning, TasksApi } from "@facilis.dev/core";
 import type { FacilisDb } from "@facilis.dev/db";
 
 import { createDbTaskStore, isTasksTableAvailable } from "./db-store.ts";
@@ -12,14 +12,14 @@ export interface TasksRuntime {
 export interface BootTasksOptions {
   readonly db: FacilisDb;
   readonly tenantId: string;
-  /** Session-wide manifest warnings; boot pushes into it instead of throwing. */
-  readonly warnings: ManifestWarning[];
+  /** Session-wide boot warnings; boot pushes into it instead of throwing. */
+  readonly warnings: RuntimeWarning[];
 }
 
 /**
  * Boots the manual-task runtime (D-135, docs/WORKFLOWS.md §7).
  *
- * Never throws: without the table the API is unavailable with a manifest warning, because a
+ * Never throws: without the table the API is unavailable with a boot warning, because a
  * reload-durable task needs rows (there is deliberately no in-memory mode). The returned
  * runtime is carried by BootstrapState and exposed as ctx.tasks.
  */

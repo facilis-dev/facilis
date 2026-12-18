@@ -71,7 +71,7 @@ async function resolveRelativeModule(fromDir: string, specifier: string): Promis
   return null;
 }
 
-/** Read `locales/*.json` into the manifest i18n.catalogs shape; invalid files are skipped. */
+/** Read `locales/*.json` into the locale-catalogue shape; invalid files are skipped. */
 export async function collectLocaleCatalogs(rootDir: string): Promise<LocaleCatalogs> {
   const dir = join(rootDir, LOCALES_DIR);
   let entries: string[];
@@ -91,7 +91,7 @@ export async function collectLocaleCatalogs(rootDir: string): Promise<LocaleCata
       const messages = asStringRecord(JSON.parse(content));
       if (messages !== undefined) catalogs[name.slice(0, -".json".length)] = messages;
     } catch {
-      // A malformed locale file must not break the manifest; it is simply absent.
+      // A malformed locale file must not break the boot; it is simply absent.
     }
   }
   return catalogs;

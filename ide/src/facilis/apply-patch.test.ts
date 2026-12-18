@@ -97,7 +97,7 @@ describe("applyPatch", () => {
 
   it("refreshes the framework revision when a preview base is given", async () => {
     const fetchMock = vi.fn(async (_input: RequestInfo | URL) =>
-      patchJson({ revision: "rev-2", generatedAt: "2026-10-27T00:00:00.000Z" }),
+      patchJson({ status: "ok", bootedAt: "2026-10-27T00:00:00.000Z", revision: "rev-2" }),
     );
     vi.stubGlobal("fetch", fetchMock);
     const { bridge } = fakeBridge();
@@ -105,12 +105,12 @@ describe("applyPatch", () => {
       bridge,
       root,
       patches: [{ path: "src/a.ts", action: "create", content: "x" }],
-      manifestBase: "http://127.0.0.1:5199/preview/3000/",
+      previewBase: "http://127.0.0.1:5199/preview/3000/",
     });
     expect(result.revision).toBe("rev-2");
     expect(fetchMock.mock.calls.length).toBe(1);
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      "http://127.0.0.1:5199/preview/3000/__facilis/manifest/revision",
+      "http://127.0.0.1:5199/preview/3000/__facilis/health",
     );
     vi.unstubAllGlobals();
   });
@@ -125,7 +125,7 @@ describe("applyPatch", () => {
       bridge,
       root,
       patches: [{ path: "src/a.ts", action: "create", content: "x" }],
-      manifestBase: "http://127.0.0.1:5199/preview/3000",
+      previewBase: "http://127.0.0.1:5199/preview/3000",
     });
     expect(result.ok).toBe(true);
     expect(result.revision).toBeNull();
@@ -140,7 +140,7 @@ describe("applyPatch", () => {
       bridge,
       root,
       patches: [{ path: "src/bad.ts", action: "create", content: "x" }],
-      manifestBase: "http://127.0.0.1:5199/preview/3000",
+      previewBase: "http://127.0.0.1:5199/preview/3000",
     });
     expect(fetchMock.mock.calls.length).toBe(0);
     vi.unstubAllGlobals();

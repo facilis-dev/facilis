@@ -33,8 +33,6 @@ describe.skipIf(!ENABLED)("design eval (live)", () => {
       const pkg = JSON.parse(packageJson) as { dependencies?: Record<string, string> };
       const deps = new Set(Object.keys(pkg.dependencies ?? {}));
       const system = buildSystemPrompt({
-        manifest: null,
-        manifestRevision: null,
         files: Object.keys(files),
         activeFile: null,
         configFile: {

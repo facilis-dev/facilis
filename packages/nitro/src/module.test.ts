@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,11 +29,6 @@ import {
 } from "./virtual-ids.ts";
 
 const projectRoot = fileURLToPath(new URL("../test-fixtures/project", import.meta.url));
-// The virtual module reports the version committed in the core manifest (D-198), so the
-// assertion reads it too instead of pinning a placeholder literal that every bump breaks.
-const coreVersion: string = JSON.parse(
-  readFileSync(fileURLToPath(new URL("../../core/package.json", import.meta.url)), "utf8"),
-).version;
 
 interface MockOptions {
   rootDir: string;
@@ -100,8 +95,6 @@ describe("createFacilisNitroModule", () => {
     const routes = mock.options.handlers.filter((handler) => handler["middleware"] !== true);
     const devRoutes = routes.filter((handler) => handler["env"] === "dev");
     expect(devRoutes.map((handler) => handler["route"])).toEqual([
-      "/__facilis/manifest",
-      "/__facilis/manifest/revision",
       "/__facilis/health",
       DEV_SCHEMA_ROUTE,
       DEV_QUERY_ROUTE,
@@ -198,7 +191,6 @@ describe("createFacilisNitroModule", () => {
     expect(code).toContain("export default config;");
     expect(code).toContain(`facilis.config.ts`);
     expect(code).toContain("export const configError = undefined;");
-    expect(code).toContain(`export const coreVersion = ${JSON.stringify(coreVersion)};`);
   });
 
   it("degrades gracefully when facilis.config.ts is missing", async () => {

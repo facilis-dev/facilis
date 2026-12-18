@@ -53,7 +53,7 @@ export type FacilisPlugins = [FacilisVitePlugin, ...Plugin[]];
  * Three jobs: carry the Nitro module, deliver the project's Nitro options to Nitro, and own
  * the framework route-metadata pass. The pass is a virtual module so project edits can be
  * invalidated through Vite's module graph and HMR keeps /_openapi.json and
- * /__facilis/manifest fresh (SPEC §6.9, contracts §8).
+ * /__facilis/health fresh (SPEC §6.9, contracts §8).
  */
 export function facilis(): FacilisPlugins {
   let root = process.cwd();

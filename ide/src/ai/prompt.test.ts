@@ -4,12 +4,6 @@ import { buildSystemPrompt, SYSTEM_PROMPT, type PromptContext } from "./prompt";
 
 function context(overrides: Partial<PromptContext> = {}): PromptContext {
   return {
-    manifest: {
-      revision: "abc123",
-      config: { name: "demo" },
-      routes: [{ method: "GET", path: "/api/ping" }],
-    },
-    manifestRevision: "abc123",
     files: ["src/App.tsx", "server/routes/api/ping.get.ts", "facilis.config.ts"],
     activeFile: { path: "src/App.tsx", content: "export const App = () => null;" },
     configFile: { path: "facilis.config.ts", content: "export const config = {};" },
@@ -344,13 +338,12 @@ describe("buildSystemPrompt", () => {
     const prompt = buildSystemPrompt(context());
     expect(prompt.startsWith(SYSTEM_PROMPT)).toBe(true);
     expect(prompt).toContain("## Project context");
-    expect(prompt).toContain("Manifest revision: abc123");
     expect(prompt).toContain("- facilis.config.ts");
     expect(prompt).toContain("- server/routes/api/ping.get.ts");
     expect(prompt).toContain("- src/App.tsx");
     expect(prompt).toContain("export const config = {};");
     expect(prompt).toContain("export const App = () => null;");
-    expect(prompt).toContain('"revision": "abc123"');
+    expect(prompt).not.toContain("Manifest");
   });
 
   it("appends AGENTS.md as preferences with an explicit precedence", () => {
@@ -385,30 +378,17 @@ describe("buildSystemPrompt", () => {
     expect(at("server/routes/api/ping.get.ts")).toBeLessThan(at("src/App.tsx"));
   });
 
-  it("handles a null manifest, config and active file", () => {
+  it("handles an absent config and active file", () => {
     const prompt = buildSystemPrompt(
       context({
-        manifest: null,
-        manifestRevision: null,
         files: [],
         activeFile: null,
         configFile: null,
       }),
     );
-    expect(prompt).toContain("Manifest revision: unreachable");
     expect(prompt).toContain("Facilis config: (unavailable)");
     expect(prompt).toContain("Active file: (none)");
     expect(prompt).toContain("Project files (0):");
-    expect(prompt).toContain("(unavailable)");
-  });
-
-  it("caps the manifest JSON at 16000 characters", () => {
-    const prompt = buildSystemPrompt(
-      context({ manifest: { blob: "x".repeat(20_000) }, configFile: null, activeFile: null }),
-    );
-    expect(prompt).toContain("[truncated]");
-    expect(prompt.includes("x".repeat(16_000))).toBe(false);
-    expect(prompt.includes("x".repeat(15_000))).toBe(true);
   });
 
   it("caps file content at 12000 characters", () => {
@@ -417,7 +397,6 @@ describe("buildSystemPrompt", () => {
       context({
         configFile: { path: "facilis.config.ts", content },
         activeFile: { path: "src/App.tsx", content },
-        manifest: null,
       }),
     );
     expect(prompt).toContain("z".repeat(12_000));
@@ -430,7 +409,7 @@ describe("buildSystemPrompt", () => {
       { length: 600 },
       (_, index) => `src/file-${String(index).padStart(3, "0")}.ts`,
     );
-    const prompt = buildSystemPrompt(context({ files, manifest: null }));
+    const prompt = buildSystemPrompt(context({ files }));
     expect(prompt).toContain("- src/file-000.ts");
     expect(prompt).toContain("- src/file-499.ts");
     expect(prompt.includes("src/file-500.ts")).toBe(false);

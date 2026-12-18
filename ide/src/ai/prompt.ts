@@ -28,7 +28,6 @@ import { TYPECHECK_PROMPT } from "./prompt-typecheck";
 import { WEB_PROMPT } from "./prompt-web";
 import { WRITE_PROMPT, WRITE_RESPONSE_CONTRACT } from "./prompt-write";
 
-const MANIFEST_CHAR_CAP = 16_000;
 const FILE_CONTENT_CHAR_CAP = 12_000;
 const FILE_LIST_CAP = 500;
 /** AGENTS.md is preferences, not a second system prompt; keep it short. */
@@ -37,10 +36,6 @@ const INSTRUCTIONS_CHAR_CAP = 6_000;
 const DESIGN_CHAR_CAP = 2_000;
 
 export interface PromptContext {
-  /** The `/__facilis/manifest` payload, or null when no manifest was reachable. */
-  manifest: Record<string, unknown> | null;
-  /** The framework revision, or null when the manifest was unreachable. */
-  manifestRevision: string | null;
   /** Project-relative paths. */
   files: readonly string[];
   /** The file open in the editor, project-relative; null when the editor is empty. */
@@ -165,16 +160,6 @@ function capped(text: string, cap: number): string {
   return `${text.slice(0, cap)}${TRUNCATION}`;
 }
 
-function manifestSection(manifest: Record<string, unknown> | null): string {
-  if (manifest === null) return "(unavailable)";
-  try {
-    return capped(JSON.stringify(manifest, null, 2), MANIFEST_CHAR_CAP);
-  } catch {
-    // A circular manifest would be a programming error; the prompt must still build.
-    return "(unserialisable)";
-  }
-}
-
 function fence(code: string): string[] {
   return ["```", code, "```"];
 }
@@ -266,8 +251,6 @@ export function buildSystemPrompt(context: PromptContext): string {
 
   lines.push("## Project context", "");
 
-  lines.push(`Manifest revision: ${context.manifestRevision ?? "unreachable"}`, "");
-
   lines.push(`Project files (${files.length}):`);
   for (const path of files.slice(0, FILE_LIST_CAP)) lines.push(`- ${path}`);
   if (files.length > FILE_LIST_CAP) lines.push("[truncated]");
@@ -292,8 +275,6 @@ export function buildSystemPrompt(context: PromptContext): string {
       "",
     );
   }
-
-  lines.push("Manifest (JSON):", ...fence(manifestSection(context.manifest)));
 
   return lines.join("\n");
 }

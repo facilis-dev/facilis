@@ -64,7 +64,7 @@ Pin Nitro to an exact version — v3 is beta (spec §13 risk 2).
   PascalCase** (`DataTable.tsx`); types/interfaces PascalCase; constants UPPER_SNAKE only
   for true module-level constants.
 - **Nitro file router naming is mandatory**: `index.get.ts`, `[id].patch.ts`,
-  `manifest.get.ts` (spec §4.2).
+  `health.get.ts` (spec §4.2).
 - Imports between packages use the package name (`@facilis.dev/db`), never `../../packages/...`.
 - **Relative imports inside `packages/*/src` carry the `.ts` extension** (`from "./config.ts"`).
   Packages ship their `src` and a Vite config is loaded by Node's native ESM loader, which
@@ -168,8 +168,7 @@ A change is done when all of the following are true:
   `main`.** The PR description carries the Definition-of-done evidence (`pnpm lint`,
   `pnpm typecheck`, `pnpm test`, `pnpm build`, plus any browser gate the change needs).
   The repository's GitHub branch protection for `main` must keep this enforced.
-- Never commit secrets, `.env`, private keys, or generated runtime manifests
-  (`/__facilis/manifest` is never committed).
+- Never commit secrets, `.env`, private keys, or generated runtime artifacts.
 - Keep commits small and reviewable; do not mix refactors with behaviour changes.
 
 ---

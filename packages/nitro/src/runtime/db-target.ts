@@ -1,4 +1,4 @@
-import type { FacilisRuntimeConfig, ManifestWarning } from "@facilis.dev/core";
+import type { FacilisRuntimeConfig, RuntimeWarning } from "@facilis.dev/core";
 
 import { isProductionEnvironment } from "./env.ts";
 import { runtimeSecret, runtimeString } from "./runtime-values.ts";
@@ -14,7 +14,7 @@ export interface DbTarget {
 
 export interface ResolvedDbTarget {
   readonly target: DbTarget | null;
-  readonly warnings: readonly ManifestWarning[];
+  readonly warnings: readonly RuntimeWarning[];
 }
 
 /**
@@ -22,7 +22,7 @@ export interface ResolvedDbTarget {
  *
  * A connection string wins over the project config so a deployment can point any project at
  * its Postgres without editing source. Every refusal returns a null target plus a warning:
- * the boot then degrades to "no database" (manifest warning, no session) instead of crashing
+ * the boot then degrades to "no database" (boot warning, no session) instead of crashing
  * or, worse, silently writing a production app to the in-memory PGlite cluster.
  */
 export function resolveDbTarget(
@@ -96,6 +96,6 @@ function readUrl(value: string | undefined): string | undefined {
   return trimmed === undefined || trimmed.length === 0 ? undefined : trimmed;
 }
 
-function warning(code: string, message: string): ManifestWarning {
+function warning(code: string, message: string): RuntimeWarning {
   return { code, message };
 }

@@ -14,11 +14,8 @@ import path from "node:path";
 
 const PROBE_TIMEOUT_MS = Number(process.env.FACILIS_PROBE_TIMEOUT_MS || 120000);
 const POLL_INTERVAL_MS = 500;
-const REVISION_KEY = "facilisRevision";
 const EXPECTED = {
   facilisHealth: "ok",
-  facilisManifest: "ok",
-  facilisWarnings: "0",
   facilisOpenapi: "ok",
   facilisTodos: "401",
   facilisAuth: "ok",
@@ -27,8 +24,6 @@ const EXPECTED = {
 };
 const LABELS = {
   facilisHealth: "facilis health endpoint ok",
-  facilisManifest: "facilis manifest endpoint ok",
-  facilisWarnings: "facilis manifest warnings 0",
   facilisOpenapi: "facilis openapi lists /api/todos with x-db-tables",
   facilisTodos: "facilis todos endpoint 401",
   facilisAuth: "facilis session survives to the next request",
@@ -118,7 +113,6 @@ function contractExpression(base) {
     "  };",
     '  let health = await json("__facilis/health");',
     '  for (let i = 0; i < 40 && !health.ok; i++) { await sleep(500); health = await json("__facilis/health"); }',
-    '  const manifest = await json("__facilis/manifest");',
     '  const openapi = await json("_openapi.json");',
     '  const todosAnon = await json("api/todos");',
     '  const email = "probe-" + Date.now() + "@facilis.test";',
@@ -137,17 +131,10 @@ function contractExpression(base) {
     '  const inserted = await post("api/todos", { title: title });',
     '  const listed = await json("api/todos");',
     "  const containsTitle = Array.isArray(listed.body) && listed.body.some((row) => row && row.title === title);",
-    "  const warningList = manifest.body && Array.isArray(manifest.body.warnings) ? manifest.body.warnings : [];",
-    "  const warnings = manifest.body && Array.isArray(manifest.body.warnings) ? manifest.body.warnings.length : null;",
-    '  const revision = manifest.body && typeof manifest.body.revision === "string" ? manifest.body.revision : "";',
     "  const paths = openapi.body && openapi.body.paths;",
     '  const operation = paths && paths["/api/todos"] && paths["/api/todos"].get;',
     "  return {",
-    "    warningEntries: warningList.slice(0, 20),",
     '    health: health.ok ? "ok" : "error:" + health.status,',
-    '    manifest: manifest.ok ? "ok" : "error:" + manifest.status,',
-    '    warnings: warnings === null ? "missing" : String(warnings),',
-    "    revision: revision,",
     "    openapi: !openapi.ok",
     '      ? "error:" + openapi.status',
     '      : operation && operation["x-db-tables"] !== undefined',
@@ -317,9 +304,6 @@ export async function runFacilisChecks({ page, check, ARTIFACTS }) {
   const values = contract || {};
   const dataset = {
     facilisHealth: values.health,
-    facilisManifest: values.manifest,
-    facilisWarnings: values.warnings,
-    facilisRevision: values.revision,
     facilisOpenapi: values.openapi,
     facilisTodos: values.todos,
     facilisAuth: values.auth,
@@ -335,13 +319,6 @@ export async function runFacilisChecks({ page, check, ARTIFACTS }) {
       "value=" + (actual === undefined ? "(missing)" : JSON.stringify(actual)),
     );
   }
-
-  const revision = dataset[REVISION_KEY];
-  record(
-    typeof revision === "string" && revision.length > 0,
-    "facilis manifest revision present",
-    typeof revision === "string" ? "revision=" + revision : "value=(missing)",
-  );
 
   // A raw call site from the preview document (issue #239): the shim must have rewritten it and
   // the app must have answered, with JSON rather than the IDE host's HTML.
@@ -375,12 +352,10 @@ export async function runFacilisChecks({ page, check, ARTIFACTS }) {
       : "root=" + sessionSnapshot.root + " cookies=" + JSON.stringify(sessionSnapshot.names),
   );
 
-  // The warning bodies, not only the count: a red check must say which declarations
-  // the manifest flagged (issue #106 triage).
+  // Boot warnings are operator log lines now; a red check shows the terminal tail instead.
   const diagnostics = {
     previewSrc: snapshot.src,
     dataset,
-    warningEntries: values.warningEntries ?? [],
   };
   const anyFailure = checks.some((entry) => !entry.ok);
   if (anyFailure) {

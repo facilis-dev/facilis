@@ -44,7 +44,6 @@ function host(devLogs?: DevLogAccess): PatchValidationHost & DevLogToolHost {
   const base: PatchValidationHost = {
     files,
     read,
-    manifestBase: () => null,
     syntaxChecker: () => ({ check: async () => [] }),
     analyze: (patches) => analyzeHostFiles(files(), read, patches),
   };

@@ -155,7 +155,7 @@ the way `server/jobs/**` reaches `#facilis/jobs`:
   `output` schema too (the last step's output is validated before `succeeded`).
 - Step kinds in v1: `{ job: "<name>", input?: resolver }` and `{ approval: { titleKey, params?,
   ttlMs?, permission?, onReject? } }`. The job name must exist in the jobs registry; a dangling
-  name is a `workflow_definition_invalid` manifest warning, never a boot failure (jobs
+  name is a `workflow_definition_invalid` boot warning, never a boot failure (jobs
   behaviour). `permission` stores the permission a decider needs on the task row (assignment,
   §7). `onReject: { step }` must be a later step index: a rejection jumps forward past the
   skipped steps instead of failing; omitted, the rejection fails the run with
@@ -170,7 +170,7 @@ the way `server/jobs/**` reaches `#facilis/jobs`:
   `plan`; a step's resolved input/output is materialised before its side effect. On resume the
   current step's identity is compared with the definition: a mismatch fails the workflow with
   `workflow_definition_changed` instead of guessing after a project edit.
-- Invalid or duplicate definitions become manifest warnings and are skipped (jobs behaviour).
+- Invalid or duplicate definitions become boot warnings and are skipped (jobs behaviour).
 
 
 **Table surface (D-162).** A workflow declares no `dbTables`: the union of the `dbTables` of the
@@ -306,7 +306,7 @@ change: a workflow job step runs through the job executor, which inherits that j
 | Key | Default | Meaning |
 |---|---|---|
 | `tickIntervalMs` | `1000` | runner tick (woken by start/decide) |
-| `persist` | `true` | rows are the contract; `false` or a missing table → manifest warning + unavailable API, no memory mode |
+| `persist` | `true` | rows are the contract; `false` or a missing table → boot warning + unavailable API, no memory mode |
 | `defaultTaskTtlMs` | `null` | no expiry unless the step sets `ttlMs` |
 
 `jobs.maxConcurrent`/`maxAttempts`/`timeoutMs` apply to the step jobs themselves — the workflow

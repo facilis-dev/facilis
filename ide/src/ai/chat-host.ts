@@ -227,15 +227,15 @@ function chatHost(controller: IdeController, mcp: McpSession): ChatHost {
       const content = await controller.readFileText(active);
       return content.length > 0 ? { path: relative(active), content } : null;
     },
-    manifestBase() {
+    previewBase() {
       const snapshot = controller.getSnapshot();
       const tabs = snapshot.previewTabs;
       const tab =
         tabs.find((entry) => entry.id === snapshot.activePreviewId) ??
         tabs.find((entry) => entry.port !== null);
       if (!tab) return null;
-      // #288: the manifest endpoint is server-wide, so it must not inherit the tab's
-      // route; the preview keeps its path for navigation.
+      // #288: the health endpoint is server-wide, so it must not inherit the tab's route;
+      // the preview keeps its path for navigation.
       return previewPortBaseUrl(controller.bridge, tab);
     },
     openFile: (path) => {

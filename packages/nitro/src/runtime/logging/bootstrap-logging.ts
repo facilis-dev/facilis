@@ -2,7 +2,7 @@ import {
   DEFAULT_LOGGING_CONFIG,
   type FacilisLoggingConfig,
   type FacilisRuntimeConfig,
-  type ManifestWarning,
+  type RuntimeWarning,
 } from "@facilis.dev/core";
 
 import { resolveLogSettings } from "./log-settings.ts";
@@ -31,7 +31,7 @@ export interface BootstrapLoggingInput {
 export interface BootstrapLogging {
   readonly logging: LoggingRuntime;
   readonly config: FacilisLoggingConfig;
-  readonly warnings: readonly ManifestWarning[];
+  readonly warnings: readonly RuntimeWarning[];
 }
 
 export function createBootstrapLogging(input: BootstrapLoggingInput): BootstrapLogging {

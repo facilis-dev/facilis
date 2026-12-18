@@ -218,7 +218,7 @@ export interface ViewApplyOptions {
 /**
  * Creates every declared view, then retries the failures once: a view may select from
  * another view declared later in the same module. A failure is data, never a throw, so a
- * broken view degrades to a manifest warning like every other boot step.
+ * broken view degrades to a boot warning like every other boot step.
  */
 export async function applyViews(
   db: FacilisDb,

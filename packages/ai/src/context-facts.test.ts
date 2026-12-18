@@ -51,11 +51,10 @@ describe("buildProjectContext", () => {
     expect(mapped.before).toBe(context.analysis);
   });
 
-  it("merges the manifest catalogue underneath the analyzer catalogue", () => {
+  it("uses the analyzer's default-locale catalogue without a manifest fallback", () => {
     const context = makeContext();
     expect(context.locales["app.title"]).toBe("Facilis todos");
     expect(context.locales["todos.title"]).toBe("Todos");
-    expect(context.locales["manifest.only"]).toBe("Manifest fallback");
   });
 
   it("falls back to the default locale's catalogue when English is absent", () => {
@@ -65,13 +64,10 @@ describe("buildProjectContext", () => {
     });
     expect(context.config.defaultLocale).toBe("it");
     expect(context.locales["app.title"]).toBe("Facilis todos");
-    expect(context.locales["manifest.only"]).toBe("Manifest fallback");
   });
 
-  it("reads blocks from the manifest only and tolerates a broken payload", () => {
-    expect(makeContext().blocks.map((block) => block.name)).toEqual(["DataTable", "ResourceForm"]);
-    expect(makeContext([], { manifest: "broken" }).blocks).toEqual([]);
-    expect(makeContext().blocks.map((block) => block.name)).toEqual(["DataTable", "ResourceForm"]);
+  it("keeps blocks empty because no block package ships (D-131)", () => {
+    expect(makeContext().blocks).toEqual([]);
   });
 
   it("derives packages and aliases from package.json and tsconfig.json", () => {
@@ -79,16 +75,6 @@ describe("buildProjectContext", () => {
     expect(context.packages).toContain("@facilis.dev/core");
     expect(context.packages).toContain("react");
     expect(context.aliases).toContainEqual({ prefix: "~/", target: "" });
-  });
-
-  it("keeps the analyzer config authoritative over the manifest", () => {
-    const context = makeContext([], {
-      manifest: {
-        blocks: [],
-        project: { config: { auth: { permissions: ["other:read"], roles: {}, defaultRole: "x" } } },
-      },
-    });
-    expect(context.config.permissions).toEqual(["todos:read", "todos:write"]);
   });
 
   it("passes the effective and pre-patch analyses through", () => {

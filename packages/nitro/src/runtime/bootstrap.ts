@@ -1,6 +1,6 @@
 import { createDb, type FacilisDb } from "@facilis.dev/db";
 import { sessionMiddleware, type SessionEvent } from "@facilis.dev/auth";
-import type { ManifestWarning } from "@facilis.dev/core";
+import type { RuntimeWarning } from "@facilis.dev/core";
 import { projectRoot } from "#facilis/config";
 import dbSchema from "#facilis/db-schema";
 import dbViewModules from "#facilis/db-views";
@@ -28,6 +28,7 @@ import { disposePreviousRuntime, registerRuntimeCloseHook } from "./shutdown.ts"
 import type { BootstrapState } from "./bootstrap-state.ts";
 import { createBootstrapLogging } from "./logging/bootstrap-logging.ts";
 import { installSudoAuditBridge } from "./logging/sudo-bridge.ts";
+import { createLoggedWarnings } from "./boot-warnings.ts";
 import { readDefaultTenantId } from "./tenant.ts";
 import { resolveStorage } from "./storage-target.ts";
 
@@ -39,8 +40,8 @@ let bootstrapPromise: Promise<BootstrapState> | undefined;
  * Boot the framework runtime once per process (lazily, on the first request).
  *
  * Contract (docs/archive/PHASE1-CONTRACTS.md §8): never crash the request. Each failure is
- * recorded as a manifest warning and the remaining steps still run, so a broken
- * migration yields a 200 partial manifest instead of a 500.
+ * recorded as a logged runtime warning and the remaining steps still run, so a broken
+ * migration degrades the service instead of returning a 500.
  */
 export function getBootstrap(): Promise<BootstrapState> {
   bootstrapPromise ??= bootstrap();
@@ -67,7 +68,6 @@ async function bootstrap(): Promise<BootstrapState> {
   const booted = bootProjectConfig();
   const projectConfig = booted.config;
   const runtime = booted.runtime;
-  const warnings: ManifestWarning[] = [...booted.warnings];
   const startedAt = new Date().toISOString();
 
   // Operator logging is built BEFORE the database (D-119): a database boot failure must not
@@ -78,7 +78,8 @@ async function bootstrap(): Promise<BootstrapState> {
     env: process.env,
     projectRoot,
   });
-  warnings.push(...loggingState.warnings);
+  // Warnings are operator log lines, not an HTTP response field.
+  const warnings = createLoggedWarnings(loggingState.logging, booted.warnings, loggingState.warnings);
   const loggingFields = {
     logging: loggingState.logging,
     loggingConfig: loggingState.config,
@@ -294,6 +295,6 @@ async function bootstrap(): Promise<BootstrapState> {
   };
 }
 
-function warning(code: string, message: string): ManifestWarning {
+function warning(code: string, message: string): RuntimeWarning {
   return { code, message };
 }

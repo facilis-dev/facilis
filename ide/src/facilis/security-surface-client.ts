@@ -5,7 +5,7 @@
 // only needs the summary, and the route is dev-only, so an unavailable endpoint returns
 // ok:false and the caller hides the badge — a production preview must not break the graph.
 
-import { manifestBaseUrl } from "./manifest-client";
+import { previewBaseUrl } from "./preview-base-url";
 
 export const SECURITY_SURFACE_PATH = "/__facilis/security-surface.json";
 export const SECURITY_SURFACE_FILENAME = "security-surface.json";
@@ -68,7 +68,7 @@ export function parseSecuritySurface(value: unknown): SecuritySurfaceDocument | 
 
 /** One request against the preview proxy, the way every framework endpoint is reached. */
 function endpoint(baseUrl: string): string {
-  const base = manifestBaseUrl(baseUrl);
+  const base = previewBaseUrl(baseUrl);
   return base.length === 0 ? SECURITY_SURFACE_PATH : base + SECURITY_SURFACE_PATH;
 }
 

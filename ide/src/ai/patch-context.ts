@@ -3,11 +3,9 @@
 // After the analyzer cutover the validator's facts come from @facilis.dev/analyze, not from
 // sources this module reads. Only two files still need their bytes here: package.json
 // (installed packages) and tsconfig.json (path aliases) — the analyzer does not model them.
-// The live manifest is still fetched best-effort; it only contributes blocks and a locale
-// fallback. The pre/post analyses themselves arrive through the host's analyze() seam.
+// The pre/post analyses themselves arrive through the host's analyze() seam.
 
 import type { Analysis, FilePatch, SyntaxChecker } from "@facilis.dev/ai";
-import { fetchManifest } from "@/facilis/manifest-client";
 import type { GitAccess } from "./git-access";
 import type { GraphAccess } from "./graph-access";
 import type { GraphViewAccess } from "./graph-view-access";
@@ -19,8 +17,6 @@ export interface PatchContextHost {
   /** Project-relative paths that exist before the patch. */
   files(): readonly string[];
   read(path: string): Promise<string>;
-  /** Preview base URL for /__facilis/manifest, or null when nothing runs. */
-  manifestBase(): string | null;
   /** Rule 1's parser (the analyzer worker's oxc parser in the IDE); null when unavailable. */
   syntaxChecker?(): SyntaxChecker | null;
   /** The running preview, when the IDE has one (D-111): the preview tools drive the app. */
@@ -63,20 +59,14 @@ export interface PatchContextHost {
 export interface LoadedProjectBase {
   /** Only these sources are read: package.json and tsconfig.json. */
   sources: Readonly<Record<string, string>>;
-  /** The /__facilis/manifest envelope's manifest, when the project is running. */
-  manifest?: unknown;
   checker: SyntaxChecker | null;
 }
-
-/** How long a validation round waits for the live manifest before using the facts alone. */
-const MANIFEST_TIMEOUT_MS = 3_000;
 
 /** The only sources the validator parses itself; everything else is analyzer facts. */
 const CONTEXT_SOURCES = ["package.json", "tsconfig.json"];
 
 export async function loadProjectContext(
   host: PatchContextHost,
-  signal?: AbortSignal,
 ): Promise<LoadedProjectBase> {
   const sources: Record<string, string> = {};
   await Promise.all(
@@ -85,20 +75,8 @@ export async function loadProjectContext(
       if (content.length > 0) sources[path] = content;
     }),
   );
-  let manifest: unknown;
-  const base = host.manifestBase();
-  if (base !== null) {
-    // Best-effort: the rules fall back to the analyzer facts when the project is booting,
-    // and a validation round must never hang the chat on an unresponsive preview.
-    const timeout = AbortSignal.timeout(MANIFEST_TIMEOUT_MS);
-    const result = await fetchManifest(base, {
-      signal: signal === undefined ? timeout : AbortSignal.any([signal, timeout]),
-    });
-    if (result.ok) manifest = result.envelope.manifest;
-  }
   return {
     sources,
-    ...(manifest === undefined ? {} : { manifest }),
     checker: host.syntaxChecker?.() ?? null,
   };
 }

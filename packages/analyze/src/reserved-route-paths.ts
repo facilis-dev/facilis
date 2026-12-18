@@ -3,8 +3,8 @@
  *
  * A project route file may not live under one of these paths: the framework registers its own
  * handler there in dev and production, so the app route would shadow it (or be shadowed), and
- * the control plane (manifest, health, dev consoles, telemetry), the SSO namespace and the
- * token endpoint must stay framework code.
+ * the control plane (health, dev consoles, telemetry), the SSO namespace and the token
+ * endpoint must stay framework code.
  *
  * The list is derived from @facilis.dev/nitro's route constants
  * (`packages/nitro/src/constants.ts`) and the SSO namespace in `runtime/sso.ts`.
@@ -29,7 +29,7 @@ export const RESERVED_ROUTE_PATHS: readonly ReservedRoutePath[] = [
   {
     path: "/__facilis",
     match: "prefix",
-    why: "the framework control plane (manifest, health, dev-only schema/query/view consoles, telemetry ingestion), registered by @facilis.dev/nitro in every environment (D-116/D-203)",
+    why: "the framework control plane (health, dev-only schema/query/view consoles, telemetry ingestion), registered by @facilis.dev/nitro (D-116/D-203)",
   },
   {
     path: "/_facilis/openapi.json",

@@ -111,12 +111,11 @@ export async function validatePatchesWithHost(
     return { validation: analyzerUnavailable(messageOf(error)), context: null };
   }
 
-  const loaded = await loadProjectContext(host, options.signal);
+  const loaded = await loadProjectContext(host);
   const syntax = await syntaxCheck(loaded.checker, patches);
   const project: ProjectContext = buildProjectContext({
     files: overlayFiles(host.files(), options.overlay ?? []),
     sources: loaded.sources,
-    ...(loaded.manifest === undefined ? {} : { manifest: loaded.manifest }),
     analysis: analyses.after,
     before: analyses.before,
   });

@@ -34,7 +34,7 @@ function harness(): Harness {
   const host: ChatWritesHost = {
     root: () => "/projects/app",
     bridge: { request: async () => ({ ok: true }) },
-    manifestBase: () => null,
+    previewBase: () => null,
     files: () => [...sources.keys()],
     read: async (path) => sources.get(path) ?? "",
     syntaxChecker: () => ({ check: async () => [] }),
@@ -70,7 +70,7 @@ function harness(): Harness {
           errors: [],
         };
       },
-      manifestBase: () => null,
+      previewBase: () => null,
       record: () => {},
     },
     markOutage: () => {},

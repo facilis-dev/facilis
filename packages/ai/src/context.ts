@@ -8,11 +8,9 @@
  * Everything is browser-safe.
  */
 
-import { factsFromManifest } from "./manifest-facts.ts";
 import { normalizeProjectPath, SCHEMA_PATH } from "./paths.ts";
 import type {
   Analysis,
-  BlockFacts,
   ConfigFacts,
   ImportAlias,
   ProjectContext,
@@ -79,9 +77,9 @@ function aliasesFromSource(source: string | undefined): ImportAlias[] {
 }
 
 /**
- * The default-locale catalogue: the analyzer's facts first, the manifest only underneath
- * as a fallback. `analysis.locales.en` is the generated project's source of truth; when
- * the project's default locale is not English, its catalogue is the next best fact.
+ * The default-locale catalogue from the analyzer's facts. `analysis.locales.en` is the
+ * generated project's source of truth; when the project's default locale is not English,
+ * its catalogue is the next best fact.
  */
 function flattenCatalog(analysis: Analysis, config: ConfigFacts): Record<string, string> {
   const defaultLocale = config.defaultLocale ?? "en";
@@ -90,16 +88,15 @@ function flattenCatalog(analysis: Analysis, config: ConfigFacts): Record<string,
   return { ...analyzerCatalog };
 }
 
-/** Build the typed context from analyzer facts; the manifest only contributes fallbacks. */
+/** Build the typed context from analyzer facts. */
 export function buildProjectContext(input: ProjectContextInput): ProjectContext {
   const sources = normalizeSources(input.sources);
-  const manifest = factsFromManifest(input.manifest);
   const analysis = input.analysis;
   const before = input.before ?? analysis;
   const config = analysis.config;
-  const analyzerCatalog = flattenCatalog(analysis, config);
-  const locales: Record<string, string> = { ...manifest.locales, ...analyzerCatalog };
-  const blocks: readonly BlockFacts[] = manifest.blocks;
+  const locales: Record<string, string> = { ...flattenCatalog(analysis, config) };
+  // No block package ships (D-131); the rule stays as the reserved contract slot.
+  const blocks: readonly [] = [];
   const routes: readonly RouteFact[] = analysis.routes;
   const tables: readonly TableFact[] = analysis.tables;
   return {

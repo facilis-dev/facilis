@@ -64,7 +64,6 @@ function host(writes?: ChatWrites): PatchValidationHost & WriteToolHost {
   return {
     files: () => [],
     read: async () => "",
-    manifestBase: () => null,
     analyze: async () => {
       throw new Error("the write tools do not analyze");
     },

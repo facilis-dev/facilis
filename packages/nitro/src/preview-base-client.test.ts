@@ -135,7 +135,7 @@ describe("preview base client", () => {
     BASE + "/api/todos",
     BASE,
     "/preview/4000/api/todos",
-    "/__facilis/manifest",
+    "/__facilis/health",
     "/__facilis",
     "/@vite/client",
     "/@id/abc",

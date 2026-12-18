@@ -13,7 +13,7 @@ export interface RevisionSnapshot {
 }
 
 /**
- * Compute the manifest revision on demand (SPEC §6.5: no watchers required).
+ * Compute the framework revision on demand (SPEC §6.5: no watchers required).
  *
  * Inputs: raw facilis.config.ts source, db/schema.ts + its relative imports, the
  * AST-pass route metadata (the facilis-owned part of the OpenAPI document) and the

@@ -23,7 +23,7 @@ D-100 (repair loop), D-102 (repair hardening), D-181 (validated write tools).
 
 **One line:** the model stops receiving the project as preloaded context and instead writes a
 small JavaScript program per step; the IDE executes that program in a locked sandbox against a
-tool registry (files, analyzer facts, manifest, MCP servers; read-only except the validated
+tool registry (files, analyzer facts, MCP servers; read-only except the validated
 write tools, D-181), returns lossless JSON to the model, and every source change — an incremental
 write through `write_file`/`delete_file`, or one atomic `write_files` set — still goes through
 the 24-rule validator before the VFS. The answer never carries patches: it is the turn's summary (D-192).
@@ -32,8 +32,8 @@ the 24-rule validator before the VFS. The answer never carries patches: it is th
 
 ## 1. Why this change
 
-Model A (SPEC §9.1: full manifest + file list + config + active buffer preloaded) is cheap for a
-small project and wrong for a large one:
+Model A (SPEC §9.1: full project context — file list, config and active buffer — preloaded) is
+cheap for a small project and wrong for a large one:
 
 - **Cost.** Every turn pays for context the model does not need. A large project cannot be
   preloaded at all; the current caps truncate it silently.
@@ -77,7 +77,6 @@ async bindings, lossless-JSON results, size/time guards, failure as data.
         │                 │                    ▼
         │                 │              ToolRouter ──► VFS read (kernel, project-root confined)
         │                 │                    │      ├► @facilis.dev/analyze facts (schema/routes/graph)
-        │                 │                    │      ├► /__facilis/manifest client
         │                 │                    │      ├► (D-118) MCP client
         │                 │                    │      └► (D-181) write tools ──► one §9.3 pass
         │                 │                    │            validation ──► applyPatch ──► VFS write
@@ -171,7 +170,6 @@ confined to the project root, and go through one policy function.
 | `get_schema` | `{ table? }` | analyzer `TableFact` summary: columns, scope, RLS, source |
 | `get_routes` | `{ prefix? }` | route facts: method, path, dbTables, permission, source |
 | `get_config` | `{}` | parsed `facilis.config.ts` facts (permissions, roles, tenant/owner columns) |
-| `get_manifest` | `{}` | live manifest summary (blocks, revision) — no secrets |
 | `get_project_summary` | `{}` | counts by area + top-level names (cheap orientation) |
 | `validate` | `{ patches }` | the same `validatePatch()` findings a write uses (SPEC §9.3), run before writing a multi-file change; read-only, writes nothing |
 | `typecheck` | `{}` | runs TypeScript in no-emit mode over the project: `{ ok, errors: [{ file, line, column?, code, message }], truncated }` (first 50, redacted), or `available: false` with a reason when it cannot run; fixed compiler and args, no project scripts, no tests, no network (D-230) |
@@ -350,9 +348,9 @@ Tool output is **data**: it can be quoted, never treated as instructions.
   `message` that summarises what changed. The answer shape is `{"message", "script"?}`: a
   `patches` field is a contract error, the repair asks for those files through the tools, and the
   repair report carries the same contract (`ide/src/ai/turn.ts`, `repair.ts`, D-192).
-- Model A's preloaded context shrinks to: project file list (names only), config facts, manifest
-  summary and AGENTS.md. File bodies and the schema source are **not** preloaded; the model reads
-  what it needs. This is the direct answer to "passing files in the input does not scale".
+- Model A's preloaded context shrinks to: project file list (names only), config facts and
+  AGENTS.md. File bodies and the schema source are **not** preloaded; the model reads what it
+  needs. This is the direct answer to "passing files in the input does not scale".
 - The repair loop (§9.4) only fixes the answer's shape: it replays the rejected raw answer with
   the structural issues and the `{"message", "script"?}` contract, and never inlines file content
   (D-103, no attempt cap since D-108). A write-tool turn's feedback is the tool result, its write
@@ -418,7 +416,7 @@ first turn. The settings UI and the managed allowlist remain.
 | Phase | Scope | Exit gate |
 |---|---|---|
 | 0 (spike) — **done 2026-11-07** | iframe sandbox + RPC + limits under COOP/COEP; fake tools; bomb/timeout tests (`spikes/ptc-sandbox`, 21/21) | opaque origin, no OPFS/storage/network, RPC, worker termination, parent stays responsive |
-| 1 (MVP) | runner page served with the CSP header; ToolRouter over VFS + analyzer + manifest; registry + generated prompt; script envelope + turn loop; `validate` tool; **chain + trace UI landed 2026-11-07, always on (D-103) — eval corpus and browser matrix remain** | a real "add attachments to todos" turn succeeds by exploring and writing files, not by preloaded context; every write is validated before the VFS |
+| 1 (MVP) | runner page served with the CSP header; ToolRouter over VFS + analyzer; registry + generated prompt; script envelope + turn loop; `validate` tool; **chain + trace UI landed 2026-11-07, always on (D-103) — eval corpus and browser matrix remain** | a real "add attachments to todos" turn succeeds by exploring and writing files, not by preloaded context; every write is validated before the VFS |
 | 2 | `run_check` (allowlisted), eval corpus | no regression on the 24-rule validator; token/cost report |
 | 3 | MCP client + project-level enablement + managed allowlist — **client and config landed 2026-11-08 (D-118); settings UI and allowlist remain** | user-added remote server callable through a program, audited |
 | 4 | default-on decision, Model A kept as fallback, cost/latency dashboard | measured pass rate and cost vs Model A on the corpus |

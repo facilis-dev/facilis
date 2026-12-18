@@ -13,9 +13,6 @@ declare module "#facilis/config" {
   export const configSource: string;
   /** Set when facilis.config.ts is missing or unreadable. */
   export const configError: string | undefined;
-  /** Framework versions reported in FacilisManifest.framework. */
-  export const coreVersion: string;
-  export const nitroVersion: string;
 }
 
 declare module "#facilis/db-schema" {

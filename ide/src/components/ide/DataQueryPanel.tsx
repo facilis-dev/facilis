@@ -13,21 +13,21 @@ import RefreshCw from "~icons/lucide/refresh-cw";
 import SquareTerminal from "~icons/lucide/square-terminal";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
-import { devBase, devEndpointUrl } from "@/facilis/dev-base";
+import { loadProjectAnalysis } from "@/facilis/analyze-client";
+import { devBase } from "@/facilis/dev-base";
 import { fetchDataExplorer } from "@/facilis/data-explorer-client";
 import { buildExplorerView } from "@/facilis/data-explorer-model";
 import { runDevQuery, type DevQueryColumn, type DevQueryResult } from "@/facilis/dev-query-client";
-import { fetchManifestAt, MANIFEST_PATH, readDeclaredPermissions } from "@/facilis/manifest-client";
 import type { SqlTable } from "@/facilis/sql-completion";
 import { DataQueryCreateViewDialog } from "./DataQueryCreateViewDialog";
 import { DataQueryResults } from "./DataQueryResults";
 import { SqlQueryEditor } from "./SqlQueryEditor";
 import { useIde } from "./useIde";
 
-/** The config-section manifest URL, keeping the preview's kernel token. */
-function manifestConfigUrl(base: string): string {
-  const url = devEndpointUrl(base, MANIFEST_PATH);
-  return url + (url.includes("?") ? "&" : "?") + "sections=config";
+/** The permissions declared in facilis.config.ts, from the analyzer when it can answer. */
+async function declaredPermissions(c: ReturnType<typeof useIde>["c"]): Promise<readonly string[]> {
+  const result = await loadProjectAnalysis(c);
+  return result.ok ? result.analysis.config.permissions : [];
 }
 
 export function DataQueryPanel() {
@@ -81,7 +81,7 @@ export function DataQueryPanel() {
 
   // The create-view dialog offers only permissions declared in facilis.config.ts. Refetch
   // when the dialog opens so a config edit shows up without reopening the tab; an
-  // unreachable manifest leaves the list empty, i.e. the invoker default only.
+  // unavailable analyzer leaves the list empty, i.e. the invoker default only.
   useEffect(() => {
     if (base === null) {
       setPermissions([]);
@@ -89,14 +89,13 @@ export function DataQueryPanel() {
     }
     if (!createOpen) return;
     let cancelled = false;
-    void fetchManifestAt(manifestConfigUrl(base)).then((manifest) => {
-      if (cancelled) return;
-      setPermissions(manifest.ok ? readDeclaredPermissions(manifest.envelope.manifest) : []);
+    void declaredPermissions(c).then((next) => {
+      if (!cancelled) setPermissions(next);
     });
     return () => {
       cancelled = true;
     };
-  }, [base, createOpen]);
+  }, [base, createOpen, c]);
 
   const run = async () => {
     if (base === null || sql.trim().length === 0 || running) return;

@@ -65,7 +65,7 @@ describe("graph view family registration", () => {
     const host = {
       files: () => [],
       read: async () => "",
-      manifestBase: () => null,
+      previewBase: () => null,
       analyze: () => Promise.reject(new Error("not used")),
       graphView: access,
     } as unknown as PatchValidationHost;
@@ -77,7 +77,7 @@ describe("graph view family registration", () => {
     const host = {
       files: () => [],
       read: async () => "",
-      manifestBase: () => null,
+      previewBase: () => null,
       analyze: () => Promise.reject(new Error("not used")),
     } as unknown as PatchValidationHost;
     expect(Object.keys(createRuntimeToolHandlers(host))).toEqual([]);

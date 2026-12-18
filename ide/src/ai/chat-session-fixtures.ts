@@ -55,7 +55,7 @@ export function fakeHost(): Harness {
       read,
       analyze: (patches) => analyzeHostFiles(files(), read, patches),
       activeFile: async () => null,
-      manifestBase: () => null,
+      previewBase: () => null,
       // Rule 1's parser in unit tests: no syntax findings (the fake VFS has no project).
       syntaxChecker: () => ({ check: async () => [] }),
       openFile: () => {},

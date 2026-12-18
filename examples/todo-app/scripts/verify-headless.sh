@@ -2,8 +2,8 @@
 # Headless verification of the Phase 1 acceptance app (spec 14.2).
 #
 # Boots the single Vite+Nitro dev server and asserts, over HTTP:
-#   health, manifest (+ summary budget, ETag/304, 400, 403), OpenAPI x-* metadata,
-#   registration + FACILIS_INITIAL_ADMIN, login/session, todo CRUD, RLS isolation,
+#   health, OpenAPI x-* metadata, registration + FACILIS_INITIAL_ADMIN,
+#   login/session, todo CRUD, RLS isolation,
 #   binary attachments (multipart upload, signed-URL download byte-for-byte, list, token
 #   guards, delete), background jobs (enqueue/status/cancel), cross-user 404,
 #   input-validation 400s and the anonymous 401 contract.
@@ -59,27 +59,10 @@ for _ in $(seq 1 120); do
 done
 [ -n "$ready" ] || fail "dev server never answered /__facilis/health"
 
-# --- health + manifest ------------------------------------------------------
+# --- health ----------------------------------------------------------------
 HEALTH="$(curl -sf "$BASE/__facilis/health")"
 echo "health: $HEALTH"
-echo "$HEALTH" | json "j.status ?? j.revision" >/dev/null || fail "health is not JSON"
-
-REVISION="$(curl -sf "$BASE/__facilis/manifest/revision")"
-echo "revision: $REVISION"
-REVISION_ID="$(echo "$REVISION" | json "j.revision")"
-[ -n "$REVISION_ID" ] || fail "manifest/revision returned no revision"
-
-MANIFEST="$(curl -sf "$BASE/__facilis/manifest")"
-echo "$MANIFEST" | json "Object.keys(j.manifest ?? {})" >/dev/null || fail "manifest missing"
-echo "$MANIFEST" | json "j.revision" >/dev/null || fail "manifest has no revision"
-echo "$MANIFEST" | json "JSON.stringify(j.warnings)" | grep -q '\[\]' \
-  || fail "manifest reports warnings: $(echo "$MANIFEST" | json "JSON.stringify(j.warnings)")"
-echo "manifest: full, no warnings"
-
-SUMMARY="$(curl -sf "$BASE/__facilis/manifest?format=summary")"
-chars="$(echo "$SUMMARY" | json "JSON.stringify(j).length")"
-[ "$chars" -lt 2000 ] || fail "summary manifest is $chars chars (> 2000)"
-echo "summary manifest: $chars chars"
+echo "$HEALTH" | json "j.status" >/dev/null || fail "health is not JSON"
 
 # --- OpenAPI metadata (the A16 contract) ------------------------------------
 SPEC="$(curl -sf "$BASE/_openapi.json")"
@@ -232,13 +215,5 @@ CODE="$(curl -s -b "$COOKIES_A" -X POST -H 'content-type: application/json' \
 STATUS="$(status -b "$COOKIES_A" "$BASE/api/todos?includeDone=maybe")"
 [ "$STATUS" = "400" ] || fail "invalid query returned $STATUS, expected 400"
 echo "input validation => 400 invalid_input"
-
-STATUS="$(status -H "If-None-Match: W/\"$REVISION_ID\"" "$BASE/__facilis/manifest")"
-[ "$STATUS" = "304" ] || fail "If-None-Match returned $STATUS, expected 304"
-STATUS="$(status "$BASE/__facilis/manifest?sections=nope")"
-[ "$STATUS" = "400" ] || fail "invalid sections returned $STATUS, expected 400"
-STATUS="$(status -H 'Origin: http://evil.test' "$BASE/__facilis/manifest")"
-[ "$STATUS" = "403" ] || fail "cross-origin manifest returned $STATUS, expected 403"
-echo "manifest guards: 304 / 400 / 403 OK"
 
 echo "OK: Phase 1 acceptance checks passed"

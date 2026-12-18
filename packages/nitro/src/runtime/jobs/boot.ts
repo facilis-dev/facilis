@@ -1,4 +1,4 @@
-import type { FacilisJobsConfig, ManifestWarning } from "@facilis.dev/core";
+import type { FacilisJobsConfig, RuntimeWarning } from "@facilis.dev/core";
 import type { FacilisDb, ServiceAccount } from "@facilis.dev/db";
 
 import type { JobModule, JobStore } from "./contracts.ts";
@@ -17,14 +17,14 @@ export interface BootJobsOptions {
   readonly tenantId: string;
   /** The `jobs` service account resolved at boot; null fails every attempt closed. */
   readonly jobsAccount: ServiceAccount | null;
-  /** Session-wide manifest warnings; boot pushes into it instead of throwing. */
-  readonly warnings: ManifestWarning[];
+  /** Session-wide boot warnings; boot pushes into it instead of throwing. */
+  readonly warnings: RuntimeWarning[];
 }
 
 /**
  * Boots the background-job runtime (D-107, docs/JOBS.md §8).
  *
- * Never throws: a broken queue degrades to "no jobs" with a manifest warning, because the
+ * Never throws: a broken queue degrades to "no jobs" with a boot warning, because the
  * dev server must still serve the project (contracts §8). The returned runtime is carried by
  * `BootstrapState` and exposed as `ctx.jobs`.
  */
@@ -36,7 +36,7 @@ export async function bootJobs(options: BootJobsOptions): Promise<JobsRuntime | 
 
     const store = await selectStore(db, jobsConfig, tenantId, warnings);
     // One warning per failing context is enough: a broken store would otherwise flood the
-    // manifest on every tick.
+    // boot log on every tick.
     const reportedErrors = new Set<string>();
     const report = (error: unknown, context: string): void => {
       if (reportedErrors.has(context)) return;
@@ -93,7 +93,7 @@ async function selectStore(
   db: FacilisDb,
   jobsConfig: FacilisJobsConfig,
   tenantId: string,
-  warnings: ManifestWarning[],
+  warnings: RuntimeWarning[],
 ): Promise<JobStore> {
   if (!jobsConfig.persist) return createMemoryJobStore();
   if (await isJobsTableAvailable(db)) return createDbJobStore({ db, tenantId });

@@ -48,7 +48,7 @@ describe("rewriteEgressRequest", () => {
   });
 
   it("leaves a call to the IDE origin itself untouched", () => {
-    expect(rewrite(`${IDE_ORIGIN}/__facilis/manifest`)).toBeNull();
+    expect(rewrite(`${IDE_ORIGIN}/__facilis/health`)).toBeNull();
   });
 
   it("leaves non-http(s) schemes untouched", () => {
