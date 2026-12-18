@@ -14,6 +14,7 @@ import {
   PASSKEY_ROUTE,
   SECURITY_SURFACE_ROUTE,
   OPENAPI_FACADE_ROUTE,
+  PROBE_ROUTE,
   SSO_ROUTE,
   TELEMETRY_TRACES_ROUTE,
   TOKEN_ROUTE,
@@ -148,6 +149,17 @@ describe("createFacilisNitroModule", () => {
       expect(ingestion).toHaveLength(1);
       expect(ingestion[0]?.["env"]).toBeUndefined();
       expect(ingestion[0]?.["handler"]).toMatch(/routes[\\/]telemetry-traces\.ts$/);
+    }
+  });
+
+  it("mounts the production liveness probe in dev and production without an env gate", () => {
+    for (const dev of [true, false]) {
+      const mock = createMockNitro({ dev });
+      setup(mock);
+      const probe = mock.options.handlers.filter((handler) => handler["route"] === PROBE_ROUTE);
+      expect(probe).toHaveLength(1);
+      expect(probe[0]?.["env"]).toBeUndefined();
+      expect(probe[0]?.["handler"]).toMatch(/routes[\\/]probe\.get\.ts$/);
     }
   });
 
@@ -332,6 +344,7 @@ describe("createFacilisNitroModule", () => {
       TOTP_ROUTE,
       TOKEN_ROUTE,
       TELEMETRY_TRACES_ROUTE,
+      PROBE_ROUTE,
     ]);
     // Auth still works in production: middleware is environment-agnostic.
     expect(mock.options.handlers.filter((handler) => handler["middleware"] === true)).toHaveLength(

@@ -259,7 +259,7 @@ describe("buildOpenApiFacadeResponse", () => {
     expect(body["x-facilis-warning"]).toEqual([
       expect.objectContaining({ code: "openapi-unavailable" }),
     ]);
-    expect(NATIVE_OPENAPI_ROUTE).toBe("/_facilis/openapi.json");
+    expect(NATIVE_OPENAPI_ROUTE).toBe("/__facilis/openapi.json");
   });
 
   it("treats a rejecting fetcher as unavailable", async () => {
