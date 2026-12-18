@@ -9,11 +9,10 @@
 // in the enable message; every batch must echo it back (validated in runtime-metrics.ts).
 
 import type { KernelBridge } from "@/vv/kernel";
-import {
-  getRuntimeMetrics,
-  notifyRuntimeMetrics,
-  RUNTIME_METRICS_SOURCE,
-} from "./runtime-metrics";
+import { kernelTokenOf, trustedOriginPredicate } from "@/vv/preview-token";
+import { getRuntimeMetrics, notifyRuntimeMetrics, RUNTIME_METRICS_SOURCE } from "./runtime-metrics";
+
+export { kernelTokenOf, trustedOriginPredicate } from "@/vv/preview-token";
 
 /** The slice of PreviewSession the wiring needs (frames + the tab they belong to). */
 export interface RuntimeMetricsPreview {
@@ -28,25 +27,6 @@ export interface RuntimeMetricsSession {
   isTrustedOrigin(origin: string): boolean;
   /** Deliver a control message to the active preview document. */
   postToPreview(message: unknown): void;
-}
-
-/** The current boot token, read from the bridge's preview URL (never from the app). */
-export function kernelTokenOf(bridge: KernelBridge): string | null {
-  const url = bridge.sameOriginPreviewUrl(0, "/");
-  const match = /[?&]__vv_kernel=([^&#]+)/.exec(url);
-  if (match === null) return null;
-  try {
-    return decodeURIComponent(match[1] as string);
-  } catch {
-    return null;
-  }
-}
-
-/** Same trust rule the DevTools relay uses for preview messages (preview-devtools.ts). */
-export function trustedOriginPredicate(bridge: KernelBridge): (origin: string) => boolean {
-  const here = typeof location !== "undefined" ? location.origin : "";
-  return (origin) =>
-    bridge.mode === "same-origin" ? origin === here : bridge.isTrustedPreviewOrigin(origin);
 }
 
 export function runtimeMetricsSession(

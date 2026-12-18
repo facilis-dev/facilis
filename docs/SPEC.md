@@ -3548,7 +3548,10 @@ found or busy, over-constrained constraints, timeout) reject with the original b
 record no outcome. The runtime report item is `{ kind, outcome, reason, at }` (`at` an ISO
 timestamp), emitted to the session-only client outcome channel in `@facilis.dev/core/client` and
 consumed by the IDE permissions panel; it is never persisted beyond the session (no server log, no
-DB, no artifact, no telemetry) and resets on reload.
+DB, no artifact, no telemetry) and resets on reload. In the preview, the framework's serve-only
+runtime forwards each report to the Studio with the per-boot kernel token (never carried in the
+preview URL, D-132); the Studio validates origin, source frame and token, routes the outcome to the
+owning preview tab, and keeps the session-only list in controller state.
 
 **AI-authored declarations.** Rule 25 `client-surface-declared` rejects a patched file with an
 undeclared or unknown client use or a `client.capabilities` entry without a non-empty reason, and
@@ -3573,8 +3576,11 @@ or code semantics, is a breaking change and bumps the document version.
 **Preview and deployment policy.** The preview iframe's `allow` (Permissions Policy) is derived from
 the declared project policy only — it lists only declared capabilities, a declaration still grants
 nothing, and the browser prompt still runs. No capability is added to the preview iframe by hand.
-Emitting deployment `Permissions-Policy` headers is out of scope until a deployment-target decision
-exists; the artifact carries the policy value (`declared[]`) only.
+The preview document response also answers a `Permissions-Policy` header derived from the same
+analyzer facts: each declared v1 kind is allowed for `self` and every other v1 kind is denied (`()`);
+it is recomputed when the project's config changes. Emitting deployment `Permissions-Policy`
+headers is out of scope until a deployment-target decision exists; the artifact carries the policy
+value (`declared[]`) only.
 
 ---
 
@@ -3969,6 +3975,17 @@ routes. A production build carries neither the script nor a rewrite: the same co
 URL. A standalone `vite dev` at `/` derives an empty base and wraps nothing, so preview and
 deploy behave identically. Out of scope: Service-Worker rewriting (D-132), `<base href>`, and
 Web Workers.
+
+**Preview client-capability enforcement (D-20261206, epic #312).** In serve mode the framework
+plugin injects a dev-only module that subscribes to the `@facilis.dev/core/client` outcome channel,
+asks the Studio for this boot's kernel token (the D-132/D-200 handshake, never the URL) and posts
+each outcome as `{ type: "facilis:client-capability", kernelToken, outcome }`. The Studio validates
+origin, source frame and the current token, routes the outcome to the owning preview tab and keeps
+it in session-only controller state. The same plugin answers a document navigation with the
+`Permissions-Policy` header derived from the declared policy (declared kinds `(self)`, the rest
+`()`), while the IDE derives the preview iframe's `allow` attribute from the analyzer facts and
+recomputes it when `facilis.config.ts` changes. A production build contains neither the script nor
+the header.
 
 **What the starter's `package.json` must declare:**
 
