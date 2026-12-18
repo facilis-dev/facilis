@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "@facilis.dev/frontend";
+import { requestClientCapability } from "@facilis.dev/core/client";
 import { t } from "@facilis.dev/core/i18n";
 import { Alert } from "./ui/alert.tsx";
 import { Button } from "./ui/button.tsx";
@@ -125,8 +126,11 @@ export function TotpSettings() {
   async function copySecret(): Promise<void> {
     if (enrollment === null) return;
     try {
-      await navigator.clipboard.writeText(enrollment.secret);
-      setCopied(true);
+      const result = await requestClientCapability("clipboard-write", {
+        reason: "Copy a recovery code or TOTP secret from the account settings",
+        request: () => navigator.clipboard.writeText(enrollment.secret),
+      });
+      setCopied(result.outcome === "granted");
     } catch {
       // The key stays readable on screen; a denied clipboard is not worth an error.
       setCopied(false);

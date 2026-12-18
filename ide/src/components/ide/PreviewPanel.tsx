@@ -21,6 +21,8 @@ import { t as translate } from "@/i18n";
 import { useIde } from "./useIde";
 import { navigatePreviewFrame } from "./preview-frame-nav";
 import { hasSeparatePreviewOrigin, previewSandbox } from "@/vv/preview-sandbox";
+import { permissionsAllow } from "@/vv/preview-permissions";
+import { useDeclaredClientCapabilities } from "./useDeclaredClientCapabilities";
 import type { PreviewTab } from "@/vv/controller";
 import { PreviewEmptyState, PreviewEmptyTab } from "./PreviewEmptyState";
 import { PreviewRenderBadge } from "./PreviewRenderBadge";
@@ -74,6 +76,7 @@ function PreviewFrame({
   tab,
   active,
   src,
+  allow,
   colorScheme,
   setFrame,
   onLoad,
@@ -81,6 +84,7 @@ function PreviewFrame({
   tab: PreviewTab;
   active: boolean;
   src: string;
+  allow?: string;
   colorScheme: "light" | "dark";
   setFrame: (id: string, el: HTMLIFrameElement | null) => void;
   onLoad: (id: string) => void;
@@ -111,6 +115,7 @@ function PreviewFrame({
       // the iframe's own default backdrop to the chosen theme, so it's always legible.
       style={{ colorScheme }}
       sandbox={previewSandbox(hasSeparatePreviewOrigin)}
+      allow={allow}
     />
   );
 }
@@ -121,6 +126,9 @@ export function PreviewPanel() {
   const colorScheme: "light" | "dark" = resolvedTheme === "light" ? "light" : "dark";
   const tabs = snap.previewTabs;
   const active = tabs.find((t) => t.id === snap.activePreviewId) ?? null;
+  const root = snap.workspaceFolders.find((f) => f.id === snap.activeFolderId)?.rootPath ?? null;
+  const declared = useDeclaredClientCapabilities(c, snap.files, root);
+  const allow = permissionsAllow(declared);
 
   return (
     <div className="flex h-full flex-col bg-sidebar">
@@ -244,6 +252,7 @@ export function PreviewPanel() {
               tab={t}
               active={t.id === snap.activePreviewId}
               src={c.preview.previewSrc(t)}
+              allow={allow}
               colorScheme={colorScheme}
               setFrame={(id, el) => c.preview.setPreviewFrame(id, el)}
               onLoad={(id) => c.preview.onPreviewFrameLoad(id)}

@@ -166,6 +166,8 @@ export interface ValidateOptions extends ContextOptions {
   requiresConfirmation?: boolean;
   allowedRootFiles?: readonly string[];
   writePolicy?: ValidatePatchOptions["writePolicy"];
+  confirmedSurface?: boolean;
+  confirmedClientSurface?: boolean;
 }
 
 /** Build the context for the patch set, then validate it (the IDE's whole round). */
@@ -176,13 +178,21 @@ export function validate(
   const context = makeContext(patches, options);
   const overrides: Pick<
     ValidatePatchOptions,
-    "requiresConfirmation" | "allowedRootFiles" | "writePolicy"
+    | "requiresConfirmation"
+    | "allowedRootFiles"
+    | "writePolicy"
+    | "confirmedSurface"
+    | "confirmedClientSurface"
   > = {};
   if (options.requiresConfirmation !== undefined) {
     overrides.requiresConfirmation = options.requiresConfirmation;
   }
   if (options.allowedRootFiles !== undefined) overrides.allowedRootFiles = options.allowedRootFiles;
   if (options.writePolicy !== undefined) overrides.writePolicy = options.writePolicy;
+  if (options.confirmedSurface !== undefined) overrides.confirmedSurface = options.confirmedSurface;
+  if (options.confirmedClientSurface !== undefined) {
+    overrides.confirmedClientSurface = options.confirmedClientSurface;
+  }
   const result = validatePatch(patches, { context, ...overrides });
   return { result, context };
 }

@@ -1,11 +1,21 @@
 # 📘 Facilis — Full Specification
 
-**Version:** 1.62 (Retire the runtime manifest endpoint; align the probe and OpenAPI namespace, D-20261218-retire-the-manifest-endpoint)
+**Version:** 1.63 (Client security surface, D-20261206)
 **Status:** Phases 0–4 are complete and verified (headless suites + the browser harness, `pnpm ide:smoke`); Phase 5 is retired (D-131) and Phase 6 (polish + demo) is in progress; Phase 7+ is the post-MVP backlog. The current state is in [`STATUS.md`](./STATUS.md); the phase table is §12.
 **Purpose:** Single source of truth for development
 
 **Changelog:**
 
+- v1.63 — The **client surface** (D-20261206, epic #312): browser capabilities are declared at two
+  levels — project policy `client.capabilities[{ kind, reason }]` in `facilis.config.ts` and the
+  call site `requestClientCapability(kind, { reason, request })` from `@facilis.dev/core/client` —
+  for the closed v1 set (camera, microphone, geolocation, notifications, clipboard-read,
+  clipboard-write). `@facilis.dev/analyze` classifies every use as standard/declared/undeclared/
+  unknown, a production build fails closed on undeclared/unknown, the runtime emits one
+  `ClientCapabilityOutcome` per request, and `security-surface.json` gains an additive `client`
+  section under version 1. A declaration is disclosure, never authorization. The validator gains
+  rule 25 `client-surface-declared` (25 rules) and `confirmedClientSurface: true` on the confirmed
+  retry. §8.9 follows.
 - v1.62 — Project introspection is analyzer-only: `/__facilis/manifest` and
   `/__facilis/manifest/revision` are retired (D-20261218-retire-the-manifest-endpoint), the IDE
   panels and AI tools read `@facilis.dev/analyze` facts, `/__facilis/health` stays the dev
@@ -144,7 +154,7 @@
   undeclared/unknown surfaces; the deploy artifact `security-surface.json` (version 1, deterministic)
   is written next to the server and served to the IDE by `/__facilis/security-surface.json`. AI
   patches declare and then ask: `ValidationResult.surfaceRequests` pauses the write for an editable
-  confirmation. The validator gains rule 24 `surface-declared` (24 rules). §5.1/§5.6/§7.4/§7.6/§8.2/§8.9/§9.3
+  confirmation. The validator gains rule 24 `surface-declared` (24 rules at the time). §5.1/§5.6/§7.4/§7.6/§8.2/§8.9/§9.3
   follow.
 - v1.47 — Deployment values are `runtime` and `public` sections of `facilis.config.ts` (D-224).
   The file belongs to the app: every key is declared with a literal value or, for the server surface
@@ -392,7 +402,7 @@ Pre-constructed elements are **code**: NPM packages that export components, rout
 | Area | Decision |
 |---|---|
 | **AI role** | Constrained scaffolding: generates code that obeys framework contracts. Never reinvents primitives. |
-| **AI mode** | PTC tool runtime: the model writes one JavaScript program per step against a tool registry that is read-only except for the validated write tools (D-101/D-103, D-181); every source write passes the 24 rules before it touches the VFS |
+| **AI mode** | PTC tool runtime: the model writes one JavaScript program per step against a tool registry that is read-only except for the validated write tools (D-101/D-103, D-181); every source write passes the 25 rules before it touches the VFS |
 | **Persistence** | Git (remote) = source of truth; OPFS = write-behind mirror via Vivari |
 | **Git auth** | GitHub: OAuth device flow (D-082); GitLab/Gitea/Forgejo: PAT or account password (D-081); token per operation, nothing stored |
 | **Studio** | Static SPA, no backend, no accounts (git = identity) |
@@ -552,7 +562,7 @@ User chat ──→ AI (BYO key) ──→ AIResponse (JSON)
 │   │
 │   ├── ai/                   @facilis.dev/ai
 │   │   ├── src/
-│   │   │   ├── validator.ts          24-rule patch validator (D-101/D-103)
+│   │   │   ├── validator.ts          25-rule patch validator (D-101/D-103)
 │   │   │   ├── rules/                one module per rule
 │   │   │   └── index.ts
 │   │   └── package.json
@@ -1137,10 +1147,11 @@ Exports:
 - `parseResponse(raw)` — AIResponse parser
 - `buildProjectContext(input)` — projects an `Analysis` (+ optional pre-patch one) into the
   typed validator context; the caller supplies the facts (the IDE from the analyzer worker)
-- `validatePatch(patches, { context, requiresConfirmation, allowedRootFiles, writePolicy, confirmedSurface })` —
-  24-rule validator over analyzer facts (D-092); `writePolicy` selects rule 11's write scope
+- `validatePatch(patches, { context, requiresConfirmation, allowedRootFiles, writePolicy, confirmedSurface, confirmedClientSurface })` —
+  25-rule validator over analyzer facts (D-092); `writePolicy` selects rule 11's write scope
   (`"open" | "managed"`, default `"managed"`, D-167); a declared capability returns
-  `surfaceRequests` until the caller revalidates with `confirmedSurface: true` (D-226); the main
+  `surfaceRequests` until the caller revalidates with `confirmedSurface: true` (D-226) for server
+  declarations or `confirmedClientSurface: true` (D-20261206) for client declarations; the main
   entry stays browser-safe and the only parser is the injected syntax checker
 - `applyPatch(controller, patch)` — writes through `kernel.writeFiles`
 
@@ -1830,6 +1841,12 @@ interface FacilisConfig {
   security: {                  // D-141; request-origin policy for unsafe methods
     trustedOrigins: string[]   // absolute http(s) origins allowed as same-site callers; default []
   }
+  client: {                    // D-20261206; declared client capability policy, default []
+    capabilities: {            // each kind at most once; reasons non-empty after trimming
+      kind: "camera" | "microphone" | "geolocation" | "notifications" | "clipboard-read" | "clipboard-write"
+      reason: string           // why the app asks; the DSL call site must carry the same reason
+    }[]
+  }
   egress: {                    // D-229; the dev-only bridge's whitelist, off by default
     // A host, method or header that is not declared here is never bridged. Build mode installs
     // nothing: the section describes the preview, not a deployed runtime.
@@ -2259,8 +2276,10 @@ interface ValidationResult {
 }
 
 interface SurfaceRequest {
+  surface: "server" | "client"               // which capability vocabulary the request uses
   path: string
   capability: "raw-route" | "server-extension" | "raw-sql" | "raw-db" | "dynamic-code"
+    | "camera" | "microphone" | "geolocation" | "notifications" | "clipboard-read" | "clipboard-write"
   reason: string                              // generated by the model, editable in the IDE
   snippet: string                             // the exact declaration line
   line: number
@@ -3265,7 +3284,7 @@ the email-verification link GET (D-156) and the framework read-only blueprint GE
   `@facilis.dev/nitro`'s route constants and drift-guarded by a test; `/api/files/**` and
   `/api/jobs/**` stay app routes because the framework registers no handler there. Routing
   remains the authority; this is an additive early warning.
-- AI patches are **validated** before write (24 rules, §9.3)
+- AI patches are **validated** before write (25 rules, §9.3)
 - AI never receives PATs or secrets
 - Superuser query results are **never** persisted or sent to LLM
 - Query console is read-only by construction
@@ -3445,6 +3464,124 @@ their return value in module-private WeakSets (`isFacilisRouteHandler`,
 default export that is not the imported DSL call is `undeclared` and is not mounted); the brand is
 the runtime predicate tooling and tests use to tell a DSL value from a lookalike.
 
+#### Client surface (D-20261206)
+
+The same declared-surface model applies to browser capabilities: there is no silent authority on the
+client either. **A declaration is disclosure, never authorization**: declaring a capability grants
+nothing and is never consent; the browser prompt and the end user decide. The declaration makes the
+request visible and reviewable, and never weakens, replaces or skips the browser prompt.
+
+**Capability set v1 (closed).** `camera`, `microphone`, `geolocation`, `notifications`,
+`clipboard-read` and `clipboard-write`, defined once in `@facilis.dev/core`
+(`CLIENT_CAPABILITY_KINDS`). A prompting API outside the set is `unknown` and fails a production
+build. `display-capture`, `wake-lock`, `midi`, `usb`, `serial`, `bluetooth` and
+`idle-detection` are the documented extension path: adding one is a contract change (decision, this
+section and the core constant), never a project-level opt-in.
+
+**Classes.** A production build fails on `undeclared` and `unknown`; dev reports warnings and still
+serves.
+
+| Class | Meaning |
+|---|---|
+| `standard` | `navigator.permissions.query` observation (does not prompt; allowed without declaration) |
+| `declared` | prompting API invoked through the DSL with a non-empty call-site reason matching the policy's non-empty reason for that kind |
+| `undeclared` | prompting API outside the DSL; DSL call whose kind is not in the policy; call-site reason differs or is empty |
+| `unknown` | the analyzer cannot resolve the kind, reason or declaration (dynamic kind, unresolvable callee, parse failure) or the prompting API is outside the v1 set |
+
+**Kind-to-API mapping.** `camera`: `navigator.mediaDevices.getUserMedia` requesting video;
+`microphone`: `getUserMedia` requesting audio; `geolocation`:
+`navigator.geolocation.getCurrentPosition` / `watchPosition`; `notifications`:
+`Notification.requestPermission` and `new Notification`; `clipboard-read`:
+`navigator.clipboard.read` / `readText`; `clipboard-write`: `navigator.clipboard.write` /
+`writeText`. Every prompting API requires the DSL; `navigator.permissions.query` is allowed
+without declaration because it does not prompt.
+
+**Config shape.** The project policy lives in `facilis.config.ts`:
+
+```ts
+client: { // optional; absent means no declared capabilities
+  capabilities: [{ kind: "camera", reason: "Scan the QR code in the asset form" }],
+}
+```
+
+Each entry names a `kind` from the v1 set and a non-empty `reason` (trimmed length > 0); a kind
+appears at most once. Unknown kind, empty reason and duplicate kind are config errors. A missing or
+empty policy reason is `undeclared`, not a warning.
+
+**DSL signature.** The call site imports from the browser-safe subpath `@facilis.dev/core/client`:
+
+```ts
+export function requestClientCapability<T>(
+  kind: ClientCapabilityKind,
+  options: {
+    reason: string; // non-empty; must equal the policy reason for this kind
+    request: () => Promise<T> | T; // the real browser request
+  },
+): Promise<ClientCapabilityResult<T>>;
+
+export type ClientCapabilityOutcome = "granted" | "denied" | "dismissed" | "unsupported";
+
+export type ClientCapabilityResult<T> =
+  | { outcome: "granted"; value: T }
+  | { outcome: "denied" | "dismissed" | "unsupported" };
+```
+
+Both levels carry a non-empty reason; the analyzer cross-checks them and requires the call-site reason
+to equal the policy reason (exact equality after trimming). Every prompting API call must sit inside
+the `request` callback of a `requestClientCapability` call for its kind; a single browser operation
+that requests two kinds (for example `getUserMedia({ video: true, audio: true })`) needs an enclosing
+declaration for each kind (nested calls) or is split into one request per kind. A malformed
+declaration (empty reason, kind outside v1, missing `request`) throws before any prompt. Cross-check
+findings use `undeclared-kind` and `reason-mismatch` (the usage is `undeclared`, the production build
+fails) and `unused-declaration` (a warning, exported and shown, the build passes).
+
+**Runtime report.** Each DSL invocation emits exactly one `ClientCapabilityOutcome` for its
+permission decision: `granted` (the browser accepted the prompt or the permission was already
+granted and `request` succeeded; resolves `{ outcome: "granted", value }`), `denied` (the browser
+reports permission denied, including blocked by Permissions Policy; where the browser cannot
+distinguish a dismissal from a denial — MediaDevices, Geolocation and Clipboard `NotAllowedError` —
+the outcome is `denied`), `dismissed` (the user closed the prompt without a decision and the API
+exposes it, e.g. `Notification.requestPermission()` resolving `"default"`), or `unsupported` (the
+capability API is absent before any prompt). On `denied`, `dismissed` and `unsupported` the call
+resolves with `{ outcome }` and no `value`. Technical failures unrelated to permission (device not
+found or busy, over-constrained constraints, timeout) reject with the original browser error and
+record no outcome. The runtime report item is `{ kind, outcome, reason, at }` (`at` an ISO
+timestamp), emitted to the session-only client outcome channel in `@facilis.dev/core/client` and
+consumed by the IDE permissions panel; it is never persisted beyond the session (no server log, no
+DB, no artifact, no telemetry) and resets on reload. In the preview, the framework's serve-only
+runtime forwards each report to the Studio with the per-boot kernel token (never carried in the
+preview URL, D-132); the Studio validates origin, source frame and token, routes the outcome to the
+owning preview tab, and keeps the session-only list in controller state.
+
+**AI-authored declarations.** Rule 25 `client-surface-declared` rejects a patched file with an
+undeclared or unknown client use or a `client.capabilities` entry without a non-empty reason, and
+`validatePatch` returns every client declaration the patch adds through `surfaceRequests` with
+`surface: "client"`. The IDE pauses for the user's editable reason and confirmation; only a
+confirmed retry with `confirmedClientSurface: true` proceeds, and the persisted declaration may carry
+`confirmed: { at, by }` provenance, mirroring D-226.
+
+**Export.** `security-surface.json` gains an additive `client` section under `version: 1`:
+`summary` (counts of `used[]` by class), `declared[]` (policy entries `{ kind, reason, source }`
+sorted by `kind`), `used[]` (one entry per detected call site `{ kind, class, reason, source }`,
+sorted by `source.file`, `source.line`, then `kind`; `kind` is `null` only for `unknown`, `reason`
+is the call-site reason or `null`), `mismatches[]` (findings `{ kind, code, source, policyReason?,
+callSiteReason? }` with `code` one of `undeclared-kind`, `reason-mismatch`,
+`unused-declaration`; `source` is the call site, or the config entry for `unused-declaration`;
+sorted by `kind`, `code`, `source.file`, `source.line`) and `unknown[]` (`{ code, reason, source }`
+sorted by `source.file`, `source.line`, then `code`). The document stays deterministic — no
+timestamps, sorted arrays, same bytes for a commit — and `/__facilis/security-surface.json` serves
+the same bytes. Additive fields keep `version: 1`; removing or renaming a field, or changing class
+or code semantics, is a breaking change and bumps the document version.
+
+**Preview and deployment policy.** The preview iframe's `allow` (Permissions Policy) is derived from
+the declared project policy only — it lists only declared capabilities, a declaration still grants
+nothing, and the browser prompt still runs. No capability is added to the preview iframe by hand.
+The preview document response also answers a `Permissions-Policy` header derived from the same
+analyzer facts: each declared v1 kind is allowed for `self` and every other v1 kind is denied (`()`);
+it is recomputed when the project's config changes. Emitting deployment `Permissions-Policy`
+headers is out of scope until a deployment-target decision exists; the artifact carries the policy
+value (`declared[]`) only.
+
 ---
 
 ## 9. AI Orchestration
@@ -3523,6 +3660,7 @@ Rules the AI must obey:
 | 22 | `raw-sql-system-table-write` | error | Literal raw SQL passed to `db.execute` on `ctx.db`/`ctx.sudo` does not write a seed-only auth table: `role_permissions`, `roles`, `user_roles`, `sessions` are written only by the release seed and the framework auth paths (invariant 8, D-158/D-204). Conservative verb+table matching (insert/update/delete/DDL); dynamic/interpolated SQL is skipped and SELECT via `sudo` is legitimate; framework seed code is exempt. Covers all effective routes and jobs, not only patched ones (D-214) |
 | 23 | `reserved-route-prefix` | error | A project route does not shadow a framework-owned path (invariant 6, D-107/D-116/D-120): `/__facilis/**` (health, production probe, native OpenAPI document, dev consoles, telemetry), `/_openapi.json`, `/api/auth/sso/**` and `/api/auth/token`. A route file under `server/{routes,api}/__facilis/**` fails on its location; the pinned list is derived from `@facilis.dev/nitro`'s route constants and drift-guarded, while `/api/files/**` and `/api/jobs/**` are the app's own trees (D-215) |
 | 24 | `surface-declared` | error | Every capability in a patched file is declared with a non-empty reason (D-226): a raw route with `defineRawRoute`, a server plugin/middleware/module/task with `defineServerExtension`, `rawSql: { reason }`/`ctx.rawDb({ reason })` for database escapes, and a `// dynamic-code: <reason>` marker for `eval`/`new Function`/computed `import()`. `createDb`/`runAs*`/`ensure*` imports are always errors. A declared site also produces a `SurfaceRequest` for the IDE's confirmation card, never a silent write |
+| 25 | `client-surface-declared` | error | Every browser capability in a patched file is declared at both levels (D-20261206, SPEC §8.9): a prompting API must sit inside `requestClientCapability(kind, { reason, request })` from `@facilis.dev/core/client` with a non-empty reason, and the same kind must be declared with the same non-empty reason in `facilis.config.ts` `client.capabilities`. An undeclared or unknown client use, a policy entry without a non-empty reason, or an unreadable client policy fails the patch. A declared client site also produces a `SurfaceRequest` with `surface: "client"` (server declarations carry `surface: "server"`); a confirmed retry passes `confirmedClientSurface: true` and may persist `confirmed: { at, by }` provenance |
 
 Two structural checks run on every patch, with or without a context and before the numbered
 rules: a create/update patch must carry content (`content-present`), and a `.json` file it
@@ -3531,9 +3669,9 @@ reads only `locales/en.json` and only warns, while every catalogue is imported b
 a broken `locales/it.json` otherwise surfaces later as Vite's native JSON parser failing on a
 module whose path its error does not name (D-190).
 
-**Status (2026-11-04; write path 2026-11-13; rules 14/16 2026-11-18; rules 20-23 2026-11-25; rule 24 2026-11-27): implemented over AST facts** in `@facilis.dev/ai` (D-084, D-092/D-093).
+**Status (2026-11-04; write path 2026-11-13; rules 14/16 2026-11-18; rules 20-23 2026-11-25; rule 24 2026-11-27; rule 25 2026-12-18): implemented over AST facts** in `@facilis.dev/ai` (D-084, D-092/D-093).
 The main entry stays browser-safe: `validatePatch(patches, { context, requiresConfirmation,
-allowedRootFiles, writePolicy, confirmedSurface })` is synchronous and takes a typed `PatchContext` whose facts are
+allowedRootFiles, writePolicy, confirmedSurface, confirmedClientSurface })` is synchronous and takes a typed `PatchContext` whose facts are
 the effective (post-patch) `Analysis` from `@facilis.dev/analyze` plus the pre-patch one for
 inverse edits. The caller supplies them — the IDE analyzes the VFS snapshot and the patch overlay
 with its one warm browser worker, caching the pre-patch analysis; Node tooling uses the
@@ -3723,7 +3861,7 @@ depends on (D-018, D-030).
 
 **Status (2026-11-11):** the additions above are implemented and verified by the IDE suites plus
 `pnpm ide:smoke`. The chat and the §9.4 repair loop run on the PTC tool runtime (the only mode,
-D-101/D-103); the 24-rule validator is applied at the `validate` self-check and at every write
+D-101/D-103); the 25-rule validator is applied at the `validate` self-check and at every write
 (D-084/D-100); the project graph is built from `@facilis.dev/analyze` facts — pages, explicit page
 links, audited elevation, framework tables, declarative views with `route-view`/`view-base` edges
 (D-160) and, since D-161, workflow definitions with their job/approval steps — with a committable,
@@ -3837,6 +3975,17 @@ routes. A production build carries neither the script nor a rewrite: the same co
 URL. A standalone `vite dev` at `/` derives an empty base and wraps nothing, so preview and
 deploy behave identically. Out of scope: Service-Worker rewriting (D-132), `<base href>`, and
 Web Workers.
+
+**Preview client-capability enforcement (D-20261206, epic #312).** In serve mode the framework
+plugin injects a dev-only module that subscribes to the `@facilis.dev/core/client` outcome channel,
+asks the Studio for this boot's kernel token (the D-132/D-200 handshake, never the URL) and posts
+each outcome as `{ type: "facilis:client-capability", kernelToken, outcome }`. The Studio validates
+origin, source frame and the current token, routes the outcome to the owning preview tab and keeps
+it in session-only controller state. The same plugin answers a document navigation with the
+`Permissions-Policy` header derived from the declared policy (declared kinds `(self)`, the rest
+`()`), while the IDE derives the preview iframe's `allow` attribute from the analyzer facts and
+recomputes it when `facilis.config.ts` changes. A production build contains neither the script nor
+the header.
 
 **What the starter's `package.json` must declare:**
 
@@ -4240,6 +4389,12 @@ export default defineConfig({
   prerender: {
     routes: ["/", "/about"],       // absolute, param-free page paths from the one route table
     origin: "https://example.com", // optional; omit to skip canonical/sitemap
+  },
+  // Declared client capability policy (D-20261206, optional): disclosure, never authorization.
+  // Every prompting browser API call goes through requestClientCapability from
+  // @facilis.dev/core/client with the same reason; a production build fails on undeclared/unknown.
+  client: {
+    capabilities: [{ kind: "camera", reason: "Scan the QR code in the asset form" }],
   },
   // Dev-only egress bridge (D-229, optional): the backends a server-side fetch may reach in the
   // preview. The declaration is the whitelist, and a production build installs nothing.

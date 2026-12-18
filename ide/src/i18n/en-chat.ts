@@ -155,4 +155,5 @@ export const chatEn = {
   "chat.surfaceConfirm.capability.rawSql": "Raw SQL",
   "chat.surfaceConfirm.capability.rawDb": "Raw database",
   "chat.surfaceConfirm.capability.dynamicCode": "Dynamic code",
+  "chat.surfaceConfirm.capability.client": "Browser capability: {capability}",
 } as const;

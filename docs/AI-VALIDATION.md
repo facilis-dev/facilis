@@ -2,14 +2,14 @@
 
 Status: implemented (2026-11-20). This guide explains, in simple terms, the checks every
 AI-written file must pass before it touches a Facilis project. The formal contract is
-[SPEC.md §9.3](./SPEC.md) (24 rules); the code lives in `packages/ai/src/validator.ts` and
+[SPEC.md §9.3](./SPEC.md) (25 rules); the code lives in `packages/ai/src/validator.ts` and
 `packages/ai/src/rules/`. If this guide and the spec disagree, the spec wins.
 
 ## The idea in one paragraph
 
 The AI never writes to your project directly. Every file it wants to create or change is a
 **patch** (a path plus the full new content), and every patch goes through a **validator**
-first: 24 numbered rules plus 2 structural checks. If even one **error** is found, *nothing
+first: 25 numbered rules plus 2 structural checks. If even one **error** is found, *nothing
 is written* — the findings go back to the model, which fixes them in the same turn.
 **Warnings** never block a write; they are reported so you (or the model) can clean them up.
 The goal is simple: the AI can move fast, but it cannot ship a route without authorization,
@@ -62,6 +62,7 @@ a table without row-level security, or a file outside the places it is allowed t
 | 22 | `raw-sql-system-table-write` | raw SQL writing a seed-only auth table | error |
 | 23 | `reserved-route-prefix` | app routes shadowing a framework-owned path | error |
 | 24 | `surface-declared` | non-standard capabilities with no declared reason | error |
+| 25 | `client-surface-declared` | browser capabilities with no declared reason at both levels | error |
 
 The examples below use the todo app (`examples/todo-app`): a `todos` table with a
 `tenantId` column, a `todos:write` permission, and a `purge-completed-todos` job.
@@ -288,7 +289,32 @@ file whose capability is not declared.
 A declared site is not written silently: `validatePatch` returns `surfaceRequests` (the
 capability, the exact snippet and an editable reason) and the IDE pauses for the user's
 confirmation. Only a confirmed write is revalidated with `confirmedSurface: true` and persisted;
-cancelling leaves the project untouched.
+cancelling leaves the project untouched. Each request carries `surface: "server"` for these
+declarations and `surface: "client"` for rule 25's.
+
+### Rule 25 `client-surface-declared` — a browser capability needs both declarations
+
+The browser side follows the same rule as the server (D-20261206, SPEC §8.9): a prompting API
+must be wrapped in `requestClientCapability(kind, { reason, request })` from
+`@facilis.dev/core/client`, and the kind and its reason must also be declared in
+`facilis.config.ts` `client.capabilities`. The analyzer classifies each use as
+`standard`, `declared`, `undeclared` or `unknown`; the validator rejects a patched file with an
+undeclared/unknown client capability, a `client.capabilities` entry without a non-empty reason,
+or an unreadable client policy.
+
+- ✅ `client: { capabilities: [{ kind: "camera", reason: "Scan the QR code" }] }` in
+  `facilis.config.ts`, and `requestClientCapability("camera", { reason: "Scan the QR code",
+  request: () => navigator.mediaDevices.getUserMedia({ video: true }) })`.
+- ✅ `navigator.permissions.query({ name: "camera" })` — an observation, `standard` without a
+  declaration.
+- ❌ a bare `navigator.mediaDevices.getUserMedia({ video: true })` outside the DSL.
+- ❌ `{ kind: "camera", reason: "" }` in `client.capabilities`.
+- ❌ a DSL call whose reason differs from the policy reason, or a kind missing from the policy.
+
+A declared client site also awaits confirmation: `validatePatch` returns it in
+`surfaceRequests` with `surface: "client"`; the IDE pauses and only a confirmed retry with
+`confirmedClientSurface: true` proceeds, persisting the declaration (optionally with
+`confirmed: { at, by }` provenance). Cancelling writes nothing.
 
 ### Rule 17 `route-description` (warning) — every route explains itself
 
@@ -438,7 +464,7 @@ You don't need to memorize the rules: they encode the project's security invaria
 
 ## Where to read more
 
-- [SPEC.md §9.3](./SPEC.md) — the formal 24-rule contract (the source of truth).
+- [SPEC.md §9.3](./SPEC.md) — the formal 25-rule contract (the source of truth).
 - [SPEC.md §8](./SPEC.md) — the security invariants the rules enforce.
 - [DECISIONS.md](./DECISIONS.md) — the reasoning: D-084 (validator), D-092/D-093 (AST facts),
   D-157/D-162 (table declarations), D-158 (generated DDL), D-181 (clean-tree checkpoint),

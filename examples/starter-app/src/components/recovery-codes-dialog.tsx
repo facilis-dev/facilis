@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { requestClientCapability } from "@facilis.dev/core/client";
 import { t } from "@facilis.dev/core/i18n";
 import { Alert } from "./ui/alert.tsx";
 import { Button } from "./ui/button.tsx";
@@ -42,8 +43,11 @@ export function RecoveryCodesDialog({
 
   async function copyCodes(): Promise<void> {
     try {
-      await navigator.clipboard.writeText(codes.join("\n"));
-      setCopied(true);
+      const result = await requestClientCapability("clipboard-write", {
+        reason: "Copy a recovery code or TOTP secret from the account settings",
+        request: () => navigator.clipboard.writeText(codes.join("\n")),
+      });
+      setCopied(result.outcome === "granted");
     } catch {
       // The codes stay readable in the dialog; a denied clipboard is not an error worth a toast.
       setCopied(false);

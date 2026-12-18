@@ -19,6 +19,7 @@ import type {
 import { SECURITY_SURFACE_FORMAT_VERSION, serializeSecuritySurface } from "@facilis.dev/core";
 
 import { analyzeProjectRoutes } from "./route-metadata.ts";
+import { clientSurfaceIssues, mapClientSurface } from "./security-surface-client.ts";
 import { enforceDeclaredSurface } from "./surface-mount.ts";
 
 export interface SurfaceGateIssue {
@@ -152,6 +153,7 @@ export function buildSecuritySurfaceDocument(
       reason: entry.reason,
       source: { file: entry.source.file, line: entry.source.line },
     })),
+    client: mapClientSurface(analysis),
   };
 }
 
@@ -222,6 +224,7 @@ export function securitySurfaceIssues(analysis: Analysis): SurfaceGateIssue[] {
       });
     }
   }
+  issues.push(...clientSurfaceIssues(analysis));
   return issues.toSorted(
     (left, right) =>
       (left.file ?? "").localeCompare(right.file ?? "") ||
@@ -254,4 +257,3 @@ export function registerSecuritySurface(nitro: Nitro, rootDir: string): void {
     );
   });
 }
-

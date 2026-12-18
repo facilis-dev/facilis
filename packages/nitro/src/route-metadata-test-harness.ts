@@ -87,6 +87,13 @@ export function emptyAnalysis(overrides: Partial<Analysis> = {}): Analysis {
       dynamicCode: [],
       unknown: [],
       summary: { standard: 0, declared: 0, undeclared: 0, unknown: 0 },
+      client: {
+        summary: { standard: 0, declared: 0, undeclared: 0, unknown: 0 },
+        declared: [],
+        used: [],
+        mismatches: [],
+        unknown: [],
+      },
     },
     ...overrides,
   };

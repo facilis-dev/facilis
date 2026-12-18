@@ -37,6 +37,13 @@ const document: SecuritySurfaceDocument = {
   imports: [],
   dynamicCode: [],
   unknown: [],
+  client: {
+    summary: { standard: 0, declared: 0, undeclared: 0, unknown: 0 },
+    declared: [],
+    used: [],
+    mismatches: [],
+    unknown: [],
+  },
 };
 
 describe("security-surface schema (D-226)", () => {
@@ -64,5 +71,67 @@ describe("security-surface schema (D-226)", () => {
       routes: [{ ...route, declarations: [{ ...declaration, reason: "" }] }],
     };
     expect(parseSecuritySurface(broken).ok).toBe(false);
+  });
+
+  it("accepts the additive client section and rejects a missing or extra field", () => {
+    const complete: SecuritySurfaceDocument = {
+      ...document,
+      client: {
+        summary: { standard: 0, declared: 1, undeclared: 0, unknown: 0 },
+        declared: [
+          {
+            kind: "camera",
+            reason: "Scan",
+            source: { file: "facilis.config.ts", line: 3 },
+            confirmed: { at: "2026-12-18T21:00:00Z", by: "user:1" },
+          },
+        ],
+        used: [
+          {
+            kind: "camera",
+            class: "declared",
+            reason: "Scan",
+            source: { file: "src/scanner.ts", line: 2 },
+          },
+        ],
+        mismatches: [
+          {
+            kind: "microphone",
+            code: "unused-declaration",
+            source: { file: "facilis.config.ts", line: 4 },
+          },
+          {
+            kind: "camera",
+            code: "reason-mismatch",
+            source: { file: "src/scanner.ts", line: 2 },
+            policyReason: "Scan",
+            callSiteReason: "Different",
+          },
+        ],
+        unknown: [],
+      },
+    };
+    expect(parseSecuritySurface(complete).ok).toBe(true);
+    const { client: _client, ...withoutClient } = complete;
+    expect(parseSecuritySurface(withoutClient).ok).toBe(false);
+    expect(
+      parseSecuritySurface({ ...complete, client: { ...complete.client, extra: true } }).ok,
+    ).toBe(false);
+    const { reason: _reason, ...missingReason } = complete.client.used[0] ?? {};
+    expect(
+      parseSecuritySurface({
+        ...complete,
+        client: { ...complete.client, used: [missingReason] },
+      }).ok,
+    ).toBe(false);
+    expect(
+      parseSecuritySurface({
+        ...complete,
+        client: {
+          ...complete.client,
+          mismatches: [{ kind: "camera", code: "unknown-code", source: { file: "x.ts", line: 1 } }],
+        },
+      }).ok,
+    ).toBe(false);
   });
 });

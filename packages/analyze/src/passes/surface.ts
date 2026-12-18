@@ -20,6 +20,7 @@ import type {
   SurfaceDeclarationFact,
   SurfaceFact,
 } from "../types-surface.ts";
+import { buildClientSurfaceFacts } from "./client.ts";
 import { defaultExportExpression, readConfirmed, readStaticObject } from "./static-read.ts";
 import { buildDynamicCodeFacts } from "./surface-dynamic.ts";
 import { isTestFile, refOf, sortedFiles, unknownFact } from "./surface-shared.ts";
@@ -178,6 +179,7 @@ export function buildSecuritySurfaceFacts(
 ): { surface: SecuritySurfaceFacts; diagnostics: Diagnostic[] } {
   const extensions = extensionFacts(graph);
   const dynamic = buildDynamicCodeFacts(graph);
+  const client = buildClientSurfaceFacts(graph);
   const imports = forbiddenImports(fileFacts);
   const counts: Record<SurfaceClass, number> = {
     standard: 0,
@@ -208,7 +210,8 @@ export function buildSecuritySurfaceFacts(
       dynamicCode: dynamic.facts,
       unknown,
       summary: { ...counts },
+      client: client.client,
     },
-    diagnostics: [...extensions.diagnostics, ...dynamic.diagnostics],
+    diagnostics: [...extensions.diagnostics, ...dynamic.diagnostics, ...client.diagnostics],
   };
 }

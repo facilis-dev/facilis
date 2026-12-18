@@ -23,6 +23,7 @@ export type { RawDbAccessor, RawDbOptions, RawRouteContext } from "./route-conte
 // reader stays internal to core, so project code cannot import it and read the root client.
 export { attachRequestDatabase, detachRequestDatabase } from "./request-database.ts";
 export {
+  CLIENT_CAPABILITY_MISMATCH_CODES,
   parseSecuritySurface,
   SECURITY_SURFACE_FORMAT_VERSION,
   securitySurfaceSchema,
@@ -32,6 +33,10 @@ export {
   SURFACE_KIND_VALUES,
 } from "./security-surface.ts";
 export type {
+  SecuritySurfaceClient,
+  SecuritySurfaceClientDeclaration,
+  SecuritySurfaceClientMismatch,
+  SecuritySurfaceClientUsage,
   SecuritySurfaceDocument,
   SecuritySurfaceDynamicCode,
   SecuritySurfaceExtension,

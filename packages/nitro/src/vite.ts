@@ -14,6 +14,7 @@ import { analyzeProjectRoutes, routeMetadataFromAnalysis } from "./route-metadat
 import { securitySurfaceIssues } from "./security-surface.ts";
 import { facilisDevMetrics } from "./vite-dev-metrics.ts";
 import { facilisPreviewBase } from "./vite-preview-base.ts";
+import { facilisPreviewCapability } from "./vite-preview-capability.ts";
 import { publicConfigDefine } from "./vite-public.ts";
 import { facilisRum } from "./vite-rum.ts";
 import type { RouteMetadataMap } from "./types.ts";
@@ -187,6 +188,9 @@ export function facilis(): FacilisPlugins {
     // The preview base-path shim (D-237) is installed inside the metrics wrapper, so the
     // metrics client keeps recording the app-relative route the caller wrote.
     facilisPreviewBase(),
+    // The preview document's Permissions-Policy and the outcome-report runtime (D-20261206,
+    // #310) ride the same cached analysis; serve-only like the metrics and base shims.
+    facilisPreviewCapability(getAnalysis),
     // The RUM companion is the build-time mirror of dev metrics (D-209): apply "build"
     // only, so dev stays silent and a production build carries the config literal.
     facilisRum(),
@@ -199,9 +203,7 @@ export function facilis(): FacilisPlugins {
 
 function formatSurfaceIssue(issue: ReturnType<typeof securitySurfaceIssues>[number]): string {
   const location =
-    issue.file === null
-      ? ""
-      : issue.file + (issue.line === null ? "" : ":" + issue.line) + ": ";
+    issue.file === null ? "" : issue.file + (issue.line === null ? "" : ":" + issue.line) + ": ";
   return "facilis: " + location + issue.message;
 }
 

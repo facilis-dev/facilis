@@ -7,8 +7,14 @@
  * stays browser-safe.
  */
 export { analyzeProject, CONVENTIONAL_TRANSPORT } from "./analyze.ts";
-export { SURFACE_CLASSES } from "./types-surface.ts";
+export { CLIENT_CAPABILITY_KINDS, SURFACE_CLASSES } from "./types-surface.ts";
 export type {
+  ClientCapabilityDeclarationFact,
+  ClientCapabilityFact,
+  ClientCapabilityKind,
+  ClientCapabilityMismatchCode,
+  ClientCapabilityMismatchFact,
+  ClientSurfaceFacts,
   DynamicCodeFact,
   DynamicCodeForm,
   ForbiddenImportFact,

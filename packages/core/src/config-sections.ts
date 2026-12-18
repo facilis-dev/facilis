@@ -43,6 +43,13 @@ export type {
   FacilisStorageEncryptionConfig,
   StorageDriverKind,
 } from "./storage-config.ts";
+export { DEFAULT_CLIENT_CONFIG, facilisClientConfigSchema } from "./client-config.ts";
+export type {
+  ClientCapabilityDeclaration,
+  ClientCapabilityDeclarationInput,
+  FacilisClientConfig,
+  FacilisClientConfigInput,
+} from "./client-config.ts";
 export {
   DEFAULT_EGRESS_CONFIG,
   DEFAULT_EGRESS_HEADERS,

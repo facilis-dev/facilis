@@ -97,8 +97,16 @@ Pin Nitro to an exact version — v3 is a release candidate (spec §13 risk 2).
 7. Studio writes go through `kernel.writeFiles` (Vivari VFS); never touch OPFS directly.
 8. Roles/permissions are declared in `facilis.config.ts`; `role_permissions` is a projection
    written only by the release artifact's seed statements (D-158), applied by the operator (D-204).
-9. Every AI source write passes the 24-rule validator before touching disk; the write tools
+9. Every AI source write passes the 25-rule validator before touching disk; the write tools
    additionally require a clean git tree (HEAD) as the turn's checkpoint (D-181).
+10. Every browser capability outside the standard model is a declared surface (D-20261206, spec
+    §8.9): the project policy (`client.capabilities[].reason` in `facilis.config.ts`) and the call
+    site (`requestClientCapability(kind, { reason, request })` from `@facilis.dev/core/client`) both
+    carry a non-empty reason and must agree; every prompting API requires the DSL and
+    `navigator.permissions.query` does not. A declaration is disclosure, never authorization — it
+    grants nothing and the browser prompt decides. The analyzer facts cover the client side for AI
+    gates and reviewers, and the build is fail-closed: a production build fails on
+    `undeclared`/`unknown` client capabilities, while dev warns and serves.
 
 If a change cannot satisfy an invariant, stop and raise it — do not weaken the invariant.
 

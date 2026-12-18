@@ -97,6 +97,7 @@ function turns(): AiChatTurn[] {
 
 const REQUESTS: readonly SurfaceRequest[] = [
   {
+    surface: "server",
     path: "server/routes/hook.post.ts",
     capability: "raw-route",
     reason: "signed webhook endpoint",

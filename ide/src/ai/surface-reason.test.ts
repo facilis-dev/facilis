@@ -4,8 +4,11 @@ import type { FilePatch, SurfaceRequest } from "@facilis.dev/ai";
 
 import { applySurfaceReasons, surfaceRequestKey } from "./surface-reason";
 
-function request(overrides: Partial<SurfaceRequest> = {}): SurfaceRequest {
+function request(
+  overrides: Partial<Extract<SurfaceRequest, { surface: "server" }>> = {},
+): SurfaceRequest {
   return {
+    surface: "server",
     path: "server/routes/hook.post.ts",
     capability: "raw-route",
     reason: "signed webhook endpoint",

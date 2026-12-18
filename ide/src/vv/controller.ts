@@ -64,6 +64,12 @@ import { EditorLanguage, type EditorLanguageHost } from "./editor-language";
 import { EditorPython, type EditorPythonHost } from "./editor-python";
 import { EditorSession, type EditorSessionHost } from "./editor-session";
 import { type PreviewHost, type PreviewTab, PreviewSession } from "./preview-session";
+import { createPreviewHost, keepPrefixPreviewPorts } from "./preview-host";
+import {
+  CLIENT_CAPABILITY_OUTCOME_LIMIT,
+  wirePreviewClientCapabilities,
+  type ClientCapabilityOutcomeEntry,
+} from "./client-capability-wire";
 import { type TerminalHost, type TerminalMeta, TerminalSession } from "./terminal-session";
 import { KernelPorts } from "./kernel-ports";
 import { type UiTheme, monacoThemeFor } from "./terminal-theme";
@@ -305,6 +311,8 @@ export interface IdeSnapshot {
   ports: PortInfo[];
   previewTabs: PreviewTab[];
   activePreviewId: string | null;
+  // Session-only client capability outcomes, each attributed to its preview tab (#310).
+  clientCapabilityOutcomes: ClientCapabilityOutcomeEntry[];
   devtoolsOpen: boolean; // the chii DevTools panel (bottom split of the preview)
   devtoolsNonce: number; // bump to reload the DevTools frontend (re-attach to a new target)
   activeView: "explorer" | "search" | "debug" | "scm" | "chat" | "data" | "release" | "logs";
@@ -393,6 +401,7 @@ export class IdeController {
     ports: [],
     previewTabs: [],
     activePreviewId: null,
+    clientCapabilityOutcomes: [],
     devtoolsOpen: false,
     devtoolsNonce: 0,
     activeView: "explorer",
@@ -506,6 +515,11 @@ export class IdeController {
     this.editorSession = new EditorSession(this.editorSessionHost());
     this.wireBridge();
     this.preview.devtools.wireMessages();
+    wirePreviewClientCapabilities(this.preview, this.bridge, (tabId, report) => {
+      if (!this.snap.previewTabs.some((tab) => tab.id === tabId)) return;
+      const next = [...this.snap.clientCapabilityOutcomes, { ...report, tabId }];
+      this.set({ clientCapabilityOutcomes: next.slice(-CLIENT_CAPABILITY_OUTCOME_LIMIT) });
+    });
   }
 
   // ── store plumbing ──
@@ -532,37 +546,16 @@ export class IdeController {
     this.set({ ports: this.kernelPorts.list() });
   }
 
-  // The Preview panel's window onto the controller: its four snapshot fields, the
-  // running projects' ports (keep-prefix and active-folder), and two status hooks.
+  // The Preview panel's window onto the controller (preview-host.ts).
   private previewHost(): PreviewHost {
-    return {
-      state: () => ({
-        tabs: this.snap.previewTabs,
-        activeId: this.snap.activePreviewId,
-        devtoolsOpen: this.snap.devtoolsOpen,
-        devtoolsNonce: this.snap.devtoolsNonce,
-      }),
-      update: (patch) => {
-        const next: Partial<IdeSnapshot> = {};
-        if (patch.tabs !== undefined) next.previewTabs = patch.tabs;
-        if (patch.activeId !== undefined) next.activePreviewId = patch.activeId;
-        if (patch.devtoolsOpen !== undefined) next.devtoolsOpen = patch.devtoolsOpen;
-        if (patch.devtoolsNonce !== undefined) next.devtoolsNonce = patch.devtoolsNonce;
-        if (patch.previewCollapsed !== undefined) next.previewCollapsed = patch.previewCollapsed;
-        this.set(next);
-      },
+    return createPreviewHost({
+      snapshot: () => this.snap,
+      set: (patch) => this.set(patch),
       activeFolderPort: (root) => this.runningProjects.get(root)?.port ?? null,
-      keepPrefixPorts: () => {
-        const ports: number[] = [];
-        for (const [dir, r] of this.runningProjects) {
-          if (r.port != null && this.folderManifests.get(dir)?.keepPreviewPrefix)
-            ports.push(r.port);
-        }
-        return ports;
-      },
+      keepPrefixPorts: () => keepPrefixPreviewPorts(this.runningProjects, this.folderManifests),
       status: (text) => this.status(text),
       endRunPhase: () => this.endRunPhase(),
-    };
+    });
   }
 
   // The terminal runtime's window onto the controller: the panel snapshot

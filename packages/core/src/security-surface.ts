@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { CLIENT_CAPABILITY_KINDS } from "./client-capabilities.ts";
+
 /**
  * The versioned security-surface document (D-226, SPEC §8.9).
  *
@@ -21,6 +23,11 @@ export const SURFACE_KIND_VALUES = [
   "dynamic-code",
 ] as const;
 export const SERVER_EXTENSION_KIND_VALUES = ["plugin", "middleware", "module", "task"] as const;
+export const CLIENT_CAPABILITY_MISMATCH_CODES = [
+  "undeclared-kind",
+  "reason-mismatch",
+  "unused-declaration",
+] as const;
 
 const sourceSchema = z.strictObject({
   file: z.string().min(1),
@@ -90,6 +97,36 @@ const summarySchema = z.strictObject({
   unknown: z.number().int().nonnegative(),
 });
 
+const clientDeclarationSchema = z.strictObject({
+  kind: z.enum(CLIENT_CAPABILITY_KINDS),
+  reason: z.string().min(1),
+  source: sourceSchema,
+  confirmed: confirmedSchema.optional(),
+});
+
+const clientUsageSchema = z.strictObject({
+  kind: z.enum(CLIENT_CAPABILITY_KINDS).nullable(),
+  class: z.enum(SURFACE_CLASS_VALUES),
+  reason: z.string().min(1).nullable(),
+  source: sourceSchema,
+});
+
+const clientMismatchSchema = z.strictObject({
+  kind: z.enum(CLIENT_CAPABILITY_KINDS),
+  code: z.enum(CLIENT_CAPABILITY_MISMATCH_CODES),
+  source: sourceSchema,
+  policyReason: z.string().min(1).optional(),
+  callSiteReason: z.string().min(1).optional(),
+});
+
+const clientSchema = z.strictObject({
+  summary: summarySchema,
+  declared: z.array(clientDeclarationSchema),
+  used: z.array(clientUsageSchema),
+  mismatches: z.array(clientMismatchSchema),
+  unknown: z.array(unknownFactSchema),
+});
+
 export const securitySurfaceSchema = z.strictObject({
   version: z.literal(SECURITY_SURFACE_FORMAT_VERSION),
   project: z.string().min(1),
@@ -100,6 +137,7 @@ export const securitySurfaceSchema = z.strictObject({
   imports: z.array(importSchema),
   dynamicCode: z.array(dynamicCodeSchema),
   unknown: z.array(unknownFactSchema),
+  client: clientSchema,
 });
 
 export type SecuritySurfaceDocument = z.infer<typeof securitySurfaceSchema>;
@@ -108,6 +146,10 @@ export type SecuritySurfaceExtension = z.infer<typeof extensionSchema>;
 export type SecuritySurfaceImport = z.infer<typeof importSchema>;
 export type SecuritySurfaceDynamicCode = z.infer<typeof dynamicCodeSchema>;
 export type SecuritySurfaceSummary = z.infer<typeof summarySchema>;
+export type SecuritySurfaceClient = z.infer<typeof clientSchema>;
+export type SecuritySurfaceClientDeclaration = z.infer<typeof clientDeclarationSchema>;
+export type SecuritySurfaceClientUsage = z.infer<typeof clientUsageSchema>;
+export type SecuritySurfaceClientMismatch = z.infer<typeof clientMismatchSchema>;
 
 export type SecuritySurfaceParseResult =
   | { readonly ok: true; readonly document: SecuritySurfaceDocument }

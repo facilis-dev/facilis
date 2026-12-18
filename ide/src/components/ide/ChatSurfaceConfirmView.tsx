@@ -15,13 +15,21 @@ import type { ChatState } from "@/ai/types";
 import { surfaceRequestKey } from "@/ai/surface-reason";
 import { t, type MessageKey } from "@/i18n";
 
-const CAPABILITY_KEYS: Record<SurfaceRequest["capability"], MessageKey> = {
+type ServerCapability = Extract<SurfaceRequest, { surface: "server" }>["capability"];
+
+const CAPABILITY_KEYS: Record<ServerCapability, MessageKey> = {
   "raw-route": "chat.surfaceConfirm.capability.rawRoute",
   "server-extension": "chat.surfaceConfirm.capability.serverExtension",
   "raw-sql": "chat.surfaceConfirm.capability.rawSql",
   "raw-db": "chat.surfaceConfirm.capability.rawDb",
   "dynamic-code": "chat.surfaceConfirm.capability.dynamicCode",
 };
+
+function capabilityLabel(request: SurfaceRequest): string {
+  return request.surface === "client"
+    ? t("chat.surfaceConfirm.capability.client", { capability: request.capability })
+    : t(CAPABILITY_KEYS[request.capability]);
+}
 
 export function ChatSurfaceConfirmView({ chat, state }: { chat: ChatSession; state: ChatState }) {
   const [edited, setEdited] = useState<Record<string, string>>({});
@@ -45,7 +53,7 @@ export function ChatSurfaceConfirmView({ chat, state }: { chat: ChatSession; sta
             <li key={key} className="rounded border border-border/60 bg-card px-1.5 py-1">
               <div className="flex items-center gap-1.5">
                 <span className="shrink-0 rounded border border-warning/50 px-1 py-0.5 text-[10px] font-medium text-warning">
-                  {t(CAPABILITY_KEYS[request.capability])}
+                  {capabilityLabel(request)}
                 </span>
                 <span
                   className="truncate font-mono text-[10px] text-muted-foreground"

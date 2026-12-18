@@ -143,7 +143,10 @@ function readSection(
 }
 
 /** The default export must be a `defineConfig(...)` call of the @facilis.dev/core named import. */
-function resolveDefineConfig(file: ProjectFile): { call: AstNode | null; reason: string | null } {
+export function resolveDefineConfig(file: ProjectFile): {
+  call: AstNode | null;
+  reason: string | null;
+} {
   const expression = defaultExportExpression(file);
   if (expression === undefined) {
     return { call: null, reason: "facilis.config.ts has no default export" };
