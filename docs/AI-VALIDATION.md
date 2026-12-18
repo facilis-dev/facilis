@@ -249,8 +249,8 @@ runtime audit remains the authority (D-214).
 ### Rule 23 `reserved-route-prefix` — app routes never shadow a framework path
 
 The framework registers its own handlers for the control plane (`/__facilis/**`: health,
-the dev consoles and telemetry), the OpenAPI documents (`/_openapi.json`,
-`/_facilis/openapi.json`), the SSO namespace (`/api/auth/sso/**`), the passkey namespace
+the production probe, the native OpenAPI document, the dev consoles and telemetry), the
+OpenAPI facade (`/_openapi.json`), the SSO namespace (`/api/auth/sso/**`), the passkey namespace
 (`/api/auth/passkey/**`, D-20261206/D-20261207) and the token endpoint (`/api/auth/token`) in dev and
 production. An app route on one of those paths would shadow, or be shadowed by, framework
 code (invariant 6, D-107/D-116/D-120). A route file under

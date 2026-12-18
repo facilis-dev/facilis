@@ -13,6 +13,7 @@ import {
   NATIVE_OPENAPI_ROUTE,
   OPENAPI_FACADE_ROUTE,
   PASSKEY_ROUTE,
+  PROBE_ROUTE,
   SSO_ROUTE,
   TELEMETRY_TRACES_ROUTE,
   TOKEN_ROUTE,
@@ -144,7 +145,8 @@ function readTextFile(filePath: string): string | null {
 /**
  * Keep Nitro's own OpenAPI generator intact but move its route off the public path
  * (SPEC §6.9): `/_openapi.json` becomes the AST-augmented facade, the native document
- * stays available on `/_facilis/openapi.json` and is what the facade reads.
+ * stays available on `/__facilis/openapi.json` (inside the reserved control plane) and is
+ * what the facade reads.
  */
 function relocateNativeOpenApi(nitro: Nitro): void {
   for (const handler of nitro.options.handlers) {
@@ -191,6 +193,9 @@ function registerRuntimeHandlers(nitro: Nitro): void {
   // with telemetry disabled (or any non-production boot) it answers not_found, so a deployment
   // that does not want telemetry does not advertise it.
   add(TELEMETRY_TRACES_ROUTE, routeFile("telemetry-traces.ts"));
+  // Production liveness probe (SPEC §6.11): framework-mounted in every environment like
+  // telemetry; it carries no data and no DB/filesystem access, so no dev guard applies.
+  add(PROBE_ROUTE, routeFile("probe.get.ts"));
 
   // Middleware order is significant: cors answers preflight before anything boots, then
   // context (db) before session (auth) (contracts §4.1).

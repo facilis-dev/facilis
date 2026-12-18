@@ -44,8 +44,9 @@ an account without it stays pending.
 |---|---|
 | `/` | Todo UI (register/login, add/toggle/delete todos, attach/download/remove files) |
 | `/_openapi.json` | OpenAPI spec with `x-permission`, `x-db-tables`, `x-db-columns` |
-| `/_facilis/openapi.json` | Nitro's own spec (internal, for comparison) |
+| `/__facilis/openapi.json` | Nitro's own spec (internal, for comparison) |
 | `/__facilis/health` | Dev liveness probe |
+| `/__facilis/probe` | Production liveness probe (minimal status) |
 
 ## Demo flow
 
@@ -68,7 +69,7 @@ an account without it stays pending.
 **system-scoped** database (`facilis_system`: RLS bypassed, own transaction, audited) even
 though the queue itself runs as `facilis_app`. Definitions are loaded through the
 `#facilis/jobs` virtual module; an invalid or duplicate one becomes a `job_definition_invalid`
-boot warning and is skipped, never a boot failure. The design reference is
+manifest warning and is skipped, never a boot failure. The design reference is
 [docs/JOBS.md](../../docs/JOBS.md).
 
 The framework exposes `ctx.jobs` to server code only, so this app puts its own authenticated
@@ -86,7 +87,7 @@ The `jobs` section of `facilis.config.ts` shows every key once: `maxConcurrent`,
 `@facilis.dev/db`; its DDL is the checked-in migration `0002` (the queue table + its RLS policy; see
 the D-158 note below).
 Queue state survives the dev-server worker reload; a missing table degrades to the in-memory
-store with a `jobs_table_missing` boot warning.
+store with a `jobs_table_missing` manifest warning.
 
 ## File attachments (D-053, SPEC §5.10)
 
@@ -192,8 +193,9 @@ states, and `/login` redirecting an authenticated session to `/todos`.
 ./scripts/verify-headless.sh     # FACILIS_VERIFY_PORT=5199 by default
 ```
 
-It checks: health, `/_openapi.json` `x-db-tables`/`x-permission`, registration with
-`FACILIS_INITIAL_ADMIN` + token -> admin, default
+It checks: health + revision, full manifest with no warnings, `?format=summary` budget
+(<2000 chars), ETag/304, invalid `sections` 400, cross-origin 403, `/_openapi.json`
+`x-db-tables`/`x-permission`, registration with `FACILIS_INITIAL_ADMIN` + token -> admin, default
 role for a second user, login/session permissions, todo CRUD, RLS isolation (the second user
 sees nothing, cross-user DELETE is 404), binary attachments (multipart upload, byte-for-byte
 download through the signed token URL, attachment in the list, cross-user upload 404,

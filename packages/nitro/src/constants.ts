@@ -1,9 +1,11 @@
 /** Paths served by @facilis.dev/nitro; shared by the Nitro module and the runtime routes. */
 export const OPENAPI_FACADE_ROUTE = "/_openapi.json";
 /** Where Nitro's own generated spec is kept intact (dev-only internal route). */
-export const NATIVE_OPENAPI_ROUTE = "/_facilis/openapi.json";
-/** Dev-only liveness probe for the headless gates. */
+export const NATIVE_OPENAPI_ROUTE = "/__facilis/openapi.json";
+/** Dev-only liveness probe for the headless gates; production uses PROBE_ROUTE. */
 export const HEALTH_ROUTE = "/__facilis/health";
+/** Production liveness probe (SPEC §6.11, D-20261218-framework-probe-and-openapi-path). */
+export const PROBE_ROUTE = "/__facilis/probe";
 /** Live schema introspection for the Entity Explorer (SPEC §6.3/§11.4). */
 export const DEV_SCHEMA_ROUTE = "/__facilis/dev/schema";
 /** Read-only SQL console for the Data Explorer (SPEC §11.2, D-097). */

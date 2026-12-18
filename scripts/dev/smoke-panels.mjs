@@ -792,11 +792,14 @@ export async function runPanelChecks({ page, check, ARTIFACTS }) {
   // A12 reboots the page: the project then restores its prebuilt dependencies, and every
   // preview-proxy request answers 502 ("no live server on the port") until the dev server
   // binds. Wait for the preview to actually serve, or a booting preview turns the console
-  // checks red for a reason that is not the console.
+  // checks red for a reason that is not the console. The reboot also restores the preview's
+  // session snapshot (D-20261129), so the app can land on its authenticated Todos page
+  // instead of the login page; either label proves the dev server is serving the project.
   const previewServing = await waitFor(
     page,
     "(() => { const f = [...document.querySelectorAll('iframe')].find((x) => /preview/.test(x.src || ''));" +
-      " if (!f) return false; try { return (f.contentDocument?.body?.innerText || '').includes('Log in'); } catch { return false; } })()",
+      " if (!f) return false; try { const text = f.contentDocument?.body?.innerText || '';" +
+      " return text.includes('Log in') || text.includes('Todos'); } catch { return false; } })()",
     120000,
   );
   record(

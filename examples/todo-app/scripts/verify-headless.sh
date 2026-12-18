@@ -72,8 +72,8 @@ echo "openapi: /api/todos carries x-db-tables"
 echo "$SPEC" | json "(j.paths?.['/api/todos']?.post?.['x-permission'] ?? null)" | grep -q 'todos:write' \
   || fail "/api/todos POST has no x-permission in /_openapi.json"
 echo "openapi: /api/todos POST carries x-permission"
-[ "$(status "$BASE/_facilis/openapi.json")" = "200" ] || fail "native spec not kept on /_facilis"
-echo "openapi: native spec kept on /_facilis/openapi.json"
+[ "$(status "$BASE/__facilis/openapi.json")" = "200" ] || fail "native spec not kept on /__facilis"
+echo "openapi: native spec kept on /__facilis/openapi.json"
 
 # --- auth -------------------------------------------------------------------
 register() {

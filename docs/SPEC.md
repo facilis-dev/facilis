@@ -1,6 +1,6 @@
 # 📘 Facilis — Full Specification
 
-**Version:** 1.62 (Retire the runtime manifest endpoint, D-20261218-retire-the-manifest-endpoint)
+**Version:** 1.62 (Retire the runtime manifest endpoint; align the probe and OpenAPI namespace, D-20261218-retire-the-manifest-endpoint)
 **Status:** Phases 0–4 are complete and verified (headless suites + the browser harness, `pnpm ide:smoke`); Phase 5 is retired (D-131) and Phase 6 (polish + demo) is in progress; Phase 7+ is the post-MVP backlog. The current state is in [`STATUS.md`](./STATUS.md); the phase table is §12.
 **Purpose:** Single source of truth for development
 
@@ -10,8 +10,10 @@
   `/__facilis/manifest/revision` are retired (D-20261218-retire-the-manifest-endpoint), the IDE
   panels and AI tools read `@facilis.dev/analyze` facts, `/__facilis/health` stays the dev
   liveness/revision probe, and boot warnings are operator log lines. The manifest builder,
-  section/summary contracts and framework-version virtual exports leave the packages. §6, §7.3,
-  §8.5, §9.3 and §11.4 follow.
+  section/summary contracts and framework-version virtual exports leave the packages. The
+  native OpenAPI document moves to `/__facilis/openapi.json` and `GET /__facilis/probe` is the
+  production liveness probe (§6.11, D-20261218-framework-probe-and-openapi-path). §6, §7.3, §8.5,
+  §9.3 and §11.4 follow.
 - v1.61 — The examples declare only the framework packages, `react`, `react-dom` and `vite`
   (epic #347, issue #358). `nitro` leaves every example because `@facilis.dev/nitro` declares it a
   **required** peer (npm ≥ 7 installs it) and `@electric-sql/pglite` leaves because
@@ -187,8 +189,9 @@
   pass and no validator rule (§9.3 stays at 23 rules), and leaves the raw-client ban intact.
 - v1.43 — A project route may not shadow a framework-owned path (D-215, issue #173). The
   analyzer derives each route's path from the Nitro file-router facts and reports
-  `reserved-route-prefix` for a route under `/__facilis/**` (health, dev consoles,
-  telemetry), the OpenAPI documents, the SSO namespace (`/api/auth/sso/**`) or the token
+  `reserved-route-prefix` for a route under `/__facilis/**` (health, production probe,
+  native OpenAPI document, dev consoles, telemetry), the OpenAPI facade, the SSO namespace
+  (`/api/auth/sso/**`) or the token
   endpoint (`/api/auth/token`); a route file under `server/{routes,api}/__facilis/**` fails on
   its location too. The pinned list is derived from `@facilis.dev/nitro`'s route constants and
   drift-guarded by a test; `/api/files/**` and `/api/jobs/**` stay the app's own trees because
@@ -1624,7 +1627,7 @@ line; there is no compatibility surface to preserve in a 0.x release.
 
 | Endpoint | Purpose | Payload |
 |---|---|---|
-| `/__facilis/health` | Dev liveness probe; the framework revision feeds the cheap freshness poll | `{ status, bootedAt, revision }` |
+| `/__facilis/health` | Dev liveness probe (production uses `/__facilis/probe`, §6.11); the framework revision feeds the cheap freshness poll | `{ status, bootedAt, revision }` |
 | `/__facilis/dev/schema` | Code ↔ live schema + typed drift (§11.1, D-083) | `{ code, live, drift, warnings }` |
 | `/__facilis/dev/query` | Read-only SQL console (§11.2, D-097) | `{ columns, rows, rowCount, elapsedMs, truncated }` |
 | `/__facilis/dev/view` | Create/replace a view; optional declared permission (§11.2, D-097/D-098) | `{ name }` |
@@ -1683,7 +1686,7 @@ No file watchers required. Recomputed on every request.
 
 `x-db-tables` and `x-db-columns` are emitted by `defineAuthorizedHandler` via `defineRouteMeta`.
 
-**Phase 0 result (verified, 2026-10-25): Nitro's scanner only accepts a *top-level* `defineRouteMeta` call. A call inside the wrapper is invisible to it, so the native path does not work (A16 = fail).** `@facilis.dev/nitro` therefore ships a framework-owned static pass that reads the wrapper config into a virtual module, plus a facade that merges it into Nitro's generated spec and serves it at `/_openapi.json`. Nitro's own spec stays intact on an internal dev-only route (`/_facilis/openapi.json`).
+**Phase 0 result (verified, 2026-10-25): Nitro's scanner only accepts a *top-level* `defineRouteMeta` call. A call inside the wrapper is invisible to it, so the native path does not work (A16 = fail).** `@facilis.dev/nitro` therefore ships a framework-owned static pass that reads the wrapper config into a virtual module, plus a facade that merges it into Nitro's generated spec and serves it at `/_openapi.json`. Nitro's own spec stays intact on an internal dev-only route (`/__facilis/openapi.json`).
 
 **Implementation (2026-11-04, D-092/D-093).** The pass is `@facilis.dev/analyze`'s route facts, not
 a Nitro-local scanner: `packages/nitro/src/route-metadata.ts` maps `RouteFact[]` to the
@@ -1733,6 +1736,15 @@ own origin only, never third parties. It is enabled only at build time by the de
 options (`FACILIS_TELEMETRY_ENABLED` + `FACILIS_TELEMETRY_FE` + the tenant key), is production-only, and
 is completely silent in dev/WebContainer (D-200). URLs are scrubbed client-side as defense in
 depth; the §8.8 attribute allowlist remains the gate.
+
+### 6.11 Production Liveness Probe (D-20261218-framework-probe-and-openapi-path)
+
+The framework also owns one unauthenticated **read** production surface:
+`GET /__facilis/probe`. It is mounted in every environment like telemetry and answers
+`200 { "status": "ok" }` with `cache-control: no-store` as long as the Nitro worker can
+answer. It reads no database, file, secret or revision: it is a liveness signal, not a
+readiness check. The dev-only `/__facilis/health` (§6.3, 404 in production) remains the
+richer development liveness probe used by the headless gates.
 
 ---
 
@@ -3199,9 +3211,11 @@ classification, not a defect).
 | `/__facilis/health` | 404 in prod |
 | `/__facilis/dev/egress/<target-id>/…` | 404 unless the IDE deployment's `network.egress` enables the bridge and lists the target id; exact-origin, method and header allowlists; never in a production build (D-229) |
 
-Production telemetry ingestion (§8.8, D-203) is deliberately **not** in this table: it is a
-production surface, so its guard is the inverse — `404` in every non-production environment and
-whenever telemetry is disabled. The dev endpoints above are unchanged.
+Production telemetry ingestion (§8.8, D-203) and the production liveness probe (§6.11,
+D-20261218-framework-probe-and-openapi-path) are deliberately **not** in this table: they are
+production surfaces, so their guard is the inverse — telemetry is `404` in every
+non-production environment and whenever it is disabled; the probe is mounted everywhere but
+returns only `{ status: "ok" }`. The dev endpoints above are unchanged.
 
 ### 8.6 Application-Level Security Rules
 
@@ -3243,7 +3257,7 @@ the email-verification link GET (D-156) and the framework read-only blueprint GE
   write for AI patches. Dynamic/interpolated SQL is skipped (the runtime audit remains the
   authority), SELECT via `sudo` is legitimate, and framework seed code is exempt.
 - A project route never shadows a framework-owned path (D-215): the framework registers the
-  control plane (`/__facilis/**`), the OpenAPI documents, the SSO namespace
+  control plane (`/__facilis/**`), the OpenAPI facade (`/_openapi.json`), the SSO namespace
   (`/api/auth/sso/**`), the passkey namespace (`/api/auth/passkey/**`, D-20261206) and the
   token endpoint (`/api/auth/token`) itself in dev and production. The analyzer diagnostic `reserved-route-prefix` and AI validator rule 23 flag a
   project route on one of those paths, and a route file under
@@ -3507,7 +3521,7 @@ Rules the AI must obey:
 | 20 | `table-class-declared` | error | Every project table in the resulting `db/schema.ts` declares its access class (invariant 4, D-136): `.enableRLS()` + a policy, or an explicit `// system-only` comment on the line above the declaration. RLS with zero policies and an unreadable marker are warnings; framework re-exports are exempt (D-211) |
 | 21 | `get-side-effect-free` | error | A GET (or method-less ALL) route is side-effect free (§8.6): no insert/update/delete/execute on `ctx.db`/`ctx.sudo` and no job-queue mutation, following project-local helper calls. A proven write is an error; an opaque/uninspectable handler body is a warning, never a guessed error; pinned exemptions: the SSO GET/ACS write pair (D-120), the email-verification link GET (D-156) and the framework read-only blueprint GETs. Covers all effective GET-like routes (D-212) |
 | 22 | `raw-sql-system-table-write` | error | Literal raw SQL passed to `db.execute` on `ctx.db`/`ctx.sudo` does not write a seed-only auth table: `role_permissions`, `roles`, `user_roles`, `sessions` are written only by the release seed and the framework auth paths (invariant 8, D-158/D-204). Conservative verb+table matching (insert/update/delete/DDL); dynamic/interpolated SQL is skipped and SELECT via `sudo` is legitimate; framework seed code is exempt. Covers all effective routes and jobs, not only patched ones (D-214) |
-| 23 | `reserved-route-prefix` | error | A project route does not shadow a framework-owned path (invariant 6, D-107/D-116/D-120): `/__facilis/**` (health, dev consoles, telemetry), `/_openapi.json`, `/_facilis/openapi.json`, `/api/auth/sso/**` and `/api/auth/token`. A route file under `server/{routes,api}/__facilis/**` fails on its location; the pinned list is derived from `@facilis.dev/nitro`'s route constants and drift-guarded, while `/api/files/**` and `/api/jobs/**` are the app's own trees (D-215) |
+| 23 | `reserved-route-prefix` | error | A project route does not shadow a framework-owned path (invariant 6, D-107/D-116/D-120): `/__facilis/**` (health, production probe, native OpenAPI document, dev consoles, telemetry), `/_openapi.json`, `/api/auth/sso/**` and `/api/auth/token`. A route file under `server/{routes,api}/__facilis/**` fails on its location; the pinned list is derived from `@facilis.dev/nitro`'s route constants and drift-guarded, while `/api/files/**` and `/api/jobs/**` are the app's own trees (D-215) |
 | 24 | `surface-declared` | error | Every capability in a patched file is declared with a non-empty reason (D-226): a raw route with `defineRawRoute`, a server plugin/middleware/module/task with `defineServerExtension`, `rawSql: { reason }`/`ctx.rawDb({ reason })` for database escapes, and a `// dynamic-code: <reason>` marker for `eval`/`new Function`/computed `import()`. `createDb`/`runAs*`/`ensure*` imports are always errors. A declared site also produces a `SurfaceRequest` for the IDE's confirmation card, never a silent write |
 
 Two structural checks run on every patch, with or without a context and before the numbered
@@ -3996,6 +4010,8 @@ old ref knows method+path only.
 | `POST /__facilis/dev/view` | Create/replace a view, optional declared permission (§11.2, D-097/D-098) | 404 in prod, origin allowlist, view-definition validation, `invalid_permission` for a permission not in `facilis.config.ts` |
 | `GET /__facilis/*` | Manifest sections | 404 in prod, origin allowlist |
 | `* /__facilis/dev/egress/<target-id>/…` | Dev-only egress bridge for a declared server-side call (D-229) | 404 in prod, IDE origin only, deployment `network.egress` allowlist, method + header allowlists, no redirects, absent from a production build |
+
+The production liveness probe (§6.11) is deliberately not in this table: it is not dev-only.
 
 **No preview-base endpoint (D-237).** The preview base path is repaired by a dev-injected
 client (`@facilis.dev/nitro`), not by a route: it adds no endpoint and no surface, so security
