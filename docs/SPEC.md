@@ -1,11 +1,19 @@
 # 📘 Facilis — Full Specification
 
-**Version:** 1.62 (Retire the runtime manifest endpoint; align the probe and OpenAPI namespace, D-20261218-retire-the-manifest-endpoint)
+**Version:** 1.63 (Client security surface, D-20261206)
 **Status:** Phases 0–4 are complete and verified (headless suites + the browser harness, `pnpm ide:smoke`); Phase 5 is retired (D-131) and Phase 6 (polish + demo) is in progress; Phase 7+ is the post-MVP backlog. The current state is in [`STATUS.md`](./STATUS.md); the phase table is §12.
 **Purpose:** Single source of truth for development
 
 **Changelog:**
 
+- v1.63 — The **client surface** (D-20261206, epic #312): browser capabilities are declared at two
+  levels — project policy `client.capabilities[{ kind, reason }]` in `facilis.config.ts` and the
+  call site `requestClientCapability(kind, { reason, request })` from `@facilis.dev/core/client` —
+  for the closed v1 set (camera, microphone, geolocation, notifications, clipboard-read,
+  clipboard-write). `@facilis.dev/analyze` classifies every use as standard/declared/undeclared/
+  unknown, a production build fails closed on undeclared/unknown, the runtime emits one
+  `ClientCapabilityOutcome` per request, and `security-surface.json` gains an additive `client`
+  section under version 1. A declaration is disclosure, never authorization. §8.9 follows.
 - v1.62 — Project introspection is analyzer-only: `/__facilis/manifest` and
   `/__facilis/manifest/revision` are retired (D-20261218-retire-the-manifest-endpoint), the IDE
   panels and AI tools read `@facilis.dev/analyze` facts, `/__facilis/health` stays the dev
@@ -3444,6 +3452,111 @@ their return value in module-private WeakSets (`isFacilisRouteHandler`,
 `isFacilisServerExtension`). The mount gate's proof is the analyzer's wrapper resolution (a
 default export that is not the imported DSL call is `undeclared` and is not mounted); the brand is
 the runtime predicate tooling and tests use to tell a DSL value from a lookalike.
+
+#### Client surface (D-20261206)
+
+The same declared-surface model applies to browser capabilities: there is no silent authority on the
+client either. **A declaration is disclosure, never authorization**: declaring a capability grants
+nothing and is never consent; the browser prompt and the end user decide. The declaration makes the
+request visible and reviewable, and never weakens, replaces or skips the browser prompt.
+
+**Capability set v1 (closed).** `camera`, `microphone`, `geolocation`, `notifications`,
+`clipboard-read` and `clipboard-write`, defined once in `@facilis.dev/core`
+(`CLIENT_CAPABILITY_KINDS`). A prompting API outside the set is `unknown` and fails a production
+build. `display-capture`, `wake-lock`, `midi`, `usb`, `serial`, `bluetooth` and
+`idle-detection` are the documented extension path: adding one is a contract change (decision, this
+section and the core constant), never a project-level opt-in.
+
+**Classes.** A production build fails on `undeclared` and `unknown`; dev reports warnings and still
+serves.
+
+| Class | Meaning |
+|---|---|
+| `standard` | `navigator.permissions.query` observation (does not prompt; allowed without declaration) |
+| `declared` | prompting API invoked through the DSL with a non-empty call-site reason matching the policy's non-empty reason for that kind |
+| `undeclared` | prompting API outside the DSL; DSL call whose kind is not in the policy; call-site reason differs or is empty |
+| `unknown` | the analyzer cannot resolve the kind, reason or declaration (dynamic kind, unresolvable callee, parse failure) or the prompting API is outside the v1 set |
+
+**Kind-to-API mapping.** `camera`: `navigator.mediaDevices.getUserMedia` requesting video;
+`microphone`: `getUserMedia` requesting audio; `geolocation`:
+`navigator.geolocation.getCurrentPosition` / `watchPosition`; `notifications`:
+`Notification.requestPermission` and `new Notification`; `clipboard-read`:
+`navigator.clipboard.read` / `readText`; `clipboard-write`: `navigator.clipboard.write` /
+`writeText`. Every prompting API requires the DSL; `navigator.permissions.query` is allowed
+without declaration because it does not prompt.
+
+**Config shape.** The project policy lives in `facilis.config.ts`:
+
+```ts
+client: { // optional; absent means no declared capabilities
+  capabilities: [{ kind: "camera", reason: "Scan the QR code in the asset form" }],
+}
+```
+
+Each entry names a `kind` from the v1 set and a non-empty `reason` (trimmed length > 0); a kind
+appears at most once. Unknown kind, empty reason and duplicate kind are config errors. A missing or
+empty policy reason is `undeclared`, not a warning.
+
+**DSL signature.** The call site imports from the browser-safe subpath `@facilis.dev/core/client`:
+
+```ts
+export function requestClientCapability<T>(
+  kind: ClientCapabilityKind,
+  options: {
+    reason: string; // non-empty; must equal the policy reason for this kind
+    request: () => Promise<T> | T; // the real browser request
+  },
+): Promise<ClientCapabilityResult<T>>;
+
+export type ClientCapabilityOutcome = "granted" | "denied" | "dismissed" | "unsupported";
+
+export type ClientCapabilityResult<T> =
+  | { outcome: "granted"; value: T }
+  | { outcome: "denied" | "dismissed" | "unsupported" };
+```
+
+Both levels carry a non-empty reason; the analyzer cross-checks them and requires the call-site reason
+to equal the policy reason (exact equality after trimming). Every prompting API call must sit inside
+the `request` callback of a `requestClientCapability` call for its kind; a single browser operation
+that requests two kinds (for example `getUserMedia({ video: true, audio: true })`) needs an enclosing
+declaration for each kind (nested calls) or is split into one request per kind. A malformed
+declaration (empty reason, kind outside v1, missing `request`) throws before any prompt. Cross-check
+findings use `undeclared-kind` and `reason-mismatch` (the usage is `undeclared`, the production build
+fails) and `unused-declaration` (a warning, exported and shown, the build passes).
+
+**Runtime report.** Each DSL invocation emits exactly one `ClientCapabilityOutcome` for its
+permission decision: `granted` (the browser accepted the prompt or the permission was already
+granted and `request` succeeded; resolves `{ outcome: "granted", value }`), `denied` (the browser
+reports permission denied, including blocked by Permissions Policy; where the browser cannot
+distinguish a dismissal from a denial — MediaDevices, Geolocation and Clipboard `NotAllowedError` —
+the outcome is `denied`), `dismissed` (the user closed the prompt without a decision and the API
+exposes it, e.g. `Notification.requestPermission()` resolving `"default"`), or `unsupported` (the
+capability API is absent before any prompt). On `denied`, `dismissed` and `unsupported` the call
+resolves with `{ outcome }` and no `value`. Technical failures unrelated to permission (device not
+found or busy, over-constrained constraints, timeout) reject with the original browser error and
+record no outcome. The runtime report item is `{ kind, outcome, reason, at }` (`at` an ISO
+timestamp), emitted to the session-only client outcome channel in `@facilis.dev/core/client` and
+consumed by the IDE permissions panel; it is never persisted beyond the session (no server log, no
+DB, no artifact, no telemetry) and resets on reload.
+
+**Export.** `security-surface.json` gains an additive `client` section under `version: 1`:
+`summary` (counts of `used[]` by class), `declared[]` (policy entries `{ kind, reason, source }`
+sorted by `kind`), `used[]` (one entry per detected call site `{ kind, class, reason, source }`,
+sorted by `source.file`, `source.line`, then `kind`; `kind` is `null` only for `unknown`, `reason`
+is the call-site reason or `null`), `mismatches[]` (findings `{ kind, code, source, policyReason?,
+callSiteReason? }` with `code` one of `undeclared-kind`, `reason-mismatch`,
+`unused-declaration`; `source` is the call site, or the config entry for `unused-declaration`;
+sorted by `kind`, `code`, `source.file`, `source.line`) and `unknown[]` (`{ code, reason, source }`
+sorted by `source.file`, `source.line`, then `code`). The document stays deterministic — no
+timestamps, sorted arrays, same bytes for a commit — and `/__facilis/security-surface.json` serves
+the same bytes. Additive fields keep `version: 1`; removing or renaming a field, or changing class
+or code semantics, is a breaking change and bumps the document version.
+
+**Preview and deployment policy.** The preview iframe's `allow` (Permissions Policy) is derived from
+the declared project policy only — it lists only declared capabilities, a declaration still grants
+nothing, and the browser prompt still runs. No capability is added to the preview iframe by hand.
+Emitting deployment `Permissions-Policy` headers is out of scope until a deployment-target decision
+exists; the artifact carries the policy value (`declared[]`) only.
 
 ---
 
