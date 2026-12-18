@@ -1838,6 +1838,12 @@ interface FacilisConfig {
   security: {                  // D-141; request-origin policy for unsafe methods
     trustedOrigins: string[]   // absolute http(s) origins allowed as same-site callers; default []
   }
+  client: {                    // D-20261206; declared client capability policy, default []
+    capabilities: {            // each kind at most once; reasons non-empty after trimming
+      kind: "camera" | "microphone" | "geolocation" | "notifications" | "clipboard-read" | "clipboard-write"
+      reason: string           // why the app asks; the DSL call site must carry the same reason
+    }[]
+  }
   egress: {                    // D-229; the dev-only bridge's whitelist, off by default
     // A host, method or header that is not declared here is never bridged. Build mode installs
     // nothing: the section describes the preview, not a deployed runtime.
@@ -4353,6 +4359,12 @@ export default defineConfig({
   prerender: {
     routes: ["/", "/about"],       // absolute, param-free page paths from the one route table
     origin: "https://example.com", // optional; omit to skip canonical/sitemap
+  },
+  // Declared client capability policy (D-20261206, optional): disclosure, never authorization.
+  // Every prompting browser API call goes through requestClientCapability from
+  // @facilis.dev/core/client with the same reason; a production build fails on undeclared/unknown.
+  client: {
+    capabilities: [{ kind: "camera", reason: "Scan the QR code in the asset form" }],
   },
   // Dev-only egress bridge (D-229, optional): the backends a server-side fetch may reach in the
   // preview. The declaration is the whitelist, and a production build installs nothing.

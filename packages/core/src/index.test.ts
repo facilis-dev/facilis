@@ -11,12 +11,16 @@ describe("@facilis.dev/core public surface", () => {
     expect(core.registerCatalog).toBeTypeOf("function");
     expect(core.fail).toBeTypeOf("function");
     expect(core.facilisConfigSchema).toBeDefined();
+    expect(core.facilisClientConfigSchema).toBeDefined();
     expect(core.defineRawRoute).toBeTypeOf("function");
     expect(core.defineServerExtension).toBeTypeOf("function");
     expect(core.parseSecuritySurface).toBeTypeOf("function");
     // D-226: the root client is attached by the middleware but its reader is internal, so
     // project code cannot import it and read the request database.
     expect("requestDatabase" in core).toBe(false);
+    // The client runtime lives only on @facilis.dev/core/client so DOM types stay out of this entry.
+    expect("requestClientCapability" in core).toBe(false);
+    expect("CLIENT_CAPABILITY_KINDS" in core).toBe(false);
     expect("default" in core).toBe(false);
   });
 
@@ -26,6 +30,7 @@ describe("@facilis.dev/core public surface", () => {
     });
 
     expect(config.auth.permissions).toEqual(["todos:read"]);
+    expect(config.client).toEqual({ capabilities: [] });
     expect(await core.computeRevision({ configContent: "export default {}" })).toMatch(
       /^[0-9a-f]{40}$/,
     );

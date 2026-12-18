@@ -21,6 +21,11 @@ import {
   type FacilisEgressConfig,
   type FacilisEgressConfigInput,
 } from "./egress-config.ts";
+import {
+  facilisClientConfigSchema,
+  type FacilisClientConfig,
+  type FacilisClientConfigInput,
+} from "./client-config.ts";
 import { securityConfigSchema, type FacilisSecurityConfig } from "./security-config.ts";
 import { legacyConfigProblems } from "./config-legacy.ts";
 import { crossCheckConfig } from "./config-validation.ts";
@@ -98,6 +103,8 @@ export interface FacilisConfig {
   readonly logging: FacilisLoggingConfig;
   /** Dev-only outbound bridge targets (D-229); `{ enabled: false, targets: [] }` means off. */
   readonly egress: FacilisEgressConfig;
+  /** Declared client capability policy (D-20261206); `{ capabilities: [] }` means none. */
+  readonly client: FacilisClientConfig;
   readonly nitro: FacilisNitroOptions;
   /** Route-level prerendering allowlist (D-202); `{ routes: [] }` means off. */
   readonly prerender: FacilisPrerenderConfig;
@@ -131,6 +138,8 @@ export interface FacilisConfigInput {
   readonly logging?: FacilisLoggingConfigInput;
   /** Dev-only outbound bridge targets (D-229); every key has a default. */
   readonly egress?: FacilisEgressConfigInput;
+  /** Declared client capability policy (D-20261206); defaults to no capabilities. */
+  readonly client?: FacilisClientConfigInput;
   /** Request-origin allow-list; defaults to same-origin only. */
   readonly security?: {
     readonly trustedOrigins?: readonly string[];
@@ -191,6 +200,7 @@ const baseConfigSchema = z.strictObject({
   security: securityConfigSchema,
   logging: facilisLoggingConfigSchema,
   egress: facilisEgressConfigSchema,
+  client: facilisClientConfigSchema,
   nitro: nitroSchema,
   prerender: facilisPrerenderConfigSchema,
   runtime: runtimeSectionSchema,

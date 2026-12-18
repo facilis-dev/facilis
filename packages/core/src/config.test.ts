@@ -40,6 +40,7 @@ const FULL_CONFIG: FacilisConfig = {
   },
   i18n: { defaultLocale: "en", locales: ["en", "fr"] },
   egress: { enabled: false, targets: [] },
+  client: { capabilities: [] },
   auth: {
     ...SPEC_AUTH,
     apiClients: {

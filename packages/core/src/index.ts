@@ -7,6 +7,7 @@
 
 export {
   DB_MODES,
+  DEFAULT_CLIENT_CONFIG,
   DEFAULT_EGRESS_CONFIG,
   EGRESS_BRIDGE_PREFIX,
   EGRESS_METHODS,
@@ -20,6 +21,7 @@ export {
   DEFAULT_STORAGE_CONFIG,
   SSO_PROVIDER_KINDS,
   defineConfig,
+  facilisClientConfigSchema,
   facilisConfigSchema,
   facilisEgressConfigSchema,
   facilisEmailVerificationConfigSchema,
@@ -34,8 +36,12 @@ export type {
   FacilisApiClientsRateLimitConfig,
 } from "./api-clients-config.ts";
 export type {
+  ClientCapabilityDeclaration,
+  ClientCapabilityDeclarationInput,
   DbMode,
   EgressMethod,
+  FacilisClientConfig,
+  FacilisClientConfigInput,
   FacilisEgressConfig,
   FacilisEgressConfigInput,
   FacilisEgressTarget,
