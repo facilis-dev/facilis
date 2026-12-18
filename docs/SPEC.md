@@ -588,8 +588,8 @@ User chat ──→ AI (BYO key) ──→ AIResponse (JSON)
 │
 ├── vendor/
 │   └── vivari/               our Vivari fork (kele23/vivari) — git SUBMODULE pinned to facilis/main
-│                             (upstream v1.14.0 + the fork's notes, gitlink
-│                             c1a3d74; MIT, never edited here; D-030)
+│                             (upstream v1.14.1 + the fork's notes, gitlink
+│                             aef6582; MIT, never edited here; D-030)
 │       ├── packages/         core, kernel-host, runtime, protocol, vfs, codec, crypto, …
 │       ├── scripts/          in-browser npm/pnpm vendoring harnesses
 │       └── README.md         (in vendor/) provenance, patch set and submodule update recipe
@@ -1231,7 +1231,7 @@ export const facilisNitroModule: NitroModule = {
 }
 ```
 
-> **Nitro v3 note (verified 2026-10-25 against `nitro@3.0.260903-beta`):** there is no
+> **Nitro v3 note (verified 2026-12-18 against `nitro@3.0.261211-rc`):** there is no
 > `nitro/kit` entry point and no `defineNitroModule` helper — a Nitro module is a plain
 > object `{ name, setup(nitro) }` typed via `NitroModule` from `nitro/types` (D-010).
 > `nitro()` from `nitro/vite` returns `Plugin[]`; a Vite plugin may carry the module on its

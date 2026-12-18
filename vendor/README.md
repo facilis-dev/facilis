@@ -82,6 +82,22 @@ gates ignore `vendor/` entirely.
    Wasm first with `pnpm ide:wasm` if the fork touched a Rust crate).
 5. Update the pinned commit here and in `ide/README.md`.
 
+## Verification (2026-12-18, pin `aef6582` / `facilis/main` = upstream v1.14.1 + the fork's notes)
+
+The pin moves from `c1a3d74` (`v1.14.0-1-gc1a3d74`) to `aef6582` (`v1.14.1-3-gaef6582`). The window carries upstream v1.14.1 — the ESM late-import-binding fixes and the bun-build template/shell diff fix — and the fork's `1019979`, which fixes the `OutputStream` type for Node 26 ([kele23/vivari#8](https://github.com/kele23/vivari/issues/8)), plus the fork's notes. No Rust crate changed and `packages/studio/public/sw.js` is unchanged, so the Wasm artifacts and the preview Service Worker stay as they are. The only upstream studio file touched is `packages/studio/src/vv/templates.ts`, which the IDE does not carry (Facilis owns its template system).
+
+Downstream, `@types/node` moves to 26.6.12 (the Node 26 type surface was blocked by the `OutputStream` error on the previous pin) and the keyboard smoke waits for the Explorer's child rows before pressing ArrowDown (the async readdir raced the key press). D-20261218-vendor-pin-v1-14-1-and-node-26-types records the change.
+
+| Check | Result |
+|---|---|
+| `git submodule status` | clean at `aef6582…` (`v1.14.1-3-gaef6582`), no worktree edits |
+| `pnpm lint` | 0 errors; file-length, theme, decision and gate-coverage gates OK |
+| `pnpm typecheck` | 30/30 tasks with `@types/node` 26.6.12 |
+| `pnpm test` | 30/30 tasks |
+| `pnpm build` | 18/18 tasks |
+| `pnpm ide:smoke` | **PASSED**: all suites, preview painted in 194.8 s, no page/console errors or failed requests |
+| preview SW | unchanged upstream between the pins; no IDE re-sync needed |
+
 ## Verification (2026-12-10, pin `c1a3d74` / `facilis/main` = upstream v1.14.0 + the fork's notes)
 
 The pin moves from `23c9fcf` (`v1.3.11-23`) to `c1a3d74` (`v1.14.0-1-gc1a3d74`): 106 commits and

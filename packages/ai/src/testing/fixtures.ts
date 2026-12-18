@@ -68,7 +68,7 @@ const PACKAGE_JSON =
         "@facilis.dev/db": "workspace:*",
         react: "19.3.1",
       },
-      devDependencies: { typescript: "7.0.2", vite: "8.3.5" },
+      devDependencies: { typescript: "7.0.2", vite: "8.4.4" },
     },
     null,
     2,

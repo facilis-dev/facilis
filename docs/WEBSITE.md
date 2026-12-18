@@ -342,7 +342,7 @@ Footer: MIT · GitHub · Spec · Decisions · Status · *No cookies, no accounts
 4. **No adjective without a mechanism.** "Secure" → name the layer. "Fast" → name the step removed.
 5. **Banned:** revolutionize, 10x, seamless, unleash, supercharge, game-changer, magic.
 6. **Tense is a claim.** `planned` badge, or rewrite.
-7. **Name the limit next to the benefit.** Vivari's memory ceiling (~50 routes), Nitro v3 beta,
+7. **Name the limit next to the benefit.** Vivari's memory ceiling (~50 routes), Nitro v3 prerelease,
    the PGlite RLS caveat, the first-load cost. Trust is built in the parentheses.
 8. **Numbers over adjectives, code over screenshots.** The audience reads code.
 9. Second person, short sentences, no exclamation marks. One page, one job, one CTA.

@@ -27,7 +27,7 @@
     "analyze": "node --experimental-strip-types scripts/analyze.ts"
   },
   "peerDependencies": {
-    "oxc-parser": "0.157.0"
+    "oxc-parser": "0.163.0"
   },
   "peerDependenciesMeta": {
     "oxc-parser": {
@@ -41,7 +41,7 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "drizzle-orm": "0.45.4",
-    "oxc-parser": "0.157.0",
+    "oxc-parser": "0.163.0",
     "oxlint": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

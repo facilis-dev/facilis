@@ -45,7 +45,7 @@ brand/       logo + identity assets (black & white), see brand/README.md
 | Backend / DB | **Nitro v3** (Vite plugin) + **Drizzle** + **PGlite** |
 | Validation | **Zod** |
 
-Pin Nitro to an exact version — v3 is beta (spec §13 risk 2).
+Pin Nitro to an exact version — v3 is a release candidate (spec §13 risk 2).
 
 ---
 
@@ -211,7 +211,7 @@ assets are gitignored upstream artifacts and a browser is needed to boot it: `pn
 `pnpm ide:dev` / `pnpm ide:smoke`. The full
 recipe, pinned tool versions, in-VM constraints and troubleshooting live in
 [`docs/DEV.md`](./docs/DEV.md). Do not add ad-hoc setup steps — extend those scripts.
-The templates ship **Vite 8** (`8.3.5` in the examples): the version comes from the inlined
+The templates ship **Vite 8** (`8.4.4` in the examples): the version comes from the inlined
 example, not from `project-files.ts`, and D-207 lifts the D-021 Vite 7 pin. The
 `@rolldown/binding-wasm32-wasi` entries stay so the wasm binding resolves in the WebContainer;
 bump Vite only with a green `pnpm ide:smoke` (see `ide/README.md`). A template's **dotfiles**

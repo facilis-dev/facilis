@@ -135,7 +135,14 @@ export async function runKeyboardChecks({ page, browser, devUrl, check, ARTIFACT
     8000,
   );
   record(treeReady, "keyboard: the Explorer tree exposes one tab stop");
-  if (treeReady) {
+  // The root row renders before its children are read from the VFS; wait for a child row
+  // so ArrowDown has somewhere to go instead of racing the async readdir.
+  const treeRows = treeReady && await waitFor(
+    page,
+    'document.querySelectorAll(\'[role="tree"] [role="treeitem"]\').length > 1',
+    8000,
+  );
+  if (treeRows) {
     await page.evaluate(
       'document.querySelector(\'[role="tree"] [role="treeitem"][tabindex="0"]\').focus()',
     );
@@ -151,6 +158,8 @@ export async function runKeyboardChecks({ page, browser, devUrl, check, ARTIFACT
       "keyboard: ArrowDown moves the tree focus",
       rowBefore + " -> " + rowAfter,
     );
+  } else if (treeReady) {
+    record(false, "keyboard: ArrowDown moves the tree focus", "tree children did not render");
   }
 
   // F6 leaves a focused terminal (issue #211). The terminal may need creating.

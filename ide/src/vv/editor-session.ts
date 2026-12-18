@@ -107,11 +107,11 @@ export class EditorSession {
     // diagnostics never block the UI. The editor worker backs cross-file services;
     // the typescript worker hosts a full TS language service (bundled TS compiler).
     const [editorWorker, tsWorker, jsonWorker, cssWorker, htmlWorker] = await Promise.all([
-      import("monaco-editor/esm/vs/editor/editor.worker?worker"),
-      import("monaco-editor/esm/vs/language/typescript/ts.worker?worker"),
-      import("monaco-editor/esm/vs/language/json/json.worker?worker"),
-      import("monaco-editor/esm/vs/language/css/css.worker?worker"),
-      import("monaco-editor/esm/vs/language/html/html.worker?worker"),
+      import("monaco-editor/editor/editor.worker?worker"),
+      import("monaco-editor/language/typescript/ts.worker?worker"),
+      import("monaco-editor/language/json/json.worker?worker"),
+      import("monaco-editor/language/css/css.worker?worker"),
+      import("monaco-editor/language/html/html.worker?worker"),
     ]);
     (self as unknown as { MonacoEnvironment: unknown }).MonacoEnvironment = {
       getWorker(_workerId: string, label: string): Worker {

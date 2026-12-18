@@ -7,7 +7,7 @@ Facilis project inside a WebContainer, where `vite dev` is the single dev server
 **It starts from the current Vivari Studio** — upstream `packages/studio` at tag `v1.1.2`
 (commit `1f00a48c6d8009e7f369c1cf36959d61ad262b19`), imported in full — **and forks from
 here.** The kernel is the [`vendor/vivari/`](../vendor/vivari) submodule of our Vivari fork,
-pinned to `facilis/main` (upstream `v1.14.0` + the fork's notes; D-030): it is never edited
+pinned to `facilis/main` (upstream `v1.14.1` + the fork's notes; D-030): it is never edited
 in the worktree, only bumped to a fork commit ([`vendor/README.md`](../vendor/README.md),
 branch map in the fork's `FORK.md`).
 
@@ -24,7 +24,7 @@ preview Service Worker is the one synced file whose copy diverges (noted at the 
 | Upstream repository | <https://github.com/maitrungduc1410/vivari> |
 | Upstream tag / commit | `v1.1.2` / `1f00a48c6d8009e7f369c1cf36959d61ad262b19` (branch `master`, 2026-10-16) |
 | App source | upstream `packages/studio/` |
-| Kernel | our fork [`kele23/vivari`](https://github.com/kele23/vivari), pinned at `facilis/main` = upstream `v1.14.0` + the fork's notes (`c1a3d74`, D-030) |
+| Kernel | our fork [`kele23/vivari`](https://github.com/kele23/vivari), pinned at `facilis/main` = upstream `v1.14.1` + the fork's notes (`aef6582`, D-030) |
 | License | MIT — [`LICENSE`](./LICENSE) (Copyright (c) 2026 Duc Trung Mai and Vivari contributors); Facilis code is covered by the root [`LICENSE`](../LICENSE) |
 
 ## Layout
@@ -195,7 +195,7 @@ worker memory and the second tab boots **+2.5-2.9 s** (it restores the shared tr
 servers bind 5173 in their own VM, which is why the preview Service Worker routes per preview
 frame rather than per port. `pnpm ide:smoke:multitab` is the acceptance run (~4 min).
 
-**Vite version:** the templates ship **Vite 8** (`8.3.5` in the examples). The version comes
+**Vite version:** the templates ship **Vite 8** (`8.4.4` in the examples). The version comes
 from the inlined example (`example-template.ts`), **not** from `src/facilis/project-files.ts`,
 which holds no Vite pin; D-207 lifts the D-021 Vite 7 pin (the upstream catalog's pin went with
 the catalog itself, D-051). The `@rolldown/binding-wasm32-wasi` entries stay so the wasm binding
@@ -232,7 +232,7 @@ provide), there is no `nitro.config.ts`, and `vite.config.ts` never imports Nitr
 The probe also drives a full database roundtrip — register, log in, `POST /api/todos`, read
 the list back — and reports it to the smoke as `facilisDbInsert`/`facilisDbQuery`: PGlite,
 the dev-boot schema reconcile and the authorized-handler stack only prove themselves inside the
-VM, not in Node (migrations are retired, D-158/D-201). Its `package.json` pins `@types/react`/`@types/react-dom` 19.3.0 because Monaco's
+VM, not in Node (migrations are retired, D-158/D-201). Its `package.json` pins the React type packages because Monaco's
 TypeScript service only sees installed `@types/*.d.ts` — without them the editor reports
 TS2307 on `react`. The generated project installs with **npm**
 (D-032). The `@facilis.dev/*` packages are ordinary **registry dependencies**, installed from

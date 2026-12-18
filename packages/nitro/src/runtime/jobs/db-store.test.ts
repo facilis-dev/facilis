@@ -61,10 +61,13 @@ describe("createDbJobStore", () => {
     await store.insert(seeded);
 
     // INSERT: the WITH CHECK policy refuses the row (drizzle wraps the driver error, so the
-    // message is "Failed query" and the RLS error is the cause).
-    await runWithPolicyScope(db, { tenantId: TENANT_ID }, async (requestTx) => {
-      await expect(store.scoped?.(requestTx).insert(newJob())).rejects.toThrow();
-    });
+    // message is "Failed query" and the RLS error is the cause). The denial aborts the
+    // transaction, so the scope wrapper rejects when it rolls the transaction back.
+    await expect(
+      runWithPolicyScope(db, { tenantId: TENANT_ID }, async (requestTx) => {
+        await store.scoped?.(requestTx).insert(newJob());
+      }),
+    ).rejects.toThrow();
 
     // SELECT: USING hides the row (a separate transaction, because the failed INSERT aborted
     // the previous one); the queue is invisible, not an error.

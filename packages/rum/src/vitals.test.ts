@@ -23,6 +23,7 @@ function metric(name: Metric["name"], value: number, rating: Metric["rating"]): 
     entries: [],
     id: "v1-1",
     navigationType: "navigate",
+    navigationId: 0,
   };
 }
 

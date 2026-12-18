@@ -38,7 +38,7 @@ Nitro v3 ships an experimental task system: `server/tasks/**` scanned when
 `experimental.tasks` is on, `defineTask`/`runTask` from `nitro/task`, and
 `scheduledTasks` cron strings in the Nitro config. It was evaluated against the
 requirements above and rejected as the job runtime. Evidence is the pinned
-`nitro@3.0.260903-beta` source under `packages/nitro/node_modules/nitro/dist`:
+`nitro@3.0.261211-rc` source under `packages/nitro/node_modules/nitro/dist`:
 
 - **Deduplicated by task name.** `runTask` keeps one in-flight promise per name and returns
   it to every caller (`runtime/internal/task.mjs`: `if (__runningTasks__[name]) return

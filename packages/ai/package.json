@@ -28,7 +28,7 @@
   },
   "devDependencies": {
     "oxlint": "catalog:",
-    "rolldown": "1.2.15",
+    "rolldown": "1.5.1",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
