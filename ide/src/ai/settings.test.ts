@@ -123,6 +123,8 @@ describe("dev env seed", () => {
   it("defaults the model and wins over a stored entry", () => {
     vi.stubEnv("MODE", "development");
     vi.stubEnv("VITE_DEEPSEEK_API_KEY", "sk-from-env");
+    // A developer's gitignored ide/.env must not decide what "default" means here.
+    vi.stubEnv("VITE_DEEPSEEK_MODEL", "");
     const storage = fakeStorage({ [AI_SETTINGS_KEY]: JSON.stringify(settings) });
     expect(loadAiSettings(storage)?.model).toBe("deepseek-chat");
     expect(loadAiSettings(storage)?.apiKey).toBe("sk-from-env");

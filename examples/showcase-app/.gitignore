@@ -9,6 +9,8 @@ yarn.lock
 dist/
 # Nitro's build output (spec §4: Nitro runs as a Vite plugin).
 .output/
+# The prerender build stamp is generated runtime state, never source (D-202).
+.facilis/
 .turbo/
 .vite-cache/
 coverage/
