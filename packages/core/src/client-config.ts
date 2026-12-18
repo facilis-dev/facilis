@@ -6,6 +6,8 @@ import { CLIENT_CAPABILITY_KINDS, type ClientCapabilityKind } from "./client-cap
 export interface ClientCapabilityDeclaration {
   readonly kind: ClientCapabilityKind;
   readonly reason: string;
+  /** Provenance written by the IDE after the user confirmed an AI-authored declaration. */
+  readonly confirmed?: { readonly at: string; readonly by: string };
 }
 export type ClientCapabilityDeclarationInput = ClientCapabilityDeclaration;
 
@@ -19,12 +21,18 @@ export interface FacilisClientConfigInput {
 
 export const DEFAULT_CLIENT_CONFIG: FacilisClientConfig = { capabilities: [] };
 
+const confirmedSchema = z.strictObject({
+  at: z.string().min(1),
+  by: z.string().min(1),
+});
+
 const declarationSchema = z
   .strictObject({
     kind: z.enum(CLIENT_CAPABILITY_KINDS, {
       error: (issue) => `unknown client capability kind "${String(issue.input)}"`,
     }),
     reason: z.string(),
+    confirmed: confirmedSchema.optional(),
   })
   .superRefine((declaration, ctx) => {
     if (declaration.reason.trim().length === 0) {

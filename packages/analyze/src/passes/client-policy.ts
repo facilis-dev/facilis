@@ -19,6 +19,7 @@ import {
   defaultExportExpression,
   isRecord,
   projectPath,
+  readConfirmed,
   readStaticObject,
   refOf,
 } from "./static-read.ts";
@@ -68,6 +69,7 @@ interface RawEntry {
   readonly kind: unknown;
   readonly reason: unknown;
   readonly source: SourceRef;
+  readonly confirmed?: { readonly at: string; readonly by: string };
 }
 
 /** Read the policy entries once from the static config; invalid entries make it unreadable. */
@@ -142,7 +144,13 @@ export function readClientPolicy(graph: ModuleGraph): ClientPolicyRead {
           refOf(context, capabilities.node),
         );
       }
-      raw.push({ kind: item.kind, reason: item.reason, source: refOf(context, capabilities.node) });
+      const confirmed = readConfirmed(item.confirmed);
+      raw.push({
+        kind: item.kind,
+        reason: item.reason,
+        source: refOf(context, capabilities.node),
+        ...(confirmed === undefined ? {} : { confirmed }),
+      });
     }
   } else {
     for (const element of elements) {
@@ -164,7 +172,15 @@ export function readClientPolicy(graph: ModuleGraph): ClientPolicyRead {
           refOf(context, element),
         );
       }
-      raw.push({ kind: kind.value, reason: reason.value, source: refOf(context, element) });
+      const confirmedField = entry.fields.get("confirmed");
+      const confirmed =
+        confirmedField?.ok === true ? readConfirmed(confirmedField.value) : undefined;
+      raw.push({
+        kind: kind.value,
+        reason: reason.value,
+        source: refOf(context, element),
+        ...(confirmed === undefined ? {} : { confirmed }),
+      });
     }
   }
   const seen = new Set<string>();
@@ -186,7 +202,12 @@ export function readClientPolicy(graph: ModuleGraph): ClientPolicyRead {
       return unreadable('client capability "' + entry.kind + '" is declared twice', entry.source);
     }
     seen.add(entry.kind);
-    declared.push({ kind: entry.kind, reason: entry.reason.trim(), source: entry.source });
+    declared.push({
+      kind: entry.kind,
+      reason: entry.reason.trim(),
+      source: entry.source,
+      ...(entry.confirmed === undefined ? {} : { confirmed: entry.confirmed }),
+    });
   }
   declared.sort((left, right) => left.kind.localeCompare(right.kind));
   return { readable: true, declared, unknown: [] };

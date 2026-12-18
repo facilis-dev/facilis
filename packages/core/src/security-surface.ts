@@ -101,6 +101,7 @@ const clientDeclarationSchema = z.strictObject({
   kind: z.enum(CLIENT_CAPABILITY_KINDS),
   reason: z.string().min(1),
   source: sourceSchema,
+  confirmed: confirmedSchema.optional(),
 });
 
 const clientUsageSchema = z.strictObject({

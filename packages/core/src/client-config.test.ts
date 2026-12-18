@@ -46,6 +46,20 @@ describe("client config (D-20261206)", () => {
     expect(errors).toContain("client.capabilities.0.reason");
   });
 
+  it("accepts confirmed provenance on a policy entry", () => {
+    const confirmed = { at: "2026-12-18T21:00:00Z", by: "user:1" };
+    const parsed = defineConfig({
+      auth,
+      client: { capabilities: [{ kind: "camera", reason: "scan", confirmed }] },
+    });
+    expect(parsed.client.capabilities[0]?.confirmed).toEqual(confirmed);
+    expect(
+      clientErrors({
+        capabilities: [{ kind: "camera", reason: "scan", confirmed: { at: "", by: "" } }],
+      }),
+    ).toContain("client.capabilities.0.confirmed.at");
+  });
+
   it("rejects duplicate kind and names the duplicate entry", () => {
     const errors = clientErrors({
       capabilities: [

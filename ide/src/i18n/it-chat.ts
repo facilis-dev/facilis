@@ -156,4 +156,5 @@ export const chatIt: Partial<Record<MessageKey, string>> = {
   "chat.surfaceConfirm.capability.rawSql": "SQL raw",
   "chat.surfaceConfirm.capability.rawDb": "Database raw",
   "chat.surfaceConfirm.capability.dynamicCode": "Codice dinamico",
+  "chat.surfaceConfirm.capability.client": "Capacità browser: {capability}",
 };

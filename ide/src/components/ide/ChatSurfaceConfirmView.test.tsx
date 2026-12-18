@@ -14,6 +14,7 @@ import { ChatSurfaceConfirmView } from "./ChatSurfaceConfirmView";
 
 const REQUESTS: readonly SurfaceRequest[] = [
   {
+    surface: "server",
     path: "server/routes/hook.post.ts",
     capability: "raw-route",
     reason: "signed webhook endpoint",
@@ -21,6 +22,7 @@ const REQUESTS: readonly SurfaceRequest[] = [
     line: 4,
   },
   {
+    surface: "server",
     path: "src/formula.ts",
     capability: "dynamic-code",
     reason: "evaluates a user formula",
@@ -28,6 +30,15 @@ const REQUESTS: readonly SurfaceRequest[] = [
     line: 1,
   },
 ];
+
+const CLIENT_REQUEST: SurfaceRequest = {
+  surface: "client",
+  path: "src/scanner.tsx",
+  capability: "camera",
+  reason: "Scan the QR code",
+  snippet: "navigator.mediaDevices.getUserMedia({ video: true })",
+  line: 7,
+};
 
 /** Only surfaceConfirm is read; the actions are never called by this static render. */
 const chat = {
@@ -58,6 +69,13 @@ describe("ChatSurfaceConfirmView", () => {
     expect(html).toContain('value="evaluates a user formula"');
     expect(html).toContain(t("chat.surfaceConfirm.confirm"));
     expect(html).toContain(t("chat.surfaceConfirm.cancel"));
+  });
+
+  it("renders a client capability request with the generic label", () => {
+    const html = render([CLIENT_REQUEST]);
+    expect(html).toContain(t("chat.surfaceConfirm.capability.client", { capability: "camera" }));
+    expect(html).toContain("src/scanner.tsx:7");
+    expect(html).toContain('value="Scan the QR code"');
   });
 
   it("renders nothing without a pending declaration", () => {

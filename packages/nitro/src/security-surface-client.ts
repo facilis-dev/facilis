@@ -26,6 +26,7 @@ export function mapClientSurface(analysis: Analysis): SecuritySurfaceClient {
         kind: entry.kind,
         reason: entry.reason,
         source: { file: entry.source.file, line: entry.source.line },
+        ...(entry.confirmed === undefined ? {} : { confirmed: entry.confirmed }),
       }))
       .toSorted((left, right) => left.kind.localeCompare(right.kind)),
     used: client.used

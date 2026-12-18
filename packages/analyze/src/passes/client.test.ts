@@ -330,6 +330,28 @@ describe("client capability surface (D-20261206)", () => {
     expect(client.unknown).toEqual([]);
   });
 
+  it("keeps confirmed provenance on a policy declaration", () => {
+    const confirmed = { at: "2026-12-18T21:00:00Z", by: "user:1" };
+    const client = analyze({
+      "facilis.config.ts": config([
+        '{ kind: "camera", reason: "R", confirmed: { at: "' +
+          confirmed.at +
+          '", by: "' +
+          confirmed.by +
+          '" } }',
+      ]),
+      "src/scanner.ts": "",
+    }).surface.client;
+    expect(client.declared).toEqual([
+      {
+        kind: "camera",
+        reason: "R",
+        source: { file: "facilis.config.ts", line: 3 },
+        confirmed,
+      },
+    ]);
+  });
+
   it("is deterministic for the same project", () => {
     const files = {
       "facilis.config.ts": config(['{ kind: "camera", reason: "R" }']),

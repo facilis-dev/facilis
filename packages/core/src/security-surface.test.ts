@@ -79,7 +79,12 @@ describe("security-surface schema (D-226)", () => {
       client: {
         summary: { standard: 0, declared: 1, undeclared: 0, unknown: 0 },
         declared: [
-          { kind: "camera", reason: "Scan", source: { file: "facilis.config.ts", line: 3 } },
+          {
+            kind: "camera",
+            reason: "Scan",
+            source: { file: "facilis.config.ts", line: 3 },
+            confirmed: { at: "2026-12-18T21:00:00Z", by: "user:1" },
+          },
         ],
         used: [
           {

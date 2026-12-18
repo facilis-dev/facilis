@@ -12,8 +12,10 @@
 
 import type {
   Analysis,
+  ClientCapabilityKind,
   ConfigFacts as AnalyzerConfigFacts,
   RouteFact as AnalyzerRouteFact,
+  SurfaceKind,
   TableFact as AnalyzerTableFact,
 } from "@facilis.dev/analyze";
 
@@ -74,17 +76,29 @@ export interface ValidationError {
 }
 
 /**
- * A capability the patch declares; the IDE asks the user before writing it (D-226 decision 7).
- * The model never writes a declaration the user has not seen: the request carries the exact
- * snippet and the generated reason the confirmation card shows and edits.
+ * A capability the patch declares; the IDE asks the user before writing it (D-226 decision 7,
+ * D-20261206). The model never writes a declaration the user has not seen: the request carries
+ * the exact snippet and the generated reason the confirmation card shows and edits. The
+ * `surface` discriminator keeps one dialog generic across the server and client vocabularies.
  */
-export interface SurfaceRequest {
+interface SurfaceRequestBase {
   readonly path: string;
-  readonly capability: "raw-route" | "server-extension" | "raw-sql" | "raw-db" | "dynamic-code";
   readonly reason: string;
   readonly snippet: string;
   readonly line: number;
 }
+
+export interface ServerSurfaceRequest extends SurfaceRequestBase {
+  readonly surface: "server";
+  readonly capability: SurfaceKind;
+}
+
+export interface ClientSurfaceRequest extends SurfaceRequestBase {
+  readonly surface: "client";
+  readonly capability: ClientCapabilityKind;
+}
+
+export type SurfaceRequest = ServerSurfaceRequest | ClientSurfaceRequest;
 
 export interface ValidationResult {
   ok: boolean;
@@ -194,4 +208,6 @@ export interface ValidatePatchOptions {
   writePolicy?: WritePolicy;
   /** True for the post-confirmation revalidation: do not ask again (D-226). */
   confirmedSurface?: boolean;
+  /** True when the user confirmed the batch's client capability declarations (D-20261206). */
+  confirmedClientSurface?: boolean;
 }

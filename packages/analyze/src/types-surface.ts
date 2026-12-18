@@ -95,6 +95,11 @@ export interface ClientCapabilityDeclarationFact {
   readonly kind: ClientCapabilityKind;
   readonly reason: string;
   readonly source: SourceRef;
+  /** Optional provenance for a declaration the IDE wrote after user confirmation. */
+  readonly confirmed?: {
+    readonly at: string;
+    readonly by: string;
+  };
 }
 
 /** One detected browser capability call site (prompting API use or permissions query). */

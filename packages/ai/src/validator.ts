@@ -41,6 +41,7 @@ import {
   routeSecurityErrors,
 } from "./rules/routes-security.ts";
 import { structuralErrors } from "./rules/structural.ts";
+import { clientSurfaceDeclarationErrors } from "./rules/client-surface.ts";
 import { surfaceDeclarationErrors } from "./rules/surface.ts";
 import { surfaceRequests } from "./rules/surface-request.ts";
 import { tsParseErrors } from "./rules/ts-parse.ts";
@@ -102,9 +103,14 @@ export function validatePatch(
     errors.push(...rawSqlSystemTableWriteErrors(state));
     // D-226 rule 24: a capability must be declared in the code that uses it.
     errors.push(...surfaceDeclarationErrors(state));
-    // D-226 decision 7: declarations are held for the user's confirmation, then revalidated
-    // with confirmedSurface so the second pass does not ask again.
-    requests = options.confirmedSurface === true ? [] : surfaceRequests(state, patches);
+    // D-20261206 rule 25: a browser capability must be declared at both levels (SPEC §8.9).
+    errors.push(...clientSurfaceDeclarationErrors(state));
+    // D-226 decision 7 / D-20261206: declarations are held for the user's confirmation, then
+    // revalidated with the confirmed flag so the second pass does not ask again.
+    requests = surfaceRequests(state, patches, {
+      server: options.confirmedSurface !== true,
+      client: options.confirmedClientSurface !== true,
+    });
   }
   return {
     ok: errors.length === 0,
